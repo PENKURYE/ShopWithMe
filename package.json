@@ -1,0 +1,15 @@
+{
+  "name": "shopwithme",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "backend",
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "backend:dev": "npm run dev --workspace=backend",
+    "web:dev": "npm run dev --workspace=apps/web",
+    "mobile:start": "npm run start --workspace=apps/mobile"
+  }
+}
