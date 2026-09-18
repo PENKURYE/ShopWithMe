@@ -5,6 +5,11 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState([]);
 
   useEffect(() => {
+    const hasToken = typeof window !== 'undefined' && localStorage.getItem('token');
+    if (!hasToken) {
+      setOrders([]);
+      return;
+    }
     api.myOrders()
       .then(({ data }) => setOrders(data.orders))
       .catch((err) => {

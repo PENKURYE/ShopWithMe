@@ -9,6 +9,14 @@ export function AuthProvider({ children }) {
   const [mode, setMode] = useState('buyer'); // 'buyer' | 'seller' — UI toggle only
 
   useEffect(() => {
+    // Only attempt to fetch the user session if a token exists.
+    // This avoids a needless 401 request for guests and silences expected auth errors.
+    const hasToken = typeof window !== 'undefined' && localStorage.getItem('token');
+    if (!hasToken) {
+      setUser(null);
+      setLoading(false);
+      return;
+    }
     api.me()
       .then(({ data }) => setUser(data.user))
       .catch(() => setUser(null))

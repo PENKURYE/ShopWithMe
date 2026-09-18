@@ -5,6 +5,11 @@ export default function CartPage() {
   const [items, setItems] = useState([]);
 
   function load() {
+    const hasToken = typeof window !== 'undefined' && localStorage.getItem('token');
+    if (!hasToken) {
+      setItems([]);
+      return;
+    }
     api.getCart()
       .then(({ data }) => setItems(data.items))
       .catch((err) => {
@@ -16,6 +21,7 @@ export default function CartPage() {
         }
       });
   }
+
 
   useEffect(() => { load(); }, []);
 
