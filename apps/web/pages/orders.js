@@ -5,7 +5,16 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState([]);
 
   useEffect(() => {
-    api.myOrders().then(({ data }) => setOrders(data.orders));
+    api.myOrders()
+      .then(({ data }) => setOrders(data.orders))
+      .catch((err) => {
+        if (err.response && err.response.status === 401) {
+          // Not logged in – show empty state
+          setOrders([]);
+        } else {
+          console.error('Failed to load orders:', err);
+        }
+      });
   }, []);
 
   return (

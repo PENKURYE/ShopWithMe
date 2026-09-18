@@ -5,7 +5,16 @@ export default function CartPage() {
   const [items, setItems] = useState([]);
 
   function load() {
-    api.getCart().then(({ data }) => setItems(data.items));
+    api.getCart()
+      .then(({ data }) => setItems(data.items))
+      .catch((err) => {
+        if (err.response && err.response.status === 401) {
+          // Not logged in – show empty cart
+          setItems([]);
+        } else {
+          console.error('Failed to load cart:', err);
+        }
+      });
   }
 
   useEffect(() => { load(); }, []);
@@ -13,9 +22,19 @@ export default function CartPage() {
   const total = items.reduce((sum, i) => sum + Number(i.product.price) * i.quantity, 0);
 
   async function removeItem(id) {
-    await api.removeCartItem(id);
+    try {
+      await api.removeCartItem(id);
+    } catch (err) {
+      if (err.response && err.response.status === 401) {
+        // Not logged in – nothing to remove
+        setItems([]);
+      } else {
+        console.error('Failed to remove cart item:', err);
+      }
+    }
     load();
   }
+
 
   return (
     <div>
