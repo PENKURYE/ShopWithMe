@@ -1,11 +1,13 @@
 const router = require('express').Router();
-const { checkout, myOrders, mySales, updateOrderStatus } = require('../controllers/orderController');
+const { checkout, myOrders, mySales, updateOrderStatus, updateSaleStatus } = require('../controllers/orderController');
 const { requireAuth, requireSeller } = require('../middleware/auth');
+const asyncHandler = require('../middleware/asyncHandler');
 
 router.use(requireAuth);
-router.post('/checkout', checkout);
-router.get('/mine', myOrders);              // buyer view
-router.get('/sales', requireSeller, mySales); // seller view
-router.put('/:id/status', requireSeller, updateOrderStatus);
+router.post('/checkout', asyncHandler(checkout));
+router.get('/mine', asyncHandler(myOrders));              // buyer view
+router.get('/sales', requireSeller, asyncHandler(mySales)); // seller view
+router.put('/sales/:id/status', requireSeller, asyncHandler(updateSaleStatus));
+router.put('/:id/status', requireSeller, asyncHandler(updateOrderStatus));
 
 module.exports = router;

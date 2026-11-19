@@ -1,12 +1,23 @@
 const router = require('express').Router();
-const { becomeSeller, getMyStore, updateStore } = require('../controllers/sellerController');
+const {
+  becomeSeller, getMyStore, updateStore, getDashboard,
+  getCategories, uploadImages,
+} = require('../controllers/sellerController');
 const { requireAuth, requireSeller } = require('../middleware/auth');
+const { upload } = require('../middleware/upload');
+const asyncHandler = require('../middleware/asyncHandler');
+const { listSellerProducts, getSellerProduct } = require('../controllers/productController');
 
 // Any logged-in buyer can opt in to become a seller.
-router.post('/become', requireAuth, becomeSeller);
+router.post('/become', requireAuth, asyncHandler(becomeSeller));
 
 // These require an existing seller profile.
-router.get('/me', requireAuth, requireSeller, getMyStore);
-router.put('/me', requireAuth, requireSeller, updateStore);
+router.get('/me', requireAuth, requireSeller, asyncHandler(getMyStore));
+router.put('/me', requireAuth, requireSeller, asyncHandler(updateStore));
+router.get('/dashboard', requireAuth, requireSeller, asyncHandler(getDashboard));
+router.get('/products', requireAuth, requireSeller, asyncHandler(listSellerProducts));
+router.get('/products/:id', requireAuth, requireSeller, asyncHandler(getSellerProduct));
+router.get('/categories', requireAuth, requireSeller, asyncHandler(getCategories));
+router.post('/images', requireAuth, requireSeller, upload.array('images', 10), asyncHandler(uploadImages));
 
 module.exports = router;

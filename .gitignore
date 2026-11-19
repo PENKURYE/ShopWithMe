@@ -11,6 +11,7 @@ node_modules
 *.pid
 *.backup
 *-backup
+backend/uploads/
 **/.next/
 
 backend/test_register.json

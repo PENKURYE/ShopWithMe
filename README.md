@@ -1,6 +1,6 @@
 up# ShopWithMe
 
-A marketplace app where **every account can buy and sell** — no separate seller signup, no separate app. Turn on "Seller mode" from your profile and start listing products with the same account you shop with.
+A marketplace app where **every account can buy and sell** — no separate seller signup, no separate app. Become a seller from your profile and manage your store from Seller Center with the same account you shop with.
 
 ## Structure
 
@@ -17,7 +17,7 @@ ShopWithMe/
 - One `User` record. A boolean `isSeller` flag + a `SellerProfile` unlock seller features.
 - Anyone can tap **"Become a Seller"** in their profile → creates a `SellerProfile`, flips `isSeller` to true, no new account needed.
 - The JWT carries `isSeller`, so protected seller routes are gated server-side (`requireSeller` middleware) — this isn't just a UI toggle.
-- On the client, a separate `mode` state (`'buyer'` | `'seller'`) just decides which set of screens/tabs to show. It's independent of the permission itself, so a seller can freely switch back to shopping.
+- Seller Center is a protected destination while Marketplace, Cart, and Orders remain available in the main navigation. Sellers can use the navigation shortcut to move between the seller dashboard and marketplace.
 
 ## Getting started
 
@@ -66,14 +66,15 @@ Scan the QR code with Expo Go (iOS/Android), or press `i` / `a` for a simulator.
 - **Marketplace**: browse/search products, product detail pages
 - **Cart**: add/update/remove items
 - **Checkout**: cart → order, with per-item seller snapshot (so sellers see only their own sales)
-- **Seller tools**: become a seller, list products, view incoming sales, update order status
-- **Buyer/seller mode switch**: same account, same login, different view
+- **Seller Center**: seller-only dashboard, product catalog, image uploads, categories, inventory, store profile, customers, orders, and sales
+- **Buyer/seller navigation**: same account and login, with a protected Seller Center alongside buyer pages
 
 ## What's stubbed / left for you to build out
 
 - **Payments**: checkout creates an `Order` but doesn't call a payment processor. Wire in Stripe/PayPal at the `checkout` step in `orderController.js`.
 - **Address management**: the schema and checkout endpoint expect an `addressId`; there's no UI yet to add/select addresses.
-- **Image uploads**: `Product.images` is a string array of URLs. Add an upload step (e.g. to S3/Cloudinary) before calling `createProduct`.
+- **Image storage**: Seller image uploads are saved under `backend/uploads` and product records store their URLs. This is suitable for local development; production deployments should use persistent object storage (for example S3 or Cloudinary) instead of an instance-local folder.
+- **Seller data migration**: the `seller_center` Prisma migration adds product SKU/brand/pricing/status/inventory fields, store contact/address fields, and per-seller order-item status.
 - **Reviews**: the `Review` model exists but has no API routes yet.
 - **Push notifications, order tracking, refunds, seller payouts**: not modeled yet — natural next steps once the core loop is live.
 - **Token refresh on role change**: becoming a seller re-issues a token client-side already; consider a shorter-lived token + refresh flow for production.

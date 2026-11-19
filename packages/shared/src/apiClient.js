@@ -36,6 +36,11 @@ function createApiClient({ baseURL, getToken }) {
     becomeSeller: (data) => instance.post('/sellers/become', data),
     getMyStore: () => instance.get('/sellers/me'),
     updateStore: (data) => instance.put('/sellers/me', data),
+    getSellerDashboard: () => instance.get('/sellers/dashboard'),
+    listSellerProducts: (params) => instance.get('/sellers/products', { params }),
+    getSellerProduct: (id) => instance.get(`/sellers/products/${id}`),
+    listSellerCategories: () => instance.get('/sellers/categories'),
+    uploadProductImages: (formData) => instance.post('/sellers/images', formData),
 
     // Products (marketplace)
     listProducts: (params) => instance.get('/products', { params }),
@@ -55,6 +60,7 @@ function createApiClient({ baseURL, getToken }) {
     myOrders: () => instance.get('/orders/mine'),
     mySales: () => instance.get('/orders/sales'),
     updateOrderStatus: (id, status) => instance.put(`/orders/${id}/status`, { status }),
+    updateSaleStatus: (id, status) => instance.put(`/orders/sales/${id}/status`, { status }),
 
     raw: instance,
   };

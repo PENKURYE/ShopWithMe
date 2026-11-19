@@ -1,0 +1,2 @@
+UPDATE "Product"
+SET "status" = CASE WHEN "isActive" THEN 'PUBLISHED' ELSE 'UNPUBLISHED' END;

@@ -87,18 +87,12 @@ function NavIcon({ name }) {
 
 export default function Layout({ children }) {
   const router = useRouter();
-  const { user, mode, setMode, logout } = useAuth();
-  const links = mode === 'seller' && user?.isSeller
-    ? [
-        { href: '/seller/dashboard', label: 'Dashboard', icon: 'dashboard' },
-        { href: '/seller/add-product', label: 'Add Product', icon: 'product' },
-        { href: '/seller/sales', label: 'Sales', icon: 'sales' },
-      ]
-    : [
-        { href: '/', label: 'Marketplace', icon: 'marketplace' },
-        { href: '/cart', label: 'Cart', icon: 'cart' },
-        { href: '/orders', label: 'Orders', icon: 'orders' },
-      ];
+  const { user, setMode, logout } = useAuth();
+  const links = [
+    { href: '/', label: 'Marketplace', icon: 'marketplace' },
+    { href: '/cart', label: 'Cart', icon: 'cart' },
+    { href: '/orders', label: 'Orders', icon: 'orders' },
+  ];
 
   return (
     <div className="app-shell">
@@ -133,14 +127,29 @@ export default function Layout({ children }) {
           <span className="nav-divider" aria-hidden="true" />
           {user ? (
             <>
+              {user.isSeller ? (
+                <Link href="/seller/dashboard" className={`nav-link${router.pathname.startsWith('/seller') ? ' is-active' : ''}`}>
+                  <NavIcon name="dashboard" />
+                  <span>Seller Center</span>
+                </Link>
+              ) : (
+                <Link href="/profile" className="nav-link">
+                  <NavIcon name="product" />
+                  <span>Become a Seller</span>
+                </Link>
+              )}
               <Link href="/profile" className={`nav-link${router.pathname === '/profile' ? ' is-active' : ''}`}>
                 <NavIcon name="profile" />
                 <span>Profile</span>
               </Link>
               {user.isSeller && (
-                <button className="nav-link mode-button" type="button" onClick={() => setMode(mode === 'buyer' ? 'seller' : 'buyer')}>
+                <button className="nav-link mode-button" type="button" onClick={() => {
+                  const nextMode = router.pathname.startsWith('/seller') ? 'buyer' : 'seller';
+                  setMode(nextMode);
+                  router.push(nextMode === 'seller' ? '/seller/dashboard' : '/');
+                }}>
                   <NavIcon name="switch" />
-                  Switch to {mode === 'buyer' ? 'Seller' : 'Buyer'} mode
+                  <span>Switch to {router.pathname.startsWith('/seller') ? 'Buyer' : 'Seller'}</span>
                 </button>
               )}
               <button className="nav-link logout-button" type="button" onClick={logout}>
