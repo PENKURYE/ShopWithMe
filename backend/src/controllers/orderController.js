@@ -2,8 +2,23 @@ const prisma = require('../config/prisma');
 
 // Buyer checkout: turns current cart into an order, snapshots prices, clears cart.
 async function checkout(req, res) {
-  const { addressId } = req.body;
-  if (!addressId) return res.status(400).json({ error: 'addressId is required' });
+  const { addressId, shippingAddress: addressInput } = req.body;
+  if (addressId && addressInput) {
+    return res.status(400).json({ error: 'Provide either an addressId or a shippingAddress, not both' });
+  }
+
+  let shippingAddress = null;
+  let savedAddress = null;
+  if (addressId) {
+    savedAddress = await prisma.address.findFirst({
+      where: { id: addressId, userId: req.user.id },
+    });
+    if (!savedAddress) return res.status(404).json({ error: 'Shipping address not found' });
+  } else {
+    const validation = validateShippingAddress(addressInput);
+    if (validation.error) return res.status(400).json({ error: validation.error });
+    shippingAddress = validation.address;
+  }
 
   const cartItems = await prisma.cartItem.findMany({
     where: { userId: req.user.id },
@@ -47,10 +62,14 @@ async function checkout(req, res) {
       }
     }
 
+    const address = savedAddress || await tx.address.create({
+    data: { ...shippingAddress, userId: req.user.id },
+    });
+
     const created = await tx.order.create({
       data: {
         buyerId: req.user.id,
-        addressId,
+      addressId: address.id,
         totalAmount: String(totalAmount),
         items: {
           create: cartItems.map((item) => ({
@@ -69,6 +88,39 @@ async function checkout(req, res) {
   });
 
   res.status(201).json({ order });
+}
+
+function validateShippingAddress(input) {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return { error: 'Shipping address is required' };
+  }
+
+  const requiredFields = {
+    line1: 'Street address',
+    city: 'City',
+    country: 'Country',
+    zip: 'Postal code',
+  };
+  const address = {};
+  for (const [field, label] of Object.entries(requiredFields)) {
+    if (typeof input[field] !== 'string' || !input[field].trim()) {
+      return { error: `${label} is required` };
+    }
+    if (input[field].trim().length > 160) return { error: `${label} must be 160 characters or fewer` };
+    address[field] = input[field].trim();
+  }
+
+  for (const field of ['label', 'line2', 'state']) {
+    if (input[field] !== undefined && input[field] !== null && typeof input[field] !== 'string') {
+      return { error: `Invalid ${field}` };
+    }
+    const value = input[field]?.trim() || null;
+    if (value && value.length > 160) return { error: `${field} must be 160 characters or fewer` };
+    address[field] = value;
+  }
+  address.label = address.label || 'Home';
+
+  return { address };
 }
 
 // Buyer: view their own order history.

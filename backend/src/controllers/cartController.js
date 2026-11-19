@@ -13,17 +13,31 @@ async function addToCart(req, res) {
   if (!Number.isInteger(quantity) || quantity < 1) {
     return res.status(400).json({ error: 'Quantity must be a positive whole number' });
   }
-  const product = await prisma.product.findFirst({
-    where: { id: productId, status: 'PUBLISHED', isActive: true },
-  });
-  if (!product) return res.status(404).json({ error: 'Product not found' });
-  if (product.trackInventory && product.stock < quantity) {
-    return res.status(409).json({ error: 'Not enough stock available' });
-  }
-  const item = await prisma.cartItem.upsert({
-    where: { userId_productId: { userId: req.user.id, productId } },
-    update: { quantity: { increment: quantity } },
-    create: { userId: req.user.id, productId, quantity },
+  const item = await prisma.$transaction(async (tx) => {
+    const product = await tx.product.findFirst({
+      where: { id: productId, status: 'PUBLISHED', isActive: true },
+    });
+    if (!product) {
+      const error = new Error('Product not found');
+      error.status = 404;
+      throw error;
+    }
+
+    const existing = await tx.cartItem.findUnique({
+      where: { userId_productId: { userId: req.user.id, productId } },
+    });
+    const updatedQuantity = (existing?.quantity || 0) + quantity;
+    if (product.trackInventory && product.stock < updatedQuantity) {
+      const error = new Error('Not enough stock available');
+      error.status = 409;
+      throw error;
+    }
+
+    return tx.cartItem.upsert({
+      where: { userId_productId: { userId: req.user.id, productId } },
+      update: { quantity: updatedQuantity },
+      create: { userId: req.user.id, productId, quantity },
+    });
   });
   res.status(201).json({ item });
 }

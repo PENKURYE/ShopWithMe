@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import { api } from '../lib/api';
 
 function OrderIcon() {
@@ -20,7 +21,9 @@ const statusClass = {
 };
 
 export default function OrdersPage() {
+  const router = useRouter();
   const [orders, setOrders] = useState([]);
+  const orderPlaced = router.query.placed === '1';
 
   useEffect(() => {
     const hasToken = typeof window !== 'undefined' && localStorage.getItem('token');
@@ -51,6 +54,9 @@ export default function OrdersPage() {
       </header>
 
       <section className="commerce-panel orders-panel" aria-label="Your orders">
+        {orderPlaced && (
+          <p className="order-success-message" role="status">Your order was placed successfully.</p>
+        )}
         {orders.length === 0 ? (
           <div className="utility-empty-state">
             <span className="utility-empty-icon"><OrderIcon /></span>
@@ -73,8 +79,23 @@ export default function OrdersPage() {
                     {order.status}
                   </span>
                 </div>
+                <div className="order-item-list">
+                  {order.items.map((item) => (
+                    <div className="order-item-row" key={item.id}>
+                      <span>{item.product?.title || 'Product'} × {item.quantity}</span>
+                      <span>${(Number(item.unitPrice) * item.quantity).toFixed(2)}</span>
+                    </div>
+                  ))}
+                </div>
+                {order.address && (
+                  <p className="order-delivery-address">
+                    Delivering to: {[order.address.line1, order.address.line2, order.address.city, order.address.state, order.address.zip, order.address.country]
+                      .filter(Boolean)
+                      .join(', ')}
+                  </p>
+                )}
                 <div className="order-card-bottom">
-                  <span>{order.items.length} {order.items.length === 1 ? 'item' : 'items'}</span>
+                  <span>{order.items.reduce((quantity, item) => quantity + item.quantity, 0)} {order.items.reduce((quantity, item) => quantity + item.quantity, 0) === 1 ? 'item' : 'items'}</span>
                   <strong>${Number(order.totalAmount).toFixed(2)}</strong>
                 </div>
               </article>
