@@ -8,8 +8,15 @@
     "apps/*"
   ],
   "scripts": {
-    "backend:dev": "npm run dev --workspace=backend",
-    "web:dev": "npm run dev --workspace=apps/web",
-    "mobile:start": "npm run start --workspace=apps/mobile"
+    "backend:dev": "npm --workspace=backend run dev",
+    "web:dev": "npm --workspace=apps/web run dev",
+    "mobile:start": "npm --workspace=apps/mobile run start"
+  },
+  "overrides": {
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "styled-jsx": {
+      "react": "18.3.1"
+    }
   }
 }

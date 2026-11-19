@@ -1,3 +1,4 @@
+import '../styles/globals.css';
 import { AuthProvider } from '../lib/AuthContext';
 import Layout from '../components/Layout';
 

@@ -1,4 +1,4 @@
-// ShopWithMe data model
+// ShopWithMe data model (SQLite version for testing)
 // One account can act as Buyer AND Seller — no separate "role" enum gates access,
 // instead `isSeller` + a SellerProfile unlock seller features once a user opts in.
 
@@ -7,7 +7,7 @@ generator client {
 }
 
 datasource db {
-  provider = "postgresql"
+  provider = "sqlite"
   url      = env("DATABASE_URL")
 }
 
@@ -55,9 +55,9 @@ model Product {
   category    Category? @relation(fields: [categoryId], references: [id])
   title       String
   description String
-  price       Decimal   @db.Decimal(10, 2)
+  price       String    // Changed from Decimal for SQLite compatibility
   stock       Int       @default(0)
-  images      String[]
+  images      String    // Changed from String[] for SQLite compatibility (store as JSON)
   isActive    Boolean   @default(true)
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -94,22 +94,17 @@ model Address {
   orders    Order[]
 }
 
-enum OrderStatus {
-  PENDING
-  PAID
-  SHIPPED
-  DELIVERED
-  CANCELLED
-}
-
+// Note: OrderStatus enum removed for SQLite compatibility
+// Use string values: "PENDING", "PAID", "SHIPPED", "DELIVERED", "CANCELLED"
+// Application logic should validate these values
 model Order {
   id           String      @id @default(uuid())
   buyerId      String
   buyer        User        @relation("BuyerOrders", fields: [buyerId], references: [id])
   addressId    String
   address      Address     @relation(fields: [addressId], references: [id])
-  status       OrderStatus @default(PENDING)
-  totalAmount  Decimal     @db.Decimal(10, 2)
+  status       String      @default("PENDING") // Changed from Enum to String
+  totalAmount  String      // Changed from Decimal for SQLite compatibility
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
@@ -124,7 +119,7 @@ model OrderItem {
   product    Product @relation(fields: [productId], references: [id])
   sellerId   String
   quantity   Int
-  unitPrice  Decimal @db.Decimal(10, 2)
+  unitPrice  String  // Changed from Decimal for SQLite compatibility
 }
 
 model Review {

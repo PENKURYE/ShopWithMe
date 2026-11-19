@@ -1,4 +1,4 @@
-# ShopWithMe
+up# ShopWithMe
 
 A marketplace app where **every account can buy and sell** — no separate seller signup, no separate app. Turn on "Seller mode" from your profile and start listing products with the same account you shop with.
 

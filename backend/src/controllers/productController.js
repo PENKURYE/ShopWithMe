@@ -9,7 +9,7 @@ async function listProducts(req, res) {
   const where = {
     isActive: true,
     ...(categoryId ? { categoryId } : {}),
-    ...(q ? { title: { contains: q, mode: 'insensitive' } } : {}),
+    ...(q ? { title: { contains: q } } : {}),
   };
 
   const [items, total] = await Promise.all([
@@ -23,7 +23,13 @@ async function listProducts(req, res) {
     prisma.product.count({ where }),
   ]);
 
-  res.json({ items, total, page: Number(page), pageSize: take });
+  // Convert images JSON string back to array for each product
+  const productsWithImages = items.map(item => ({
+    ...item,
+    images: item.images ? JSON.parse(item.images) : []
+  }));
+
+  res.json({ items: productsWithImages, total, page: Number(page), pageSize: take });
 }
 
 async function getProduct(req, res) {
@@ -36,7 +42,14 @@ async function getProduct(req, res) {
     },
   });
   if (!product) return res.status(404).json({ error: 'Product not found' });
-  res.json({ product });
+
+  // Convert images JSON string back to array
+  const productWithImages = {
+    ...product,
+    images: product.images ? JSON.parse(product.images) : []
+  };
+
+  res.json({ product: productWithImages });
 }
 
 // Seller-only: create/update/delete their own listings.
@@ -46,8 +59,26 @@ async function createProduct(req, res) {
     return res.status(400).json({ error: 'title, description and price are required' });
   }
 
+  // Convert images array to JSON string for SQLite storage
+  const imagesJson = JSON.stringify(images);
+
+  // Build create data, conditionally including categoryId if provided
+  const data = {
+    title: title,
+    description: description,
+    price: price,
+    stock: stock || 0,
+    images: imagesJson,
+    sellerId: req.user.id
+  };
+
+  // Only include categoryId if it was provided in the request
+  if (categoryId !== undefined) {
+    data.categoryId = categoryId;
+  }
+
   const product = await prisma.product.create({
-    data: { title, description, price, stock: stock || 0, images, categoryId, sellerId: req.user.id },
+    data: data,
   });
   res.status(201).json({ product });
 }
@@ -57,9 +88,18 @@ async function updateProduct(req, res) {
   if (!existing) return res.status(404).json({ error: 'Product not found' });
   if (existing.sellerId !== req.user.id) return res.status(403).json({ error: 'Not your product' });
 
+  // Handle images field: convert array to JSON string if present
+  const updateData = {...req.body};
+  if (updateData.images !== undefined) {
+    if (Array.isArray(updateData.images)) {
+      updateData.images = JSON.stringify(updateData.images);
+    }
+    // If it's already a string, leave it as is (assuming it's already JSON)
+  }
+
   const product = await prisma.product.update({
     where: { id: req.params.id },
-    data: req.body,
+    data: updateData,
   });
   res.json({ product });
 }

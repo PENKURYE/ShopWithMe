@@ -1,55 +1,168 @@
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import { useAuth } from '../lib/AuthContext';
 
+const icons = {
+  marketplace: (
+    <>
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+    </>
+  ),
+  cart: (
+    <>
+      <path d="M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 1.9-1.4L21 8H6" />
+      <circle cx="10" cy="19" r="1.2" />
+      <circle cx="18" cy="19" r="1.2" />
+    </>
+  ),
+  orders: (
+    <>
+      <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" />
+      <path d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12v8.5" />
+    </>
+  ),
+  login: (
+    <>
+      <path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5" />
+      <path d="m10 16 4-4-4-4M14 12H3" />
+    </>
+  ),
+  signup: (
+    <>
+      <path d="M15 20v-1.5a4.5 4.5 0 0 0-4.5-4.5h-3A4.5 4.5 0 0 0 3 18.5V20" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M19 8v6M16 11h6" />
+    </>
+  ),
+  profile: (
+    <>
+      <circle cx="12" cy="8" r="3.5" />
+      <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
+    </>
+  ),
+  dashboard: (
+    <>
+      <rect x="3" y="3" width="8" height="8" rx="1.5" />
+      <rect x="13" y="3" width="8" height="5" rx="1.5" />
+      <rect x="13" y="10" width="8" height="11" rx="1.5" />
+      <rect x="3" y="13" width="8" height="8" rx="1.5" />
+    </>
+  ),
+  product: (
+    <>
+      <path d="M4 7h16l-1 13H5L4 7Z" />
+      <path d="M9 8V6a3 3 0 0 1 6 0v2" />
+    </>
+  ),
+  sales: (
+    <>
+      <path d="M4 19V5M4 19h17" />
+      <path d="m7 15 4-4 3 2 6-7" />
+    </>
+  ),
+  switch: (
+    <>
+      <path d="M7 7h13l-3-3M17 17H4l3 3" />
+      <path d="m17 4 3 3-3 3M7 14l-3 3 3 3" />
+    </>
+  ),
+  logout: (
+    <>
+      <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5" />
+      <path d="m14 16 4-4-4-4M18 12H8" />
+    </>
+  ),
+};
+
+function NavIcon({ name }) {
+  return (
+    <svg className="nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {icons[name]}
+    </svg>
+  );
+}
+
 export default function Layout({ children }) {
+  const router = useRouter();
   const { user, mode, setMode, logout } = useAuth();
+  const links = mode === 'seller' && user?.isSeller
+    ? [
+        { href: '/seller/dashboard', label: 'Dashboard', icon: 'dashboard' },
+        { href: '/seller/add-product', label: 'Add Product', icon: 'product' },
+        { href: '/seller/sales', label: 'Sales', icon: 'sales' },
+      ]
+    : [
+        { href: '/', label: 'Marketplace', icon: 'marketplace' },
+        { href: '/cart', label: 'Cart', icon: 'cart' },
+        { href: '/orders', label: 'Orders', icon: 'orders' },
+      ];
 
   return (
-    <div>
-      <header style={styles.header}>
-        <Link href="/" style={styles.logo}>ShopWithMe</Link>
-        <nav style={styles.nav}>
-          {mode === 'seller' && user?.isSeller ? (
-            <>
-              <Link href="/seller/dashboard">Dashboard</Link>
-              <Link href="/seller/add-product">Add Product</Link>
-              <Link href="/seller/sales">Sales</Link>
-            </>
-          ) : (
-            <>
-              <Link href="/">Marketplace</Link>
-              <Link href="/cart">Cart</Link>
-              <Link href="/orders">Orders</Link>
-            </>
-          )}
+    <div className="app-shell">
+      <header className="glass-nav">
+        <Link href="/" className="brand">
+          <span className="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 40 40" fill="none">
+              <defs>
+                <linearGradient id="brand-bag-gradient" x1="7" y1="5" x2="33" y2="36" gradientUnits="userSpaceOnUse">
+                  <stop stopColor="#8295FF" />
+                  <stop offset="1" stopColor="#2785FF" />
+                </linearGradient>
+              </defs>
+              <path d="M12.5 14V11a7.5 7.5 0 0 1 15 0v3" stroke="#7186FF" strokeWidth="2.8" strokeLinecap="round" />
+              <path d="M8 14.5h24l2 19H6l2-19Z" fill="url(#brand-bag-gradient)" />
+              <path d="M12 18v10" stroke="white" strokeOpacity=".35" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+          </span>
+          <span>ShopWithMe</span>
+        </Link>
+        <nav className="top-nav" aria-label="Primary navigation">
+          {links.map(({ href, label, icon }) => (
+            <Link
+              key={href}
+              href={href}
+              className={`nav-link${router.pathname === href ? ' is-active' : ''}`}
+            >
+              <NavIcon name={icon} />
+              <span>{label}</span>
+            </Link>
+          ))}
+          <span className="nav-divider" aria-hidden="true" />
           {user ? (
             <>
-              <Link href="/profile">Profile</Link>
+              <Link href="/profile" className={`nav-link${router.pathname === '/profile' ? ' is-active' : ''}`}>
+                <NavIcon name="profile" />
+                <span>Profile</span>
+              </Link>
               {user.isSeller && (
-                <button style={styles.modeBtn} onClick={() => setMode(mode === 'buyer' ? 'seller' : 'buyer')}>
+                <button className="nav-link mode-button" type="button" onClick={() => setMode(mode === 'buyer' ? 'seller' : 'buyer')}>
+                  <NavIcon name="switch" />
                   Switch to {mode === 'buyer' ? 'Seller' : 'Buyer'} mode
                 </button>
               )}
-              <button style={styles.linkBtn} onClick={logout}>Log out</button>
+              <button className="nav-link logout-button" type="button" onClick={logout}>
+                <NavIcon name="logout" />
+                <span>Log out</span>
+              </button>
             </>
           ) : (
             <>
-              <Link href="/auth/login">Log in</Link>
-              <Link href="/auth/register">Sign up</Link>
+              <Link href="/auth/login" className={`nav-link${router.pathname === '/auth/login' ? ' is-active' : ''}`}>
+                <NavIcon name="login" />
+                <span>Log in</span>
+              </Link>
+              <Link href="/auth/register" className="nav-link signup-link">
+                <NavIcon name="signup" />
+                <span>Sign up</span>
+              </Link>
             </>
           )}
         </nav>
       </header>
-      <main style={styles.main}>{children}</main>
+      <main className="site-main">{children}</main>
     </div>
   );
 }
-
-const styles = {
-  header: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 32px', borderBottom: '1px solid #eee' },
-  logo: { fontWeight: 700, fontSize: 20, textDecoration: 'none', color: '#111' },
-  nav: { display: 'flex', gap: 20, alignItems: 'center' },
-  modeBtn: { border: '1px solid #111', background: '#111', color: '#fff', borderRadius: 20, padding: '6px 14px', cursor: 'pointer' },
-  linkBtn: { border: 'none', background: 'none', color: '#c33', cursor: 'pointer' },
-  main: { maxWidth: 960, margin: '0 auto', padding: '32px' },
-};

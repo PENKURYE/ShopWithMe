@@ -1,0 +1,17 @@
+node_modules
+
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+*.db
+*.db-*
+*.log
+*.pid
+*.backup
+*-backup
+**/.next/
+
+backend/test_register.json
+test_auth.js
