@@ -16,7 +16,7 @@ ShopWithMe/
 
 - One `User` record. A boolean `isSeller` flag + a `SellerProfile` unlock seller features.
 - Anyone can tap **"Become a Seller"** in their profile → creates a `SellerProfile`, flips `isSeller` to true, no new account needed.
-- The JWT carries `isSeller`, so protected seller routes are gated server-side (`requireSeller` middleware) — this isn't just a UI toggle.
+- The JWT carries `isSeller` for client navigation, while protected seller routes re-check the current account and seller profile in the database on every request.
 - Seller Center is a protected destination while Marketplace, Cart, and Orders remain available in the main navigation. Sellers can use the navigation shortcut to move between the seller dashboard and marketplace.
 
 ## Getting started
@@ -35,6 +35,8 @@ npm run dev                  # http://localhost:4000
 Requires a running PostgreSQL instance and an existing `shopwithme` database. For a local PostgreSQL server, set `DATABASE_URL` in `backend/.env` to `postgresql://postgres:<password>@localhost:5432/shopwithme?schema=public` (URL-encode special characters in the password), create the database, then run the migrations.
 
 The previous local SQLite schema and migration history are retained under `backend/prisma/sqlite`. To copy its data into a freshly migrated, empty PostgreSQL database, run `npm run prisma:generate:sqlite` and then `npm run migrate:sqlite-to-postgres` from `backend`. The copy is transactional, verifies table counts, refuses to write into a non-empty PostgreSQL database, and leaves the SQLite database unchanged.
+
+The additive `customer_care_modules` migration is included in both the PostgreSQL and SQLite migration tracks. Apply the migration for the database you actually run before using warranty, refund, or support endpoints; the normal PostgreSQL setup command above applies pending migrations.
 
 ### 2. Shared package
 
@@ -57,10 +59,11 @@ npm run dev                  # http://localhost:3000
 ```bash
 cd apps/mobile
 npm install
+cp .env.example .env
 npx expo start
 ```
 
-Scan the QR code with Expo Go (iOS/Android), or press `i` / `a` for a simulator. If testing on a physical device, update `API_URL` in `apps/mobile/src/services/api.js` to your machine's LAN IP (not `localhost`).
+Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` before starting Expo. The example uses `http://10.0.2.2:4000/api` for the Android emulator. For the iOS simulator, use `http://localhost:4000/api`; for a physical device, use your development computer's reachable host/IP and ensure the backend is listening on the network. Do not commit the local `.env` file. Restart Expo after changing the URL.
 
 ## Core features included
 
@@ -68,17 +71,29 @@ Scan the QR code with Expo Go (iOS/Android), or press `i` / `a` for a simulator.
 - **Marketplace**: browse/search products, product detail pages
 - **Cart**: add/update/remove items
 - **Checkout**: cart → order, with per-item seller snapshot (so sellers see only their own sales)
-- **Seller Center**: seller-only dashboard, product catalog, image uploads, categories, inventory, store profile, customers, orders, and sales
+- **After-sales**: purchase-time warranty coverage snapshots, buyer warranty claims, refund requests/review, and linked seller conversations
+- **Customer service**: buyer/seller support tickets, messages, private attachments, internal notes, staff assignment, and in-app notifications
+- **Seller Center**: seller dashboard, product catalog, image uploads, categories, inventory, store profile, customers, orders, warranties, refunds, and support tickets
 - **Buyer/seller navigation**: same account and login, with a protected Seller Center alongside buyer pages
 
 ## What's stubbed / left for you to build out
 
-- **Payments**: checkout creates an `Order` but doesn't call a payment processor. Wire in Stripe/PayPal at the `checkout` step in `orderController.js`.
-- **Address management**: the schema and checkout endpoint expect an `addressId`; there's no UI yet to add/select addresses.
-- **Image storage**: Seller image uploads are saved under `backend/uploads` and product records store their URLs. This is suitable for local development; production deployments should use persistent object storage (for example S3 or Cloudinary) instead of an instance-local folder.
+- **Payments**: checkout creates an `Order` but doesn't call a payment processor. Refund requests can be reviewed and approved, but execution remains unavailable until checkout stores provider payment references and a payment adapter/webhook confirms refunds. A refund is never marked `REFUNDED` merely because a seller approved it.
+- **Address management**: inline web and mobile checkout addresses are saved as `Address` records belonging to the authenticated buyer and linked to orders. Buyers can select previously saved addresses at checkout; there is no separate address-book UI to add, edit, or remove them.
+- **File storage**: product images are saved under `backend/uploads` (up to 10 images, 5 MB each, JPEG/PNG/WebP/GIF content checked); support evidence is kept separately under the ignored, authenticated `backend/private-uploads` directory. Product image upload is available on web and mobile. These local directories are suitable for development only; production should use persistent private object storage.
 - **Seller data migration**: the `seller_center` Prisma migration adds product SKU/brand/pricing/status/inventory fields, store contact/address fields, and per-seller order-item status.
-- **Reviews**: the `Review` model exists but has no API routes yet.
-- **Push notifications, order tracking, refunds, seller payouts**: not modeled yet — natural next steps once the core loop is live.
+- **Reviews**: not available in the web/mobile UI or API. The legacy `Review` model remains in the schema, but product detail pages explicitly identify reviews as unavailable and the product API does not expose review data.
+- **Mobile support**: warranty, refund, and customer-support screens are not available in the mobile app; use the web app for those workflows.
+- **Support staff scope**: store owners can access all of their store's tickets; active staff can access only tickets assigned to them. Only the owner can assign tickets or manage staff access. The store owner is a valid assignee.
+- **Order status**: seller changes update only that seller's order items. Mixed-seller orders reject the legacy whole-order seller action; the parent order shows the least advanced non-cancelled item status, or `CANCELLED` when every item is cancelled.
+- **Support status**: buyer or seller replies reopen `RESOLVED` tickets. `CLOSED` is terminal; start a new ticket instead of reopening it.
+- **Email handling**: registration stores trimmed lowercase email addresses, and login trims and lowercases email input before lookup.
+- **Refund reservations**: a request reserves its requested quantity and amount. Partial approval releases only the unapproved amount and keeps the requested quantity reserved; rejection or eligible cancellation releases both. Approval does not execute a payment, and reservations remain consumed after provider-confirmed refunds to prevent duplicate refunds.
+- **Seller category counts**: counts include all listings (draft, published, and unpublished), as stated in the category view.
+- **Marketplace sorting**: the default is newest; there is no popularity metric or “Popular” sort.
+
+Run the focused regression tests with `npm test` from `backend` and `apps/mobile`. They cover server authorization and state rules plus mobile API configuration and checkout confirmation.
+- **Push notifications, order tracking, seller payouts**: not implemented. Notifications in this release are in-app only.
 - **Token refresh on role change**: becoming a seller re-issues a token client-side already; consider a shorter-lived token + refresh flow for production.
 
 ## Tech choices (and why)

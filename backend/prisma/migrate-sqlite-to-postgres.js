@@ -1,4 +1,4 @@
-const { PrismaClient } = require('@prisma/client');
+const { PrismaClient } = require('../generated/postgres-client');
 const { PrismaClient: SQLitePrismaClient } = require('../generated/sqlite-client');
 
 const tables = [

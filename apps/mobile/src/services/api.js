@@ -1,9 +1,8 @@
 import * as SecureStore from 'expo-secure-store';
 import { createApiClient } from '@shopwithme/shared';
+import { resolveMobileApiUrl } from './apiConfig';
 
-// Point this at your machine's LAN IP when testing on a physical device
-// (localhost won't resolve from a phone/simulator to your dev machine).
-const API_URL = 'http://localhost:4000/api';
+const API_URL = resolveMobileApiUrl(process.env.EXPO_PUBLIC_API_URL);
 
 export const api = createApiClient({
   baseURL: API_URL,

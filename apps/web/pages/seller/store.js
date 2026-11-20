@@ -38,6 +38,11 @@ export default function SellerStorePage() {
 
   async function uploadImage(field, file) {
     if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp', 'image/gif'].includes(file.type)
+      || file.size > 5 * 1024 * 1024) {
+      setError('Choose a JPG, PNG, WebP or GIF image no larger than 5 MB.');
+      return;
+    }
     setUploading(field);
     setError('');
     setSuccess('');

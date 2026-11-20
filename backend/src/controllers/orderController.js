@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const orderStatusProgress = ['PENDING', 'PAID', 'SHIPPED', 'DELIVERED'];
 
 // Buyer checkout: turns current cart into an order, snapshots prices, clears cart.
 async function checkout(req, res) {
@@ -22,7 +23,7 @@ async function checkout(req, res) {
 
   const cartItems = await prisma.cartItem.findMany({
     where: { userId: req.user.id },
-    include: { product: true },
+    include: { product: { include: { warrantyPolicy: true } } },
   });
   if (cartItems.length === 0) return res.status(400).json({ error: 'Cart is empty' });
   const unavailable = cartItems.find(({ product, quantity }) => (
@@ -83,11 +84,76 @@ async function checkout(req, res) {
       include: { items: true },
     });
 
+    for (const item of created.items) {
+      const purchasedProduct = cartItems.find((cartItem) => cartItem.productId === item.productId)?.product;
+      const policy = purchasedProduct?.warrantyPolicy;
+      if (!policy?.enabled) continue;
+
+      const startsAt = created.createdAt;
+      const expiresAt = addWarrantyDuration(startsAt, policy.durationValue, policy.durationUnit);
+      await tx.warrantyEntitlement.create({
+        data: {
+          orderItemId: item.id,
+          productId: item.productId,
+          buyerId: req.user.id,
+          sellerId: item.sellerId,
+          type: policy.type,
+          durationValue: policy.durationValue,
+          durationUnit: policy.durationUnit,
+          coverage: policy.coverage,
+          exclusions: policy.exclusions,
+          startsAt,
+          expiresAt,
+        },
+      });
+    }
+
     await tx.cartItem.deleteMany({ where: { userId: req.user.id } });
     return created;
   });
 
   res.status(201).json({ order });
+}
+
+async function myAddresses(req, res) {
+  const addresses = await prisma.address.findMany({
+    where: { userId: req.user.id },
+    select: {
+      id: true,
+      label: true,
+      line1: true,
+      line2: true,
+      city: true,
+      state: true,
+      country: true,
+      zip: true,
+      isDefault: true,
+    },
+    orderBy: [{ isDefault: 'desc' }, { label: 'asc' }, { id: 'asc' }],
+  });
+  res.json({ addresses });
+}
+
+function addWarrantyDuration(start, amount, unit) {
+  const end = new Date(start);
+  if (unit === 'DAYS') {
+    end.setDate(end.getDate() + amount);
+  } else if (unit === 'MONTHS') {
+    const day = end.getDate();
+    end.setDate(1);
+    end.setMonth(end.getMonth() + amount);
+    const lastDay = new Date(end.getFullYear(), end.getMonth() + 1, 0).getDate();
+    end.setDate(Math.min(day, lastDay));
+  } else if (unit === 'YEARS') {
+    const month = end.getMonth();
+    const day = end.getDate();
+    end.setDate(1);
+    end.setFullYear(end.getFullYear() + amount);
+    end.setMonth(month);
+    const lastDay = new Date(end.getFullYear(), month + 1, 0).getDate();
+    end.setDate(Math.min(day, lastDay));
+  }
+  return end;
 }
 
 function validateShippingAddress(input) {
@@ -127,7 +193,24 @@ function validateShippingAddress(input) {
 async function myOrders(req, res) {
   const orders = await prisma.order.findMany({
     where: { buyerId: req.user.id },
-    include: { items: { include: { product: true } }, address: true },
+    include: {
+      items: {
+        include: {
+          product: {
+            include: {
+              seller: {
+                select: {
+                  id: true,
+                  fullName: true,
+                  sellerProfile: { select: { storeName: true } },
+                },
+              },
+            },
+          },
+        },
+      },
+      address: true,
+    },
     orderBy: { createdAt: 'desc' },
   });
   res.json({ orders });
@@ -178,7 +261,7 @@ async function updateOrderStatus(req, res) {
       }
     }
     await tx.orderItem.updateMany({ where: { orderId: req.params.id }, data: { status } });
-    return tx.order.update({ where: { id: req.params.id }, data: { status } });
+    return synchronizeOrderStatus(tx, req.params.id);
   });
   res.json({ order });
 }
@@ -211,23 +294,32 @@ async function updateSaleStatus(req, res) {
       where: { id: item.id },
       data: { status },
     });
-    const statuses = await tx.orderItem.findMany({
-      where: { orderId: item.orderId },
-      select: { status: true },
-    });
-    const remainingStatuses = statuses.map((orderItem) => orderItem.status).filter((value) => value !== 'CANCELLED');
-    const orderStatus = remainingStatuses.length
-      ? remainingStatuses.reduce((leastAdvanced, value) => (
-        ['PENDING', 'PAID', 'SHIPPED', 'DELIVERED'].indexOf(value)
-          < ['PENDING', 'PAID', 'SHIPPED', 'DELIVERED'].indexOf(leastAdvanced)
-          ? value
-          : leastAdvanced
-      ))
-      : 'CANCELLED';
-    await tx.order.update({ where: { id: item.orderId }, data: { status: orderStatus } });
+    await synchronizeOrderStatus(tx, item.orderId);
     return updatedItem;
   });
   res.json({ item: updated });
 }
 
-module.exports = { checkout, myOrders, mySales, updateOrderStatus, updateSaleStatus };
+async function synchronizeOrderStatus(tx, orderId) {
+  const items = await tx.orderItem.findMany({
+    where: { orderId },
+    select: { status: true },
+  });
+  const status = deriveOrderStatus(items.map((item) => item.status));
+  return tx.order.update({ where: { id: orderId }, data: { status } });
+}
+
+function deriveOrderStatus(statuses) {
+  const activeStatuses = statuses.filter((status) => status !== 'CANCELLED');
+  if (activeStatuses.length === 0) return 'CANCELLED';
+  if (activeStatuses.some((status) => !orderStatusProgress.includes(status))) {
+    throw new Error('An order item has an unsupported status');
+  }
+  return activeStatuses.reduce((leastAdvanced, status) => (
+    orderStatusProgress.indexOf(status) < orderStatusProgress.indexOf(leastAdvanced)
+      ? status
+      : leastAdvanced
+  ));
+}
+
+module.exports = { checkout, myAddresses, myOrders, mySales, updateOrderStatus, updateSaleStatus, deriveOrderStatus };

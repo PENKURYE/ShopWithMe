@@ -23,12 +23,16 @@ const statusClass = {
 export default function OrdersPage() {
   const router = useRouter();
   const [orders, setOrders] = useState([]);
-  const orderPlaced = router.query.placed === '1';
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const orderPlaced = typeof router.query.placed === 'string'
+    && orders.some((order) => order.id === router.query.placed);
 
   useEffect(() => {
     const hasToken = typeof window !== 'undefined' && localStorage.getItem('token');
     if (!hasToken) {
       setOrders([]);
+      setLoading(false);
       return;
     }
     api.myOrders()
@@ -37,9 +41,11 @@ export default function OrdersPage() {
         if (err.response && err.response.status === 401) {
           setOrders([]);
         } else {
+          setLoadError(err?.response?.data?.error || 'Could not load your orders.');
           console.error('Failed to load orders:', err);
         }
-      });
+      })
+      .finally(() => setLoading(false));
   }, []);
 
   return (
@@ -54,17 +60,19 @@ export default function OrdersPage() {
       </header>
 
       <section className="commerce-panel orders-panel" aria-label="Your orders">
+        {loading && <p role="status">Loading your orders…</p>}
+        {!loading && loadError && <p className="commerce-error" role="alert">{loadError}</p>}
         {orderPlaced && (
           <p className="order-success-message" role="status">Your order was placed successfully.</p>
         )}
-        {orders.length === 0 ? (
+        {!loading && orders.length === 0 ? (
           <div className="utility-empty-state">
             <span className="utility-empty-icon"><OrderIcon /></span>
             <h2>No orders yet.</h2>
             <p>Your purchases will appear here when you find something you love.</p>
             <Link href="/" className="utility-action-link">Explore Marketplace</Link>
           </div>
-        ) : (
+        ) : !loading && (
           <div className="order-list">
             {orders.map((order) => (
               <article className="order-card" key={order.id}>
@@ -82,8 +90,8 @@ export default function OrdersPage() {
                 <div className="order-item-list">
                   {order.items.map((item) => (
                     <div className="order-item-row" key={item.id}>
-                      <span>{item.product?.title || 'Product'} × {item.quantity}</span>
-                      <span>${(Number(item.unitPrice) * item.quantity).toFixed(2)}</span>
+                      <span>{item.product?.title || 'Product'} × {item.quantity}{item.sellerId && <Link className="order-refund-link" href={{ pathname: '/support', query: { compose: '1', sellerId: item.sellerId, orderId: order.id, productId: item.productId, subject: `Question about ${item.product?.title || 'your order'}` } }}>Contact seller</Link>}</span>
+                      <span className="order-item-price">${(Number(item.unitPrice) * item.quantity).toFixed(2)}{order.status !== 'CANCELLED' && item.status !== 'CANCELLED' && <Link className="order-refund-link" href={`/refunds?orderItem=${item.id}`}>Request refund</Link>}</span>
                     </div>
                   ))}
                 </div>

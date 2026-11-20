@@ -12,6 +12,7 @@ node_modules
 *.backup
 *-backup
 backend/uploads/
+backend/private-uploads/
 backend/generated/
 **/.next/
 

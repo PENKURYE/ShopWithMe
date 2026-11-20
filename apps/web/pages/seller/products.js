@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SellerShell from '../../components/SellerShell';
+import GlassSelect from '../../components/GlassSelect';
 import { api } from '../../lib/api';
 
 const pageSize = 10;
@@ -106,26 +107,44 @@ export default function SellerProductsPage() {
             <input aria-label="Search products" placeholder="Search products or SKU" value={query} onChange={(event) => { setPage(1); setQuery(event.target.value); }} />
           </label>
           <label className="seller-select-filter">Category
-            <select value={categoryId} onChange={(event) => { setPage(1); setCategoryId(event.target.value); }}>
-              <option value="">All categories</option>
-              {categories.map((category) => <option value={category.id} key={category.id}>{category.name}</option>)}
-            </select>
+            <GlassSelect
+              label="Category"
+              icon="category"
+              value={categoryId}
+              onChange={(value) => { setPage(1); setCategoryId(value); }}
+              options={[
+                { value: '', label: 'All categories' },
+                ...categories.map((category) => ({ value: category.id, label: category.name })),
+              ]}
+            />
           </label>
           <label className="seller-select-filter">Status
-            <select value={status} onChange={(event) => { setPage(1); setStatus(event.target.value); }}>
-              <option value="">All statuses</option>
-              <option value="PUBLISHED">Published</option>
-              <option value="DRAFT">Draft</option>
-              <option value="UNPUBLISHED">Unpublished</option>
-            </select>
+            <GlassSelect
+              label="Status"
+              icon="status"
+              value={status}
+              onChange={(value) => { setPage(1); setStatus(value); }}
+              options={[
+                { value: '', label: 'All statuses' },
+                { value: 'PUBLISHED', label: 'Published' },
+                { value: 'DRAFT', label: 'Draft' },
+                { value: 'UNPUBLISHED', label: 'Unpublished' },
+              ]}
+            />
           </label>
           <label className="seller-select-filter">Sort by
-            <select value={sort} onChange={(event) => setSort(event.target.value)}>
-              <option value="createdAt">Newest</option>
-              <option value="name">Name</option>
-              <option value="price">Price</option>
-              <option value="stock">Stock</option>
-            </select>
+            <GlassSelect
+              label="Sort by"
+              icon="sort"
+              value={sort}
+              onChange={setSort}
+              options={[
+                { value: 'createdAt', label: 'Newest' },
+                { value: 'name', label: 'Name' },
+                { value: 'price', label: 'Price' },
+                { value: 'stock', label: 'Stock' },
+              ]}
+            />
           </label>
         </div>
         {success && <p className="seller-alert seller-alert--success" role="status">{success}</p>}

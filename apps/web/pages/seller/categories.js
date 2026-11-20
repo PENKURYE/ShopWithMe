@@ -27,7 +27,7 @@ export default function SellerCategoriesPage() {
             {categories.map((category) => (
               <article className="seller-category-card" key={category.id}>
                 <span className="seller-category-glyph" aria-hidden="true">◈</span>
-                <div><h3>{category.name}</h3><p>{category.productCount} of your products</p></div>
+                <div><h3>{category.name}</h3><p>{category.productCount} products total, including drafts and unpublished listings</p></div>
                 <Link href={`/seller/products?categoryId=${encodeURIComponent(category.id)}`} aria-label={`View products in ${category.name}`}>→</Link>
               </article>
             ))}

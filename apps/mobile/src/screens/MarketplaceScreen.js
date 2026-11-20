@@ -6,10 +6,19 @@ export default function MarketplaceScreen({ navigation }) {
   const [products, setProducts] = useState([]);
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const load = useCallback(async (q = '') => {
-    const { data } = await api.listProducts({ q });
-    setProducts(data.items);
+    setError('');
+    try {
+      const { data } = await api.listProducts({ q });
+      setProducts(data.items);
+    } catch (requestError) {
+      setError(requestError?.response?.data?.error || requestError.message || 'Could not load products.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
@@ -18,8 +27,11 @@ export default function MarketplaceScreen({ navigation }) {
 
   async function onRefresh() {
     setRefreshing(true);
-    await load(query);
-    setRefreshing(false);
+    try {
+      await load(query);
+    } finally {
+      setRefreshing(false);
+    }
   }
 
   return (
@@ -50,7 +62,7 @@ export default function MarketplaceScreen({ navigation }) {
             </View>
           </TouchableOpacity>
         )}
-        ListEmptyComponent={<Text style={styles.empty}>No products yet.</Text>}
+        ListEmptyComponent={<Text style={error ? styles.error : styles.empty}>{error || (loading ? 'Loading products…' : 'No products yet.')}</Text>}
       />
     </View>
   );
@@ -66,4 +78,5 @@ const styles = StyleSheet.create({
   seller: { color: '#888', fontSize: 12, marginTop: 2 },
   price: { marginTop: 4, fontWeight: '700' },
   empty: { textAlign: 'center', marginTop: 40, color: '#999' },
+  error: { textAlign: 'center', marginTop: 40, color: '#b42318' },
 });

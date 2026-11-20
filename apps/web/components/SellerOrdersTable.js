@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { api } from '../lib/api';
+import GlassSelect from './GlassSelect';
 
 const orderStatuses = ['PENDING', 'PAID', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
 
@@ -49,9 +51,9 @@ export default function SellerOrdersTable({ salesMode = false }) {
         {error && <p className="seller-alert seller-alert--error" role="alert">{error}</p>}
         <div className="seller-table-wrap">
           <table className="seller-table">
-            <thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Product</th><th>Qty</th><th>Amount</th><th>Status</th></tr></thead>
+            <thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Product</th><th>Qty</th><th>Amount</th><th>Status</th><th>After-sales</th></tr></thead>
             <tbody>
-              {loading ? Array.from({ length: 5 }, (_, index) => <tr className="seller-skeleton-row" key={index}><td colSpan="7"><span /></td></tr>)
+              {loading ? Array.from({ length: 5 }, (_, index) => <tr className="seller-skeleton-row" key={index}>              <td colSpan="8"><span /></td></tr>)
                 : items.map((item) => {
                   const status = item.status || item.order.status;
                   return (
@@ -63,16 +65,21 @@ export default function SellerOrdersTable({ salesMode = false }) {
                       <td>{item.quantity}</td>
                       <td>${(Number(item.unitPrice) * item.quantity).toFixed(2)}</td>
                       <td>
-                        <select
-                          className={`seller-order-status seller-status--${status.toLowerCase()}`}
-                          aria-label={`Order status for ${item.product.title}`}
+                        <GlassSelect
+                          className="seller-order-status"
+                          triggerClassName={`seller-status--${status.toLowerCase()}`}
+                          label={`Order status for ${item.product.title}`}
+                          icon="status"
                           value={status}
+                          onChange={(nextStatus) => changeStatus(item, nextStatus)}
+                          options={orderStatuses.map((value) => ({
+                            value,
+                            label: `${value[0]}${value.slice(1).toLowerCase()}`,
+                          }))}
                           disabled={savingId === item.id}
-                          onChange={(event) => changeStatus(item, event.target.value)}
-                        >
-                          {orderStatuses.map((value) => <option value={value} key={value}>{value.toLowerCase()}</option>)}
-                        </select>
+                        />
                       </td>
+                      <td><Link href="/seller/warranties">Warranty</Link> · <Link href="/seller/refunds">Refund</Link></td>
                     </tr>
                   );
                 })}

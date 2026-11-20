@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import { api } from '../lib/api';
 import SellerShell from './SellerShell';
+import GlassSelect from './GlassSelect';
 
 const initialProduct = {
   title: '',
@@ -67,8 +68,12 @@ export default function SellerProductForm({ productId }) {
   function addImages(event) {
     const files = Array.from(event.target.files || []);
     const availableSlots = Math.max(0, 10 - images.length);
-    const validFiles = files.slice(0, availableSlots).filter((file) => file.type.startsWith('image/'));
+    const acceptedTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    const selectedFiles = files.slice(0, availableSlots);
+    const validFiles = selectedFiles.filter((file) => acceptedTypes.includes(file.type) && file.size <= 5 * 1024 * 1024);
+    const invalidFiles = selectedFiles.some((file) => !acceptedTypes.includes(file.type) || file.size > 5 * 1024 * 1024);
     if (files.length > availableSlots) setError('A product can have up to 10 images.');
+    else if (invalidFiles) setError('Images must be JPG, PNG, WebP or GIF files no larger than 5 MB each.');
     else setError('');
     setImages((current) => [
       ...current,
@@ -151,10 +156,16 @@ export default function SellerProductForm({ productId }) {
                   <input value={values.sku} onChange={(event) => change('sku', event.target.value)} maxLength={80} placeholder="Optional unique code" />
                 </label>
                 <label className="seller-field">Category
-                  <select value={values.categoryId} onChange={(event) => change('categoryId', event.target.value)}>
-                    <option value="">Uncategorized</option>
-                    {categories.map((category) => <option value={category.id} key={category.id}>{category.name}</option>)}
-                  </select>
+                  <GlassSelect
+                    label="Category"
+                    icon="category"
+                    value={values.categoryId}
+                    onChange={(value) => change('categoryId', value)}
+                    options={[
+                      { value: '', label: 'Uncategorized' },
+                      ...categories.map((category) => ({ value: category.id, label: category.name })),
+                    ]}
+                  />
                 </label>
               </div>
               <label className="seller-field"><span className="seller-field-label">Brand <span className="seller-optional">Optional</span></span>
@@ -220,11 +231,17 @@ export default function SellerProductForm({ productId }) {
             <section className="seller-form-section seller-form-section--wide">
               <div className="seller-section-heading"><h2>Publishing</h2><p>Choose whether this product is available in the marketplace.</p></div>
               <label className="seller-field seller-status-field">Product status
-                <select value={values.status} onChange={(event) => change('status', event.target.value)}>
-                  <option value="DRAFT">Draft</option>
-                  <option value="PUBLISHED">Published</option>
-                  <option value="UNPUBLISHED">Unpublished</option>
-                </select>
+                <GlassSelect
+                  label="Product status"
+                  icon="status"
+                  value={values.status}
+                  onChange={(value) => change('status', value)}
+                  options={[
+                    { value: 'DRAFT', label: 'Draft' },
+                    { value: 'PUBLISHED', label: 'Published' },
+                    { value: 'UNPUBLISHED', label: 'Unpublished' },
+                  ]}
+                />
               </label>
             </section>
           </div>

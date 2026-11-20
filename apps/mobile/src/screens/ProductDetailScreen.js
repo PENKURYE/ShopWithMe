@@ -5,9 +5,16 @@ import { api } from '../services/api';
 export default function ProductDetailScreen({ route }) {
   const { id } = route.params;
   const [product, setProduct] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    api.getProduct(id).then(({ data }) => setProduct(data.product));
+    setLoading(true);
+    setError('');
+    api.getProduct(id)
+      .then(({ data }) => setProduct(data.product))
+      .catch((requestError) => setError(requestError?.response?.data?.error || 'Product is unavailable.'))
+      .finally(() => setLoading(false));
   }, [id]);
 
   async function addToCart() {
@@ -19,7 +26,8 @@ export default function ProductDetailScreen({ route }) {
     }
   }
 
-  if (!product) return null;
+  if (loading) return <View style={styles.container}><Text>Loading product…</Text></View>;
+  if (error || !product) return <View style={styles.container}><Text>{error || 'Product is unavailable.'}</Text></View>;
 
   return (
     <ScrollView style={styles.container}>
@@ -32,6 +40,7 @@ export default function ProductDetailScreen({ route }) {
       <Text style={styles.seller}>Sold by {product.seller?.sellerProfile?.storeName || product.seller?.fullName}</Text>
       <Text style={styles.price}>${Number(product.price).toFixed(2)}</Text>
       <Text style={styles.description}>{product.description}</Text>
+      <Text style={styles.reviewNote}>Product reviews are not available yet.</Text>
       <TouchableOpacity style={styles.button} onPress={addToCart}>
         <Text style={styles.buttonText}>Add to Cart</Text>
       </TouchableOpacity>
@@ -47,6 +56,7 @@ const styles = StyleSheet.create({
   seller: { color: '#888', marginTop: 4 },
   price: { fontSize: 18, fontWeight: '700', marginTop: 8 },
   description: { marginTop: 12, lineHeight: 20, color: '#333' },
+  reviewNote: { marginTop: 20, color: '#777' },
   button: { backgroundColor: '#111', padding: 14, borderRadius: 8, alignItems: 'center', marginTop: 24, marginBottom: 32 },
   buttonText: { color: '#fff', fontWeight: '600' },
 });

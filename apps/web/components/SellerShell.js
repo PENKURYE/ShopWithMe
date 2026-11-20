@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useEffect } from 'react';
 import { useAuth } from '../lib/AuthContext';
+import { useState } from 'react';
+import { api } from '../lib/api';
 
 const sections = [
   {
@@ -23,6 +25,9 @@ const sections = [
       { href: '/seller/sales', label: 'Sales', icon: '↗' },
       { href: '/seller/orders', label: 'Orders', icon: '▣' },
       { href: '/seller/customers', label: 'Customers', icon: '◎' },
+      { href: '/seller/warranties', label: 'Warranties', icon: '◇' },
+      { href: '/seller/refunds', label: 'Refunds', icon: '↩' },
+      { href: '/seller/support', label: 'Customer service', icon: '✉' },
     ],
   },
   {
@@ -37,14 +42,23 @@ const sections = [
 export default function SellerShell({ children, title, description, action }) {
   const { user, loading } = useAuth();
   const router = useRouter();
+  const [supportAccess, setSupportAccess] = useState(false);
 
   useEffect(() => {
     if (loading) return;
     if (!user) router.replace('/auth/login');
-    else if (!user.isSeller) router.replace('/profile');
-  }, [loading, user, router]);
+    else if (!user.isSeller && router.pathname === '/seller/support') {
+      api.sellerSupportStaff()
+        .then(() => setSupportAccess(true))
+        .catch(() => router.replace('/profile'));
+    } else if (!user.isSeller) {
+      setSupportAccess(false);
+      router.replace('/profile');
+    }
+  }, [loading, user, router, router.pathname]);
 
-  if (loading || !user?.isSeller) {
+  const canAccessSellerCenter = user?.isSeller || supportAccess;
+  if (loading || !canAccessSellerCenter) {
     return (
       <div className="seller-loading" role="status" aria-label="Loading Seller Center">
         <span /><span /><span />
@@ -59,7 +73,10 @@ export default function SellerShell({ children, title, description, action }) {
           <span className="seller-brand-mark">S</span>
           <div><strong>Seller Center</strong><small>Manage your business</small></div>
         </div>
-        {sections.map((section) => (
+        {(user.isSeller ? sections : sections.filter((section) => section.links.some((link) => link.href === '/seller/support')).map((section) => ({
+          ...section,
+          links: section.links.filter((link) => link.href === '/seller/support'),
+        }))).map((section) => (
           <div className="seller-nav-section" key={section.label}>
             <p>{section.label}</p>
             {section.links.map((link) => {

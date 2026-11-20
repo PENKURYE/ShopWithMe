@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { useAuth } from '../lib/AuthContext';
@@ -22,6 +23,30 @@ const icons = {
     <>
       <path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z" />
       <path d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12v8.5" />
+    </>
+  ),
+  warranty: (
+    <>
+      <path d="M12 3 19 6v5c0 5-3 8-7 10-4-2-7-5-7-10V6l7-3Z" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
+  refund: (
+    <>
+      <path d="M4 7h13a4 4 0 0 1 0 8H8" />
+      <path d="m8 11-4 4 4 4M20 5v4" />
+    </>
+  ),
+  support: (
+    <>
+      <path d="M4 5h16v11H9l-5 4V5Z" />
+      <path d="M8 9h8M8 12h5" />
+    </>
+  ),
+  bell: (
+    <>
+      <path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+      <path d="M10 21h4" />
     </>
   ),
   login: (
@@ -75,6 +100,11 @@ const icons = {
       <path d="m14 16 4-4-4-4M18 12H8" />
     </>
   ),
+  menu: (
+    <>
+      <path d="M4 6h16M4 12h16M4 18h16" />
+    </>
+  ),
 };
 
 function NavIcon({ name }) {
@@ -88,11 +118,40 @@ function NavIcon({ name }) {
 export default function Layout({ children }) {
   const router = useRouter();
   const { user, setMode, logout } = useAuth();
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreMenuRef = useRef(null);
   const links = [
     { href: '/', label: 'Marketplace', icon: 'marketplace' },
     { href: '/cart', label: 'Cart', icon: 'cart' },
     { href: '/orders', label: 'Orders', icon: 'orders' },
   ];
+  const moreLinks = user ? [
+    { href: '/refunds', label: 'Refunds', icon: 'refund' },
+    { href: '/warranties', label: 'Warranties', icon: 'warranty' },
+    { href: '/support', label: 'Support', icon: 'support' },
+    { href: '/notifications', label: 'Notifications', icon: 'bell' },
+  ] : [];
+  const moreIsActive = moreLinks.some(({ href }) => router.pathname === href);
+
+  useEffect(() => {
+    setMoreOpen(false);
+  }, [router.asPath]);
+
+  useEffect(() => {
+    if (!moreOpen) return undefined;
+    const closeOnOutsideClick = (event) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(event.target)) setMoreOpen(false);
+    };
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setMoreOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+      document.removeEventListener('keydown', closeOnEscape);
+    };
+  }, [moreOpen]);
 
   return (
     <div className="app-shell">
@@ -124,6 +183,40 @@ export default function Layout({ children }) {
               <span>{label}</span>
             </Link>
           ))}
+          {moreLinks.length > 0 && (
+            <div className="nav-more" ref={moreMenuRef}>
+              <button
+                className={`nav-link nav-more-button${moreIsActive ? ' is-active' : ''}`}
+                type="button"
+                aria-label="More navigation options"
+                aria-expanded={moreOpen}
+                aria-controls="primary-more-links"
+                onClick={() => setMoreOpen((open) => !open)}
+              >
+                <NavIcon name="menu" />
+                <span>More</span>
+                <svg className="nav-more-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                  <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </button>
+              {moreOpen && (
+                <div className="nav-more-dropdown" id="primary-more-links" aria-label="More navigation">
+                  {moreLinks.map(({ href, label, icon }) => (
+                    <Link
+                      key={href}
+                      href={href}
+                      className={`nav-link nav-more-link${router.pathname === href ? ' is-active' : ''}`}
+                      aria-current={router.pathname === href ? 'page' : undefined}
+                      onClick={() => setMoreOpen(false)}
+                    >
+                      <NavIcon name={icon} />
+                      <span>{label}</span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
           <span className="nav-divider" aria-hidden="true" />
           {user ? (
             <>

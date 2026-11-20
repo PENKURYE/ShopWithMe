@@ -13,7 +13,7 @@ const axios = require('axios');
  *
  * Usage (mobile):
  *   const api = createApiClient({
- *     baseURL: 'http://localhost:4000/api',
+ *     baseURL: process.env.EXPO_PUBLIC_API_URL,
  *     getToken: () => SecureStore.getItemAsync('token'),
  *   });
  */
@@ -57,10 +57,44 @@ function createApiClient({ baseURL, getToken }) {
 
     // Orders
     checkout: (data) => instance.post('/orders/checkout', data),
+    myAddresses: () => instance.get('/orders/addresses'),
     myOrders: () => instance.get('/orders/mine'),
     mySales: () => instance.get('/orders/sales'),
     updateOrderStatus: (id, status) => instance.put(`/orders/${id}/status`, { status }),
     updateSaleStatus: (id, status) => instance.put(`/orders/sales/${id}/status`, { status }),
+
+    // Warranties
+    myWarranties: () => instance.get('/warranties/mine'),
+    submitWarrantyClaim: (entitlementId, data) => instance.post(`/warranties/entitlements/${entitlementId}/claims`, data),
+    sellerWarrantyPolicies: () => instance.get('/warranties/seller/policies'),
+    saveWarrantyPolicy: (productId, data) => instance.put(`/warranties/seller/products/${productId}/policy`, data),
+    sellerWarrantyClaims: () => instance.get('/warranties/seller/claims'),
+    updateWarrantyClaim: (id, data) => instance.patch(`/warranties/seller/claims/${id}`, data),
+    cancelWarrantyClaim: (id) => instance.patch(`/warranties/claims/${id}/cancel`),
+
+    // Refunds
+    myRefunds: () => instance.get('/refunds/mine'),
+    requestRefund: (data) => instance.post('/refunds', data),
+    cancelRefund: (id) => instance.patch(`/refunds/${id}/cancel`),
+    sellerRefunds: () => instance.get('/refunds/seller'),
+    updateSellerRefund: (id, data) => instance.patch(`/refunds/seller/${id}`, data),
+    processSellerRefund: (id) => instance.post(`/refunds/seller/${id}/process`),
+
+    // Support and notifications
+    mySupportTickets: () => instance.get('/support/mine'),
+    sellerSupportTickets: () => instance.get('/support/seller'),
+    createSupportTicket: (data) => instance.post('/support/tickets', data),
+    getSupportTicket: (id) => instance.get(`/support/tickets/${id}`),
+    sendSupportMessage: (id, data) => instance.post(`/support/tickets/${id}/messages`, data),
+    uploadSupportAttachments: (id, formData) => instance.post(`/support/tickets/${id}/attachments`, formData),
+    updateSupportTicket: (id, data) => instance.patch(`/support/seller/${id}`, data),
+    addSupportNote: (id, data) => instance.post(`/support/seller/${id}/notes`, data),
+    sellerSupportStaff: () => instance.get('/support/seller/staff'),
+    addSellerSupportStaff: (data) => instance.post('/support/seller/staff', data),
+    removeSellerSupportStaff: (id) => instance.delete(`/support/seller/staff/${id}`),
+    myNotifications: () => instance.get('/support/notifications'),
+    markNotificationRead: (id) => instance.patch(`/support/notifications/${id}/read`),
+    markAllNotificationsRead: () => instance.patch('/support/notifications/read-all'),
 
     raw: instance,
   };

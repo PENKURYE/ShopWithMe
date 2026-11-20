@@ -26,25 +26,43 @@ const emptyAddress = {
 export default function CartPage() {
   const router = useRouter();
   const [items, setItems] = useState([]);
+  const [savedAddresses, setSavedAddresses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [addressesLoading, setAddressesLoading] = useState(true);
   const [updatingItems, setUpdatingItems] = useState({});
   const [shippingAddress, setShippingAddress] = useState(emptyAddress);
+  const [selectedAddressId, setSelectedAddressId] = useState('');
   const [checkoutError, setCheckoutError] = useState('');
   const [cartError, setCartError] = useState('');
+  const [addressError, setAddressError] = useState('');
   const [checkingOut, setCheckingOut] = useState(false);
 
   function load() {
     const hasToken = typeof window !== 'undefined' && localStorage.getItem('token');
     if (!hasToken) {
       setItems([]);
+      setSavedAddresses([]);
+      setSelectedAddressId('');
       setLoading(false);
+      setAddressesLoading(false);
       return;
     }
 
     setCartError('');
     setLoading(true);
+    setAddressesLoading(true);
     api.getCart()
-      .then(({ data }) => setItems(data.items))
+      .then(({ data }) => {
+        setItems(data.items);
+        if (data.items.length) {
+          loadSavedAddresses();
+        } else {
+          setSavedAddresses([]);
+          setSelectedAddressId('');
+          setAddressError('');
+          setAddressesLoading(false);
+        }
+      })
       .catch((err) => {
         if (err.response && err.response.status === 401) {
           setItems([]);
@@ -52,11 +70,37 @@ export default function CartPage() {
           setCartError(err?.response?.data?.error || 'Could not load your cart. Please try again.');
           console.error('Failed to load cart:', err);
         }
+        setSavedAddresses([]);
+        setSelectedAddressId('');
+        setAddressesLoading(false);
       })
       .finally(() => setLoading(false));
   }
 
-  useEffect(() => { load(); }, []);
+  function loadSavedAddresses() {
+    const hasToken = typeof window !== 'undefined' && localStorage.getItem('token');
+    if (!hasToken) {
+      setSavedAddresses([]);
+      setSelectedAddressId('');
+      setAddressesLoading(false);
+      return;
+    }
+
+    setAddressError('');
+    setAddressesLoading(true);
+    api.myAddresses()
+      .then(({ data }) => setSavedAddresses(data.addresses))
+      .catch((err) => {
+        setSavedAddresses([]);
+        setSelectedAddressId('');
+        setAddressError(err?.response?.data?.error || 'Could not load saved addresses.');
+      })
+      .finally(() => setAddressesLoading(false));
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
 
   const total = items.reduce((sum, item) => sum + Number(item.product.price) * item.quantity, 0);
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -98,8 +142,12 @@ export default function CartPage() {
     setCheckoutError('');
     setCheckingOut(true);
     try {
-      await api.checkout({ shippingAddress });
-      await router.push('/orders?placed=1');
+      const checkoutData = selectedAddressId
+        ? { addressId: selectedAddressId }
+        : { shippingAddress };
+      const { data } = await api.checkout(checkoutData);
+      if (!data.order?.id) throw new Error('Checkout completed without an order confirmation.');
+      await router.push(`/orders?placed=${encodeURIComponent(data.order.id)}`);
     } catch (err) {
       setCheckoutError(err?.response?.data?.error || 'Checkout failed. Please try again.');
     } finally {
@@ -198,43 +246,81 @@ export default function CartPage() {
 
               <form className="checkout-form" onSubmit={placeOrder}>
                 <p className="commerce-eyebrow">DELIVERY ADDRESS</p>
-                <label>
-                  Address label
-                  <input name="label" value={shippingAddress.label} onChange={updateAddress} maxLength="160" />
-                </label>
-                <label>
-                  Street address
-                  <input name="line1" value={shippingAddress.line1} onChange={updateAddress} required maxLength="160" autoComplete="address-line1" />
-                </label>
-                <label>
-                  Apartment, suite, etc. <span>(optional)</span>
-                  <input name="line2" value={shippingAddress.line2} onChange={updateAddress} maxLength="160" autoComplete="address-line2" />
-                </label>
-                <div className="checkout-address-row">
-                  <label>
-                    City
-                    <input name="city" value={shippingAddress.city} onChange={updateAddress} required maxLength="160" autoComplete="address-level2" />
-                  </label>
-                  <label>
-                    State / province <span>(optional)</span>
-                    <input name="state" value={shippingAddress.state} onChange={updateAddress} maxLength="160" autoComplete="address-level1" />
-                  </label>
-                </div>
-                <div className="checkout-address-row">
-                  <label>
-                    Country
-                    <input name="country" value={shippingAddress.country} onChange={updateAddress} required maxLength="160" autoComplete="country-name" />
-                  </label>
-                  <label>
-                    Postal code
-                    <input name="zip" value={shippingAddress.zip} onChange={updateAddress} required maxLength="160" autoComplete="postal-code" />
-                  </label>
-                </div>
+                {addressesLoading && <p role="status">Loading saved addresses…</p>}
+                {addressError && <p className="commerce-error" role="alert">{addressError}</p>}
+                {savedAddresses.length > 0 && (
+                  <fieldset className="checkout-address-options">
+                    <legend>Choose a delivery address</legend>
+                    {savedAddresses.map((address) => (
+                      <label className="checkout-address-option" key={address.id}>
+                        <input
+                          type="radio"
+                          name="deliveryAddress"
+                          value={address.id}
+                          checked={selectedAddressId === address.id}
+                          onChange={() => setSelectedAddressId(address.id)}
+                        />
+                        <span className="checkout-address-copy">
+                          <strong>{address.label}</strong>
+                          <span>{[address.line1, address.line2].filter(Boolean).join(', ')}</span>
+                          <span>{[address.city, address.state, address.zip].filter(Boolean).join(', ')}</span>
+                          <span>{address.country}</span>
+                        </span>
+                      </label>
+                    ))}
+                    <label className="checkout-address-option">
+                      <input
+                        type="radio"
+                        name="deliveryAddress"
+                        value=""
+                        checked={!selectedAddressId}
+                        onChange={() => setSelectedAddressId('')}
+                      />
+                      <span className="checkout-address-copy"><strong>Enter a new address</strong></span>
+                    </label>
+                  </fieldset>
+                )}
+                {!selectedAddressId && (
+                  <>
+                    <label>
+                      Address label
+                      <input name="label" value={shippingAddress.label} onChange={updateAddress} maxLength="160" />
+                    </label>
+                    <label>
+                      Street address
+                      <input name="line1" value={shippingAddress.line1} onChange={updateAddress} required maxLength="160" autoComplete="address-line1" />
+                    </label>
+                    <label>
+                      Apartment, suite, etc. <span>(optional)</span>
+                      <input name="line2" value={shippingAddress.line2} onChange={updateAddress} maxLength="160" autoComplete="address-line2" />
+                    </label>
+                    <div className="checkout-address-row">
+                      <label>
+                        City
+                        <input name="city" value={shippingAddress.city} onChange={updateAddress} required maxLength="160" autoComplete="address-level2" />
+                      </label>
+                      <label>
+                        State / province <span>(optional)</span>
+                        <input name="state" value={shippingAddress.state} onChange={updateAddress} maxLength="160" autoComplete="address-level1" />
+                      </label>
+                    </div>
+                    <div className="checkout-address-row">
+                      <label>
+                        Country
+                        <input name="country" value={shippingAddress.country} onChange={updateAddress} required maxLength="160" autoComplete="country-name" />
+                      </label>
+                      <label>
+                        Postal code
+                        <input name="zip" value={shippingAddress.zip} onChange={updateAddress} required maxLength="160" autoComplete="postal-code" />
+                      </label>
+                    </div>
+                  </>
+                )}
                 {checkoutError && <p className="commerce-error" role="alert">{checkoutError}</p>}
                 <button className="commerce-primary-button checkout-button" type="submit" disabled={checkingOut || isUpdatingCart}>
                   {checkingOut ? 'Placing order…' : isUpdatingCart ? 'Updating cart…' : 'Place order'}
                 </button>
-                <p className="checkout-note">Your order will be saved to Your Orders after checkout.</p>
+                <p className="checkout-note">Your order will be saved to Your Orders. This delivery address will also be saved to your account for future orders.</p>
               </form>
             </aside>
           </div>

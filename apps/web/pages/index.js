@@ -1,12 +1,73 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import GlassSelect from '../components/GlassSelect';
 import { api } from '../lib/api';
+
+const categoryFilters = [
+  { value: 'all', label: 'All Products', icon: 'all' },
+  { value: 'Electronics', label: 'Electronics', icon: 'electronics' },
+  { value: 'Fashion', label: 'Fashion', icon: 'fashion' },
+  { value: 'Home & Living', label: 'Home & Living', icon: 'home' },
+];
 
 function SearchIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
       <circle cx="10.8" cy="10.8" r="6.8" />
       <path d="m16 16 4.5 4.5" />
+    </svg>
+  );
+}
+
+function CategoryIcon({ name }) {
+  if (name === 'electronics') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="18" height="13" rx="2" />
+        <path d="M8 21h8m-4-4v4" />
+      </svg>
+    );
+  }
+
+  if (name === 'fashion') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="m16 3 5 3-2.5 5-3-1.5V21h-7V9.5L5.5 11 3 6l5-3 2 2h4l2-2Z" />
+      </svg>
+    );
+  }
+
+  if (name === 'home') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="m3 10 9-7 9 7" />
+        <path d="M5 9v12h14V9M9 21v-7h6v7" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
+      <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
+      <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+    </svg>
+  );
+}
+
+function ChevronIcon({ className }) {
+  return (
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m7 10 5 5 5-5" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m5 12 4 4L19 6" />
     </svg>
   );
 }
@@ -41,9 +102,14 @@ export default function Home() {
   const [products, setProducts] = useState([]);
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
-  const [sort, setSort] = useState('popular');
+  const [sort, setSort] = useState('newest');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
+  const [activeCategoryIndex, setActiveCategoryIndex] = useState(0);
+  const categoryFilterRef = useRef(null);
+  const categoryTriggerRef = useRef(null);
+  const categoryOptionRefs = useRef([]);
 
   const loadProducts = useCallback(async (searchTerm = '') => {
     setLoading(true);
@@ -62,9 +128,27 @@ export default function Home() {
     loadProducts();
   }, [loadProducts]);
 
-  const categories = useMemo(() => (
-    [...new Set(products.map((product) => product.category?.name).filter(Boolean))].sort((a, b) => a.localeCompare(b))
-  ), [products]);
+  const categoryOptions = useMemo(() => categoryFilters.map((option) => ({
+    ...option,
+    count: option.value === 'all'
+      ? products.length
+      : products.filter((product) => product.category?.name === option.value).length,
+  })), [products]);
+  const selectedCategoryIndex = Math.max(0, categoryOptions.findIndex((option) => option.value === category));
+  const selectedCategory = categoryOptions[selectedCategoryIndex];
+
+  useEffect(() => {
+    if (!categoryMenuOpen) return undefined;
+    const closeOnOutsideClick = (event) => {
+      if (!categoryFilterRef.current?.contains(event.target)) setCategoryMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
+  }, [categoryMenuOpen]);
+
+  useEffect(() => {
+    if (categoryMenuOpen) categoryOptionRefs.current[activeCategoryIndex]?.focus();
+  }, [categoryMenuOpen, activeCategoryIndex]);
 
   const visibleProducts = useMemo(() => {
     const filtered = products.filter((product) => category === 'all' || product.category?.name === category);
@@ -78,6 +162,54 @@ export default function Home() {
     event.preventDefault();
     setCategory('all');
     loadProducts(query.trim());
+  }
+
+  function handleCategoryKeyDown(event) {
+    if (event.key === 'Escape' && categoryMenuOpen) {
+      event.preventDefault();
+      setCategoryMenuOpen(false);
+      categoryTriggerRef.current?.focus();
+      return;
+    }
+
+    if (event.key === 'Tab') {
+      setCategoryMenuOpen(false);
+      return;
+    }
+
+    const direction = event.key === 'ArrowDown' ? 1 : event.key === 'ArrowUp' ? -1 : 0;
+    if (direction) {
+      event.preventDefault();
+      if (!categoryMenuOpen) {
+        setActiveCategoryIndex(event.key === 'ArrowUp' ? categoryOptions.length - 1 : selectedCategoryIndex);
+        setCategoryMenuOpen(true);
+      } else {
+        setActiveCategoryIndex((current) => (
+          (current + direction + categoryOptions.length) % categoryOptions.length
+        ));
+      }
+      return;
+    }
+
+    if (categoryMenuOpen && (event.key === 'Home' || event.key === 'End')) {
+      event.preventDefault();
+      setActiveCategoryIndex(event.key === 'Home' ? 0 : categoryOptions.length - 1);
+    }
+  }
+
+  function toggleCategoryMenu() {
+    if (categoryMenuOpen) {
+      setCategoryMenuOpen(false);
+      return;
+    }
+    setActiveCategoryIndex(selectedCategoryIndex);
+    setCategoryMenuOpen(true);
+  }
+
+  function selectCategory(value) {
+    setCategory(value);
+    setCategoryMenuOpen(false);
+    categoryTriggerRef.current?.focus();
   }
 
   return (
@@ -115,41 +247,66 @@ export default function Home() {
 
       <section className="marketplace-panel" aria-label="Marketplace products">
         <div className="marketplace-toolbar">
-          <label className="select-shell">
-            <span className="toolbar-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
-                <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
-                <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
-                <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
-              </svg>
-            </span>
-            <span className="sr-only">Filter by category</span>
-            <select value={category} onChange={(event) => setCategory(event.target.value)}>
-              <option value="all">All Products</option>
-              {categories.map((name) => <option key={name} value={name}>{name}</option>)}
-            </select>
-            <svg className="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="m7 10 5 5 5-5" />
-            </svg>
-          </label>
-          <label className="select-shell sort-shell">
-            <span className="toolbar-icon sort-icon" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M8 4v15m0-15L5 7m3-3 3 3M16 20V5m0 15 3-3m-3 3-3-3" />
-              </svg>
-            </span>
-            <span className="sr-only">Sort products</span>
-            <select value={sort} onChange={(event) => setSort(event.target.value)}>
-              <option value="popular">Sort by: Popular</option>
-              <option value="newest">Sort by: Newest</option>
-              <option value="price-low">Price: Low to High</option>
-              <option value="price-high">Price: High to Low</option>
-            </select>
-            <svg className="select-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path d="m7 10 5 5 5-5" />
-            </svg>
-          </label>
+          <div
+            className="category-filter"
+            ref={categoryFilterRef}
+            onKeyDown={handleCategoryKeyDown}
+          >
+            <button
+              ref={categoryTriggerRef}
+              className="category-filter-trigger"
+              type="button"
+              aria-label={`Category filter: ${selectedCategory.label}`}
+              aria-haspopup="menu"
+              aria-expanded={categoryMenuOpen}
+              aria-controls="marketplace-category-menu"
+              onClick={toggleCategoryMenu}
+            >
+              <span className="category-filter-trigger-icon"><CategoryIcon name="all" /></span>
+              <span className="category-filter-trigger-label">{selectedCategory.label}</span>
+              <ChevronIcon className={`category-filter-chevron${categoryMenuOpen ? ' is-open' : ''}`} />
+            </button>
+            <div
+              className={`category-filter-menu${categoryMenuOpen ? ' is-open' : ''}`}
+              id="marketplace-category-menu"
+              role="menu"
+              aria-label="Filter by category"
+              aria-hidden={!categoryMenuOpen}
+            >
+              {categoryOptions.map((option, index) => {
+                const isSelected = option.value === category;
+                return (
+                  <button
+                    className={`category-filter-option${isSelected ? ' is-selected' : ''}`}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={isSelected}
+                    tabIndex={categoryMenuOpen && index === activeCategoryIndex ? 0 : -1}
+                    ref={(element) => { categoryOptionRefs.current[index] = element; }}
+                    key={option.value}
+                    onClick={() => selectCategory(option.value)}
+                  >
+                    <span className="category-filter-option-icon"><CategoryIcon name={option.icon} /></span>
+                    <span className="category-filter-option-label">{option.label}</span>
+                    <span className="category-filter-option-count">{option.count}</span>
+                    <span className="category-filter-option-check"><CheckIcon /></span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <GlassSelect
+            className="marketplace-sort-select"
+            label="Sort products"
+            icon="sort"
+            value={sort}
+            onChange={setSort}
+            options={[
+              { value: 'newest', label: 'Sort by: Newest' },
+              { value: 'price-low', label: 'Price: Low to High' },
+              { value: 'price-high', label: 'Price: High to Low' },
+            ]}
+          />
         </div>
 
         {error ? (

@@ -13,42 +13,63 @@ datasource db {
 }
 
 model User {
-  id            String   @id @default(uuid())
-  email         String   @unique
-  passwordHash  String
-  fullName      String
-  phone         String?
-  avatarUrl     String?
-  isSeller      Boolean  @default(false)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  avatarUrl    String?
+  isSeller     Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
-  sellerProfile SellerProfile?
-  addresses     Address[]
-  products      Product[]       @relation("SellerProducts")
-  cartItems     CartItem[]
-  orders        Order[]         @relation("BuyerOrders")
-  reviews       Review[]        @relation("ReviewAuthor")
+  sellerProfile                SellerProfile?
+  addresses                    Address[]
+  products                     Product[]               @relation("SellerProducts")
+  cartItems                    CartItem[]
+  orders                       Order[]                 @relation("BuyerOrders")
+  reviews                      Review[]                @relation("ReviewAuthor")
+  warrantyPolicies             WarrantyPolicy[]        @relation("WarrantyPolicySeller")
+  warrantyEntitlements         WarrantyEntitlement[]   @relation("WarrantyEntitlementBuyer")
+  warrantyEntitlementsAsSeller WarrantyEntitlement[]   @relation("WarrantyEntitlementSeller")
+  warrantyClaimsAsBuyer        WarrantyClaim[]         @relation("WarrantyClaimBuyer")
+  warrantyClaimsAsSeller       WarrantyClaim[]         @relation("WarrantyClaimSeller")
+  refundRequestsAsBuyer        RefundRequest[]         @relation("RefundRequestBuyer")
+  refundRequestsAsSeller       RefundRequest[]         @relation("RefundRequestSeller")
+  refundTransactions           RefundTransaction[]     @relation("RefundTransactionInitiator")
+  supportTicketsAsBuyer        SupportTicket[]         @relation("SupportTicketBuyer")
+  supportTicketsAsSeller       SupportTicket[]         @relation("SupportTicketSeller")
+  assignedSupportTickets       SupportTicket[]         @relation("SupportTicketAssignee")
+  supportMessages              SupportMessage[]
+  supportNotes                 SupportNote[]
+  supportTicketReads           SupportTicketRead[]
+  uploadedAttachments          SupportAttachment[]
+  notifications                Notification[]
+  auditEvents                  AuditEvent[]
+  sellerMemberships            SellerStaffMembership[] @relation("SellerMembershipOwner")
+  staffMemberships             SellerStaffMembership[] @relation("SellerMembershipStaff")
+  assignmentsMade              SupportAssignment[]     @relation("AssignmentActor")
+  assignmentsReceived          SupportAssignment[]     @relation("AssignmentRecipient")
 }
 
 model SellerProfile {
-  id          String   @id @default(uuid())
-  userId      String   @unique
-  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  storeName   String
-  description String?
-  logoUrl     String?
-  bannerUrl   String?
+  id           String   @id @default(uuid())
+  userId       String   @unique
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  storeName    String
+  description  String?
+  logoUrl      String?
+  bannerUrl    String?
   contactEmail String?
   contactPhone String?
   addressLine1 String?
   addressLine2 String?
-  city        String?
-  state       String?
-  country     String?
-  postalCode  String?
-  rating      Float    @default(0)
-  createdAt   DateTime @default(now())
+  city         String?
+  state        String?
+  country      String?
+  postalCode   String?
+  rating       Float    @default(0)
+  createdAt    DateTime @default(now())
 }
 
 model Category {
@@ -58,29 +79,32 @@ model Category {
 }
 
 model Product {
-  id          String    @id @default(uuid())
-  sellerId    String
-  seller      User      @relation("SellerProducts", fields: [sellerId], references: [id], onDelete: Cascade)
-  categoryId  String?
-  category    Category? @relation(fields: [categoryId], references: [id])
-  title       String
-  description String
-  sku         String?
-  brand       String?
-  price       String    // Changed from Decimal for SQLite compatibility
-  originalPrice String?
-  stock       Int       @default(0)
-  lowStockThreshold Int @default(5)
-  trackInventory Boolean @default(true)
-  images      String    // Changed from String[] for SQLite compatibility (store as JSON)
-  status      String    @default("PUBLISHED")
-  isActive    Boolean   @default(true)
-  createdAt   DateTime  @default(now())
-  updatedAt   DateTime  @updatedAt
+  id                String    @id @default(uuid())
+  sellerId          String
+  seller            User      @relation("SellerProducts", fields: [sellerId], references: [id], onDelete: Cascade)
+  categoryId        String?
+  category          Category? @relation(fields: [categoryId], references: [id])
+  title             String
+  description       String
+  sku               String?
+  brand             String?
+  price             String // Changed from Decimal for SQLite compatibility
+  originalPrice     String?
+  stock             Int       @default(0)
+  lowStockThreshold Int       @default(5)
+  trackInventory    Boolean   @default(true)
+  images            String // Changed from String[] for SQLite compatibility (store as JSON)
+  status            String    @default("PUBLISHED")
+  isActive          Boolean   @default(true)
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
 
-  cartItems   CartItem[]
-  orderItems  OrderItem[]
-  reviews     Review[]
+  cartItems            CartItem[]
+  orderItems           OrderItem[]
+  reviews              Review[]
+  warrantyPolicy       WarrantyPolicy?
+  warrantyEntitlements WarrantyEntitlement[]
+  supportTickets       SupportTicket[]
 
   @@unique([sellerId, sku])
 }
@@ -116,29 +140,35 @@ model Address {
 // Use string values: "PENDING", "PAID", "SHIPPED", "DELIVERED", "CANCELLED"
 // Application logic should validate these values
 model Order {
-  id           String      @id @default(uuid())
-  buyerId      String
-  buyer        User        @relation("BuyerOrders", fields: [buyerId], references: [id])
-  addressId    String
-  address      Address     @relation(fields: [addressId], references: [id])
-  status       String      @default("PENDING") // Changed from Enum to String
-  totalAmount  String      // Changed from Decimal for SQLite compatibility
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  id          String   @id @default(uuid())
+  buyerId     String
+  buyer       User     @relation("BuyerOrders", fields: [buyerId], references: [id])
+  addressId   String
+  address     Address  @relation(fields: [addressId], references: [id])
+  status      String   @default("PENDING") // Changed from Enum to String
+  totalAmount String // Changed from Decimal for SQLite compatibility
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
-  items        OrderItem[]
+  items          OrderItem[]
+  supportTickets SupportTicket[]
 }
 
 model OrderItem {
-  id         String  @id @default(uuid())
-  orderId    String
-  order      Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
-  productId  String
-  product    Product @relation(fields: [productId], references: [id])
-  sellerId   String
-  quantity   Int
-  unitPrice  String  // Changed from Decimal for SQLite compatibility
-  status     String  @default("PENDING")
+  id                        String  @id @default(uuid())
+  orderId                   String
+  order                     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId                 String
+  product                   Product @relation(fields: [productId], references: [id])
+  sellerId                  String
+  quantity                  Int
+  unitPrice                 String // Changed from Decimal for SQLite compatibility
+  status                    String  @default("PENDING")
+  refundReservedAmountMinor Int     @default(0)
+  refundReservedQuantity    Int     @default(0)
+
+  warrantyEntitlement WarrantyEntitlement?
+  refundRequests      RefundRequest[]
 }
 
 model Review {
@@ -150,4 +180,262 @@ model Review {
   rating    Int
   comment   String?
   createdAt DateTime @default(now())
+}
+
+model WarrantyPolicy {
+  id            String   @id @default(uuid())
+  productId     String   @unique
+  product       Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sellerId      String
+  seller        User     @relation("WarrantyPolicySeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  enabled       Boolean  @default(false)
+  type          String
+  durationValue Int
+  durationUnit  String
+  coverage      String
+  exclusions    String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([sellerId, enabled])
+}
+
+model WarrantyEntitlement {
+  id            String          @id @default(uuid())
+  orderItemId   String          @unique
+  orderItem     OrderItem       @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  productId     String
+  product       Product         @relation(fields: [productId], references: [id], onDelete: Restrict)
+  buyerId       String
+  buyer         User            @relation("WarrantyEntitlementBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  sellerId      String
+  seller        User            @relation("WarrantyEntitlementSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  type          String
+  durationValue Int
+  durationUnit  String
+  coverage      String
+  exclusions    String?
+  startsAt      DateTime
+  expiresAt     DateTime
+  createdAt     DateTime        @default(now())
+  claims        WarrantyClaim[]
+
+  @@index([buyerId, expiresAt])
+  @@index([sellerId, createdAt])
+}
+
+model WarrantyClaim {
+  id                  String              @id @default(uuid())
+  entitlementId       String
+  entitlement         WarrantyEntitlement @relation(fields: [entitlementId], references: [id], onDelete: Cascade)
+  activeEntitlementId String?             @unique
+  buyerId             String
+  buyer               User                @relation("WarrantyClaimBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  sellerId            String
+  seller              User                @relation("WarrantyClaimSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  supportTicketId     String              @unique
+  supportTicket       SupportTicket       @relation(fields: [supportTicketId], references: [id], onDelete: Cascade)
+  problem             String
+  status              String              @default("SUBMITTED")
+  resolution          String?
+  resolutionDetails   String?
+  reviewedAt          DateTime?
+  resolvedAt          DateTime?
+  createdAt           DateTime            @default(now())
+  updatedAt           DateTime            @updatedAt
+
+  @@index([buyerId, status])
+  @@index([sellerId, status, createdAt])
+}
+
+model RefundRequest {
+  id                   String              @id @default(uuid())
+  orderItemId          String
+  orderItem            OrderItem           @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  buyerId              String
+  buyer                User                @relation("RefundRequestBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  sellerId             String
+  seller               User                @relation("RefundRequestSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  supportTicketId      String              @unique
+  supportTicket        SupportTicket       @relation(fields: [supportTicketId], references: [id], onDelete: Cascade)
+  quantity             Int
+  reason               String
+  description          String
+  requestedResolution  String
+  requestedAmountMinor Int
+  approvedAmountMinor  Int?
+  currency             String              @default("USD")
+  status               String              @default("SUBMITTED")
+  rejectionReason      String?
+  returnTrackingNumber String?
+  approvedAt           DateTime?
+  refundedAt           DateTime?
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  transactions         RefundTransaction[]
+
+  @@index([buyerId, status, createdAt])
+  @@index([sellerId, status, createdAt])
+  @@index([orderItemId, status])
+}
+
+model RefundTransaction {
+  id                String        @id @default(uuid())
+  refundRequestId   String
+  refundRequest     RefundRequest @relation(fields: [refundRequestId], references: [id], onDelete: Cascade)
+  initiatedById     String
+  initiatedBy       User          @relation("RefundTransactionInitiator", fields: [initiatedById], references: [id], onDelete: Restrict)
+  amountMinor       Int
+  currency          String
+  provider          String
+  providerReference String?
+  idempotencyKey    String        @unique
+  status            String        @default("PENDING")
+  failureReason     String?
+  confirmedAt       DateTime?
+  createdAt         DateTime      @default(now())
+
+  @@index([refundRequestId, status])
+}
+
+model SupportTicket {
+  id               String              @id @default(uuid())
+  buyerId          String
+  buyer            User                @relation("SupportTicketBuyer", fields: [buyerId], references: [id], onDelete: Cascade)
+  sellerId         String
+  seller           User                @relation("SupportTicketSeller", fields: [sellerId], references: [id], onDelete: Cascade)
+  assignedToId     String?
+  assignedTo       User?               @relation("SupportTicketAssignee", fields: [assignedToId], references: [id], onDelete: SetNull)
+  orderId          String?
+  order            Order?              @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  productId        String?
+  product          Product?            @relation(fields: [productId], references: [id], onDelete: SetNull)
+  subject          String
+  status           String              @default("OPEN")
+  priority         String              @default("NORMAL")
+  buyerLastReadAt  DateTime?
+  sellerLastReadAt DateTime?
+  lastActivityAt   DateTime            @default(now())
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  messages         SupportMessage[]
+  notes            SupportNote[]
+  reads            SupportTicketRead[]
+  attachments      SupportAttachment[]
+  assignments      SupportAssignment[]
+  warrantyClaim    WarrantyClaim?
+  refundRequest    RefundRequest?
+
+  @@index([buyerId, status, lastActivityAt])
+  @@index([sellerId, status, lastActivityAt])
+  @@index([assignedToId, status, lastActivityAt])
+}
+
+model SupportMessage {
+  id          String              @id @default(uuid())
+  ticketId    String
+  ticket      SupportTicket       @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  senderId    String
+  sender      User                @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  body        String
+  createdAt   DateTime            @default(now())
+  attachments SupportAttachment[]
+
+  @@index([ticketId, createdAt])
+}
+
+model SupportNote {
+  id        String        @id @default(uuid())
+  ticketId  String
+  ticket    SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  body      String
+  createdAt DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+model SupportTicketRead {
+  id       String        @id @default(uuid())
+  ticketId String
+  ticket   SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  readAt   DateTime      @default(now())
+
+  @@unique([ticketId, userId])
+}
+
+model SupportAttachment {
+  id           String          @id @default(uuid())
+  ticketId     String
+  ticket       SupportTicket   @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  messageId    String?
+  message      SupportMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  uploadedById String
+  uploadedBy   User            @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+  storageKey   String          @unique
+  fileName     String
+  mimeType     String
+  sizeBytes    Int
+  createdAt    DateTime        @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+model SupportAssignment {
+  id           String        @id @default(uuid())
+  ticketId     String
+  ticket       SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  assignedToId String?
+  assignedTo   User?         @relation("AssignmentRecipient", fields: [assignedToId], references: [id], onDelete: SetNull)
+  assignedById String
+  assignedBy   User          @relation("AssignmentActor", fields: [assignedById], references: [id], onDelete: Restrict)
+  createdAt    DateTime      @default(now())
+
+  @@index([ticketId, createdAt])
+}
+
+model SellerStaffMembership {
+  id        String   @id @default(uuid())
+  sellerId  String
+  seller    User     @relation("SellerMembershipOwner", fields: [sellerId], references: [id], onDelete: Cascade)
+  staffId   String
+  staff     User     @relation("SellerMembershipStaff", fields: [staffId], references: [id], onDelete: Cascade)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  @@unique([sellerId, staffId])
+  @@index([staffId, active])
+}
+
+model Notification {
+  id           String    @id @default(uuid())
+  recipientId  String
+  recipient    User      @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+  type         String
+  title        String
+  body         String
+  resourceType String?
+  resourceId   String?
+  readAt       DateTime?
+  createdAt    DateTime  @default(now())
+
+  @@index([recipientId, readAt, createdAt])
+}
+
+model AuditEvent {
+  id         String   @id @default(uuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  entityType String
+  entityId   String
+  action     String
+  fromStatus String?
+  toStatus   String?
+  details    String?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId, createdAt])
 }

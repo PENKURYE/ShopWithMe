@@ -1,5 +1,9 @@
 const prisma = require('../config/prisma');
 const { signToken } = require('../utils/auth');
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { uploadDirectory } = require('../middleware/upload');
 
 async function becomeSeller(req, res) {
   const { storeName, description, logoUrl } = req.body;
@@ -171,10 +175,48 @@ async function getCategories(req, res) {
 
 async function uploadImages(req, res) {
   if (!req.files?.length) return res.status(400).json({ error: 'Choose at least one image to upload' });
+  const invalidFile = req.files.find((file) => !matchesImageSignature(file.buffer, file.mimetype));
+  if (invalidFile) {
+    return res.status(400).json({ error: `${invalidFile.originalname} does not match an allowed image type` });
+  }
+
+  await fs.promises.mkdir(uploadDirectory, { recursive: true });
+  const savedPaths = [];
+  const extensionByMime = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'image/gif': 'gif',
+  };
+  const filenames = [];
+  try {
+    for (const file of req.files) {
+      const filename = `${crypto.randomUUID()}.${extensionByMime[file.mimetype]}`;
+      const filePath = path.join(uploadDirectory, filename);
+      await fs.promises.writeFile(filePath, file.buffer, { flag: 'wx' });
+      filenames.push(filename);
+      savedPaths.push(filePath);
+    }
+  } catch (error) {
+    await Promise.all(savedPaths.map((filePath) => fs.promises.unlink(filePath).catch((unlinkError) => {
+      if (unlinkError.code !== 'ENOENT') throw unlinkError;
+    })));
+    throw error;
+  }
+
   const baseUrl = `${req.protocol}://${req.get('host')}`;
   res.status(201).json({
-    images: req.files.map((file) => `${baseUrl}/uploads/${encodeURIComponent(file.filename)}`),
+    images: filenames.map((filename) => `${baseUrl}/uploads/${encodeURIComponent(filename)}`),
   });
+}
+
+function matchesImageSignature(buffer, mimeType) {
+  if (!Buffer.isBuffer(buffer)) return false;
+  if (mimeType === 'image/jpeg') return buffer.length > 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  if (mimeType === 'image/png') return buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  if (mimeType === 'image/webp') return buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+  if (mimeType === 'image/gif') return ['GIF87a', 'GIF89a'].includes(buffer.toString('ascii', 0, 6));
+  return false;
 }
 
 function parseImages(value) {
@@ -192,4 +234,5 @@ function presentProduct(product) {
 
 module.exports = {
   becomeSeller, getMyStore, updateStore, getDashboard, getCategories, uploadImages,
+  matchesImageSignature,
 };

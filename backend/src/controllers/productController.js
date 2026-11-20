@@ -30,6 +30,7 @@ async function listProducts(req, res) {
   const skip = (Number(page) - 1) * take;
 
   const where = {
+    status: 'PUBLISHED',
     isActive: true,
     ...(categoryId ? { categoryId } : {}),
     ...(q ? { title: { contains: q } } : {}),
@@ -67,8 +68,8 @@ async function listCategories(req, res) {
 }
 
 async function getProduct(req, res) {
-  const product = await prisma.product.findUnique({
-    where: { id: req.params.id },
+  const product = await prisma.product.findFirst({
+    where: { id: req.params.id, status: 'PUBLISHED', isActive: true },
     include: {
       seller: {
         select: {
@@ -80,13 +81,19 @@ async function getProduct(req, res) {
         },
       },
       category: true,
-      reviews: { include: { author: { select: { fullName: true } } } },
+      warrantyPolicy: {
+        select: {
+          enabled: true,
+          type: true,
+          durationValue: true,
+          durationUnit: true,
+          coverage: true,
+          exclusions: true,
+        },
+      },
     },
   });
   if (!product) return res.status(404).json({ error: 'Product not found' });
-  if (product.status !== 'PUBLISHED' || !product.isActive) {
-    return res.status(404).json({ error: 'Product not found' });
-  }
 
   res.json({ product: presentProduct(product) });
 }

@@ -1,12 +1,13 @@
 {
   "name": "shopwithme-mobile",
   "version": "1.0.0",
-  "main": "node_modules/expo/AppEntry.js",
+  "main": "index.js",
   "scripts": {
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web"
+    "web": "expo start --web",
+    "test": "node --test test/*.test.js"
   },
   "dependencies": {
     "@react-navigation/native": "^6.1.18",
@@ -14,6 +15,7 @@
     "@react-navigation/bottom-tabs": "^6.6.1",
     "@shopwithme/shared": "*",
     "expo": "~51.0.0",
+    "expo-image-picker": "~15.0.7",
     "expo-secure-store": "~13.0.2",
     "expo-status-bar": "~1.12.1",
     "react": "18.2.0",

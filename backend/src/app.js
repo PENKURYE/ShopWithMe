@@ -9,6 +9,9 @@ const sellerRoutes = require('./routes/sellerRoutes');
 const productRoutes = require('./routes/productRoutes');
 const cartRoutes = require('./routes/cartRoutes');
 const orderRoutes = require('./routes/orderRoutes');
+const warrantyRoutes = require('./routes/warrantyRoutes');
+const refundRoutes = require('./routes/refundRoutes');
+const supportRoutes = require('./routes/supportRoutes');
 
 const app = express();
 
@@ -28,6 +31,9 @@ app.use('/api/sellers', sellerRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/cart', cartRoutes);
 app.use('/api/orders', orderRoutes);
+app.use('/api/warranties', warrantyRoutes);
+app.use('/api/refunds', refundRoutes);
+app.use('/api/support', supportRoutes);
 
 // 404 handler
 app.use((req, res) => res.status(404).json({ error: 'Route not found' }));
