@@ -12,6 +12,7 @@ node_modules
 *.backup
 *-backup
 backend/uploads/
+backend/generated/
 **/.next/
 
 backend/test_register.json

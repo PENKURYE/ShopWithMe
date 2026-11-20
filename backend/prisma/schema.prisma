@@ -1,4 +1,4 @@
-// ShopWithMe data model (SQLite version for testing)
+// ShopWithMe PostgreSQL data model.
 // One account can act as Buyer AND Seller — no separate "role" enum gates access,
 // instead `isSeller` + a SellerProfile unlock seller features once a user opts in.
 
@@ -7,7 +7,7 @@ generator client {
 }
 
 datasource db {
-  provider = "sqlite"
+  provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
@@ -66,12 +66,12 @@ model Product {
   description String
   sku         String?
   brand       String?
-  price       String    // Changed from Decimal for SQLite compatibility
+  price       String
   originalPrice String?
   stock       Int       @default(0)
   lowStockThreshold Int @default(5)
   trackInventory Boolean @default(true)
-  images      String    // Changed from String[] for SQLite compatibility (store as JSON)
+  images      String
   status      String    @default("PUBLISHED")
   isActive    Boolean   @default(true)
   createdAt   DateTime  @default(now())
@@ -111,7 +111,6 @@ model Address {
   orders    Order[]
 }
 
-// Note: OrderStatus enum removed for SQLite compatibility
 // Use string values: "PENDING", "PAID", "SHIPPED", "DELIVERED", "CANCELLED"
 // Application logic should validate these values
 model Order {
@@ -121,7 +120,7 @@ model Order {
   addressId    String
   address      Address     @relation(fields: [addressId], references: [id])
   status       String      @default("PENDING") // Changed from Enum to String
-  totalAmount  String      // Changed from Decimal for SQLite compatibility
+  totalAmount  String
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
@@ -136,7 +135,7 @@ model OrderItem {
   product    Product @relation(fields: [productId], references: [id])
   sellerId   String
   quantity   Int
-  unitPrice  String  // Changed from Decimal for SQLite compatibility
+  unitPrice  String
   status     String  @default("PENDING")
 }
 

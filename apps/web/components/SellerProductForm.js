@@ -191,7 +191,7 @@ export default function SellerProductForm({ productId }) {
             <section className="seller-form-section">
               <div className="seller-section-heading"><h2>Pricing</h2><p>Set the current price and optional original price.</p></div>
               <div className="seller-field-row">
-                <label className="seller-field">Selling price <span aria-hidden="true">*</span>
+                <label className="seller-field"><span className="seller-field-label">Selling price <span aria-hidden="true">*</span></span>
                   <div className="seller-input-prefix"><span>$</span><input type="number" min="0.01" step="0.01" value={values.price} onChange={(event) => change('price', event.target.value)} required /></div>
                 </label>
                 <label className="seller-field"><span className="seller-field-label">Original price <span className="seller-optional">Optional</span></span>

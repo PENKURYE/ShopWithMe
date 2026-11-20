@@ -25,14 +25,16 @@ ShopWithMe/
 
 ```bash
 cd backend
-cp .env.example .env        # then fill in DATABASE_URL and JWT_SECRET
+cp .env.example .env        # set DATABASE_URL and JWT_SECRET
 npm install
-npx prisma migrate dev --name init
+npx prisma migrate dev
 npm run seed                 # sample categories
 npm run dev                  # http://localhost:4000
 ```
 
-Requires a running PostgreSQL instance (local, Docker, or hosted e.g. Supabase/Neon/Railway).
+Requires a running PostgreSQL instance and an existing `shopwithme` database. For a local PostgreSQL server, set `DATABASE_URL` in `backend/.env` to `postgresql://postgres:<password>@localhost:5432/shopwithme?schema=public` (URL-encode special characters in the password), create the database, then run the migrations.
+
+The previous local SQLite schema and migration history are retained under `backend/prisma/sqlite`. To copy its data into a freshly migrated, empty PostgreSQL database, run `npm run prisma:generate:sqlite` and then `npm run migrate:sqlite-to-postgres` from `backend`. The copy is transactional, verifies table counts, refuses to write into a non-empty PostgreSQL database, and leaves the SQLite database unchanged.
 
 ### 2. Shared package
 
