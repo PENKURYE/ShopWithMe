@@ -90,8 +90,13 @@ export default function CartPage() {
 
     setAddressError('');
     setAddressesLoading(true);
-    api.myAddresses()
-      .then(({ data }) => setSavedAddresses(data.addresses))
+    api.listAddresses()
+      .then(({ data }) => {
+        setSavedAddresses(data.addresses);
+        // Preselect the default address (or the first one); "Enter a new address" stays available.
+        const preferred = data.addresses.find((address) => address.isDefault) || data.addresses[0];
+        setSelectedAddressId((current) => current || preferred?.id || '');
+      })
       .catch((err) => {
         setSavedAddresses([]);
         setSelectedAddressId('');
