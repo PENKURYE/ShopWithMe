@@ -4,15 +4,39 @@ import { useRouter } from 'next/router';
 import { api } from '../lib/api';
 import { useRequireAuth } from '../lib/useRequireAuth';
 
+// One labelled input with its server-side error shown underneath.
+function Field({ id, field, value, error, onChange }) {
+  const Input = field.multiline ? 'textarea' : 'input';
+  return (
+    <label className="seller-field">
+      <span className="seller-field-label">{field.label}{field.required ? <span aria-hidden="true"> *</span> : <span className="seller-optional"> Optional</span>}</span>
+      <Input
+        name={field.name}
+        type={field.multiline ? undefined : field.type || 'text'}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        maxLength={field.max}
+        required={field.required}
+        autoComplete={field.autoComplete}
+        aria-invalid={Boolean(error)}
+        aria-describedby={error ? `${id}-error` : undefined}
+        rows={field.multiline ? 4 : undefined}
+      />
+      {field.hint && !error && <small>{field.hint}</small>}
+      {error && <span className="commerce-error" id={`${id}-error`} role="alert">{error}</span>}
+    </label>
+  );
+}
+
 const emptyAddress = { label: 'Home', line1: '', line2: '', city: '', state: '', country: '', zip: '' };
 const addressInputs = [
-  { name: 'label', label: 'Label', optional: true, autoComplete: 'off' },
-  { name: 'line1', label: 'Street address', autoComplete: 'address-line1' },
-  { name: 'line2', label: 'Apartment, suite, etc.', optional: true, autoComplete: 'address-line2' },
-  { name: 'city', label: 'City', autoComplete: 'address-level2' },
-  { name: 'state', label: 'State / province', optional: true, autoComplete: 'address-level1' },
-  { name: 'country', label: 'Country', autoComplete: 'country-name' },
-  { name: 'zip', label: 'Postal code', autoComplete: 'postal-code' },
+  { name: 'label', label: 'Label', max: 160, autoComplete: 'off' },
+  { name: 'line1', label: 'Street address', max: 160, required: true, autoComplete: 'address-line1' },
+  { name: 'line2', label: 'Apartment, suite, etc.', max: 160, autoComplete: 'address-line2' },
+  { name: 'city', label: 'City', max: 160, required: true, autoComplete: 'address-level2' },
+  { name: 'state', label: 'State / province', max: 160, autoComplete: 'address-level1' },
+  { name: 'country', label: 'Country', max: 160, required: true, autoComplete: 'country-name' },
+  { name: 'zip', label: 'Postal code', max: 160, required: true, autoComplete: 'postal-code' },
 ];
 
 function AddressBook() {
@@ -123,21 +147,9 @@ function AddressBook() {
       {editingId !== null && (
         <form className="seller-form" onSubmit={save} noValidate>
           <h3>{editingId === 'new' ? 'Add an address' : 'Edit address'}</h3>
-          {addressInputs.map((input) => (
-            <label className="seller-field" key={input.name}>
-              <span className="seller-field-label">{input.label}{input.optional ? <span className="seller-optional"> Optional</span> : <span aria-hidden="true"> *</span>}</span>
-              <input
-                name={input.name}
-                value={values[input.name]}
-                onChange={(event) => setValues((current) => ({ ...current, [input.name]: event.target.value }))}
-                maxLength={160}
-                required={!input.optional}
-                autoComplete={input.autoComplete}
-                aria-invalid={Boolean(fieldErrors[input.name])}
-                aria-describedby={fieldErrors[input.name] ? `address-${input.name}-error` : undefined}
-              />
-              {fieldErrors[input.name] && <span className="commerce-error" id={`address-${input.name}-error`} role="alert">{fieldErrors[input.name]}</span>}
-            </label>
+          {addressInputs.map((field) => (
+            <Field key={field.name} id={`address-${field.name}`} field={field} value={values[field.name]} error={fieldErrors[field.name]}
+              onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))} />
           ))}
           {formError && <p className="seller-alert seller-alert--error" role="alert">{formError}</p>}
           <div className="seller-form-actions">
@@ -150,30 +162,89 @@ function AddressBook() {
   );
 }
 
+// Same limits as backend/src/utils/storeValidation.js; phone format is checked by the server only,
+// so phone validation stays in one function.
+const storeSections = [
+  { title: 'Store details', hint: 'What customers see first.', fields: [
+    { name: 'storeName', label: 'Store name', max: 120, required: true, autoComplete: 'organization' },
+    { name: 'description', label: 'Description', max: 3000, multiline: true },
+  ] },
+  { title: 'Contact', hint: 'How buyers can reach your store.', fields: [
+    { name: 'contactEmail', label: 'Contact email', max: 254, type: 'email', autoComplete: 'email' },
+    { name: 'contactPhone', label: 'Contact phone', max: 50, type: 'tel', autoComplete: 'tel', hint: 'Digits, spaces, +, - and parentheses' },
+  ] },
+  { title: 'Store address', hint: 'Where your store is based. This is not used as a delivery address.', fields: [
+    { name: 'addressLine1', label: 'Address line 1', max: 200, required: true, autoComplete: 'address-line1' },
+    { name: 'addressLine2', label: 'Address line 2', max: 200, autoComplete: 'address-line2' },
+    { name: 'city', label: 'City', max: 100, required: true, autoComplete: 'address-level2' },
+    { name: 'state', label: 'State / province', max: 100, autoComplete: 'address-level1' },
+    { name: 'country', label: 'Country', max: 100, required: true, autoComplete: 'country-name' },
+    { name: 'postalCode', label: 'Postal code', max: 30, autoComplete: 'postal-code' },
+  ] },
+];
+
+function StoreSetupForm({ user, onCreated }) {
+  const [values, setValues] = useState(() => Object.fromEntries(
+    storeSections.flatMap((section) => section.fields).map((field) => [field.name, field.name === 'contactEmail' ? user.email : ''])
+  ));
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [error, setError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  async function submit(event) {
+    event.preventDefault();
+    setSubmitting(true);
+    setError('');
+    setFieldErrors({});
+    try {
+      const { data } = await api.becomeSeller(values);
+      await onCreated(data.token);
+    } catch (requestError) {
+      const data = requestError?.response?.data;
+      if (data?.field) setFieldErrors({ [data.field]: data.error });
+      else setError(data?.error || 'Could not create seller profile.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <section className="seller-panel" aria-labelledby="store-setup-heading">
+      <div className="seller-panel-heading">
+        <div><h2 id="store-setup-heading">Start selling on ShopWithMe</h2><p>Set up your store to list products. You can change these details later in Seller Center.</p></div>
+      </div>
+      <form className="seller-form" onSubmit={submit}>
+        <div className="seller-form-grid">
+          {storeSections.map((section) => (
+            <section className="seller-form-section" key={section.title}>
+              <div className="seller-section-heading"><h3>{section.title}</h3><p>{section.hint}</p></div>
+              {section.fields.map((field) => (
+                <Field key={field.name} id={`store-${field.name}`} field={field} value={values[field.name]} error={fieldErrors[field.name]}
+                  onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))} />
+              ))}
+            </section>
+          ))}
+        </div>
+        {error && <p className="seller-alert seller-alert--error" role="alert">{error}</p>}
+        <div className="seller-form-actions">
+          <button type="submit" className="seller-button seller-button--primary" disabled={submitting}>{submitting ? 'Creating store…' : 'Become a Seller'}</button>
+        </div>
+      </form>
+    </section>
+  );
+}
+
 export default function ProfilePage() {
   const { user, ready, refreshAfterBecomingSeller } = useRequireAuth();
   const router = useRouter();
-  const [storeName, setStoreName] = useState('');
-  const [error, setError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
 
   if (!ready) {
     return <section className="seller-panel seller-profile-prompt" role="status"><h1>Your profile</h1><p>Loading your account…</p></section>;
   }
 
-  async function handleBecomeSeller(event) {
-    event.preventDefault();
-    setSubmitting(true);
-    setError('');
-    try {
-      const { data } = await api.becomeSeller({ storeName });
-      await refreshAfterBecomingSeller(data.token);
-      router.push('/seller/dashboard');
-    } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not create seller profile.');
-    } finally {
-      setSubmitting(false);
-    }
+  async function handleStoreCreated(token) {
+    await refreshAfterBecomingSeller(token);
+    router.push('/seller/dashboard');
   }
 
   return (
@@ -192,16 +263,7 @@ export default function ProfilePage() {
           <Link className="seller-button seller-button--primary" href="/seller/dashboard">Open Seller Center</Link>
         </section>
       ) : (
-        <section className="seller-panel seller-become-card">
-          <div><h2>Start selling on ShopWithMe</h2><p>Use your buyer account to create a store and list products.</p></div>
-          <form onSubmit={handleBecomeSeller}>
-            <label className="seller-field">Store name
-              <input value={storeName} onChange={(event) => setStoreName(event.target.value)} maxLength={120} required />
-            </label>
-            {error && <p className="seller-alert seller-alert--error" role="alert">{error}</p>}
-            <button type="submit" className="seller-button seller-button--primary" disabled={submitting}>{submitting ? 'Creating store…' : 'Become a Seller'}</button>
-          </form>
-        </section>
+        <StoreSetupForm user={user} onCreated={handleStoreCreated} />
       )}
     </div>
   );
