@@ -15,7 +15,7 @@ ShopWithMe/
 ## How the buyer/seller model works
 
 - One `User` record. A boolean `isSeller` flag + a `SellerProfile` unlock seller features.
-- Anyone can tap **"Become a Seller"** in their profile → creates a `SellerProfile`, flips `isSeller` to true, no new account needed.
+- Anyone can tap **"Become a Seller"** in their profile → fills in store setup (store name and description; contact email, pre-filled with the account email, and phone; store address with address line 1, city and country required) → creates a `SellerProfile`, flips `isSeller` to true, no new account needed. The store address is the seller's business address and is never used as a delivery address.
 - The JWT carries `isSeller` for client navigation, while protected seller routes re-check the current account and seller profile in the database on every request.
 - Seller Center is a protected destination while Marketplace, Cart, and Orders remain available in the main navigation. Sellers can use the navigation shortcut to move between the seller dashboard and marketplace.
 
@@ -37,6 +37,8 @@ Requires a running PostgreSQL instance and an existing `shopwithme` database. Fo
 The previous local SQLite schema and migration history are retained under `backend/prisma/sqlite`. To copy its data into a freshly migrated, empty PostgreSQL database, run `npm run prisma:generate:sqlite` and then `npm run migrate:sqlite-to-postgres` from `backend`. The copy is transactional, verifies table counts, refuses to write into a non-empty PostgreSQL database, and leaves the SQLite database unchanged.
 
 The additive `customer_care_modules` migration is included in both the PostgreSQL and SQLite migration tracks. Apply the migration for the database you actually run before using warranty, refund, or support endpoints; the normal PostgreSQL setup command above applies pending migrations.
+
+The additive `buyer_address_management` migration (`Address.archivedAt`, `Address.createdAt`) exists only in the PostgreSQL track; the retained SQLite track was not updated.
 
 ### 2. Shared package
 
@@ -70,7 +72,8 @@ Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` before starting Expo. The exampl
 - **Auth**: register/login, JWT-based sessions
 - **Marketplace**: browse/search products, product detail pages
 - **Cart**: add/update/remove items
-- **Checkout**: cart → order, with per-item seller snapshot (so sellers see only their own sales)
+- **Checkout**: cart → order, with per-item seller snapshot (so sellers see only their own sales); the buyer's default address is preselected
+- **Address book**: buyers add, edit, set a default, and remove delivery addresses from their profile (web and mobile). Removing archives the address: it disappears from lists and checkout, and past orders keep it. Editing an address that an order already uses saves the change as a new address, so past orders are unchanged. Up to 20 active addresses per buyer; the first one becomes the default
 - **After-sales**: purchase-time warranty coverage snapshots, buyer warranty claims, refund requests/review, and linked seller conversations
 - **Customer service**: buyer/seller support tickets, messages, private attachments, internal notes, staff assignment, and in-app notifications
 - **Seller Center**: seller dashboard, product catalog, image uploads, categories, inventory, store profile, customers, orders, warranties, refunds, and support tickets
@@ -79,7 +82,7 @@ Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` before starting Expo. The exampl
 ## What's stubbed / left for you to build out
 
 - **Payments**: checkout creates an `Order` but doesn't call a payment processor. Refund requests can be reviewed and approved, but execution remains unavailable until checkout stores provider payment references and a payment adapter/webhook confirms refunds. A refund is never marked `REFUNDED` merely because a seller approved it.
-- **Address management**: inline web and mobile checkout addresses are saved as `Address` records belonging to the authenticated buyer and linked to orders. Buyers can select previously saved addresses at checkout; there is no separate address-book UI to add, edit, or remove them.
+- **Address details**: country is free text (no list until launch markets are known) and addresses have no phone field. Store contact phone uses a loose placeholder check (digits, spaces, `+`, `-`, parentheses; 7–20 characters) in `backend/src/utils/storeValidation.js`, to be replaced by a real phone library for international sales. Store logos remain URLs; there is no logo upload. Addresses entered inline at checkout are still saved to the buyer's address book without the 20-address limit.
 - **File storage**: product images are saved under `backend/uploads` (up to 10 images, 5 MB each, JPEG/PNG/WebP/GIF content checked); support evidence is kept separately under the ignored, authenticated `backend/private-uploads` directory. Product image upload is available on web and mobile. These local directories are suitable for development only; production should use persistent private object storage.
 - **Seller data migration**: the `seller_center` Prisma migration adds product SKU/brand/pricing/status/inventory fields, store contact/address fields, and per-seller order-item status.
 - **Reviews**: not available in the web/mobile UI or API. The legacy `Review` model remains in the schema, but product detail pages explicitly identify reviews as unavailable and the product API does not expose review data.
@@ -92,7 +95,7 @@ Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` before starting Expo. The exampl
 - **Seller category counts**: counts include all listings (draft, published, and unpublished), as stated in the category view.
 - **Marketplace sorting**: the default is newest; there is no popularity metric or “Popular” sort.
 
-Run the focused regression tests with `npm test` from `backend` and `apps/mobile`. They cover server authorization and state rules plus mobile API configuration and checkout confirmation.
+Run the focused regression tests with `npm test` from `backend` and `apps/mobile`. They cover server authorization and state rules, address book and store setup rules, plus mobile API configuration and checkout confirmation.
 - **Push notifications, order tracking, seller payouts**: not implemented. Notifications in this release are in-app only.
 - **Token refresh on role change**: becoming a seller re-issues a token client-side already; consider a shorter-lived token + refresh flow for production.
 
