@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import Link from 'next/link';
 import AuthField from '../../components/AuthField';
 import { useAuth } from '../../lib/AuthContext';
+import { safeNextPath } from '../../lib/useRequireAuth';
 
 export default function LoginPage() {
   const { login } = useAuth();
@@ -18,7 +19,7 @@ export default function LoginPage() {
     setError('');
     try {
       await login(email, password);
-      router.push('/');
+      router.push(safeNextPath(router.query.next));
     } catch (err) {
       setError(err?.response?.data?.error || 'Login failed');
     } finally {
@@ -78,7 +79,7 @@ export default function LoginPage() {
           </button>
         </form>
         <p className="auth-switch">
-          New to ShopWithMe? <Link href="/auth/register">Create an account</Link>
+          New to ShopWithMe? <Link href={router.query.next ? `/auth/register?next=${encodeURIComponent(safeNextPath(router.query.next))}` : '/auth/register'}>Create an account</Link>
         </p>
       </section>
     </div>

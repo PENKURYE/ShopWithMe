@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { useAuth } from '../lib/AuthContext';
 import { useState } from 'react';
 import { api } from '../lib/api';
+import { loginHref } from '../lib/useRequireAuth';
 
 const sections = [
   {
@@ -46,7 +47,7 @@ export default function SellerShell({ children, title, description, action }) {
 
   useEffect(() => {
     if (loading) return;
-    if (!user) router.replace('/auth/login');
+    if (!user) router.replace(loginHref(router.asPath));
     else if (!user.isSeller && router.pathname === '/seller/support') {
       api.sellerSupportStaff()
         .then(() => setSupportAccess(true))

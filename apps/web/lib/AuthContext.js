@@ -19,7 +19,11 @@ export function AuthProvider({ children }) {
     }
     api.me()
       .then(({ data }) => setUser(data.user))
-      .catch(() => setUser(null))
+      .catch((err) => {
+        // Drop a token the server rejects (expired/invalid) so pages don't keep sending it.
+        if (err?.response?.status === 401) tokenStorage.clear();
+        setUser(null);
+      })
       .finally(() => setLoading(false));
   }, []);
 

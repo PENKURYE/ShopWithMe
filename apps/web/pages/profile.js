@@ -2,17 +2,17 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { api } from '../lib/api';
-import { useAuth } from '../lib/AuthContext';
+import { useRequireAuth } from '../lib/useRequireAuth';
 
 export default function ProfilePage() {
-  const { user, refreshAfterBecomingSeller } = useAuth();
+  const { user, ready, refreshAfterBecomingSeller } = useRequireAuth();
   const router = useRouter();
   const [storeName, setStoreName] = useState('');
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  if (!user) {
-    return <section className="seller-panel seller-profile-prompt"><h1>Your profile</h1><p>Please log in to view your account or start a store.</p><Link className="seller-button seller-button--primary" href="/auth/login">Log in</Link></section>;
+  if (!ready) {
+    return <section className="seller-panel seller-profile-prompt" role="status"><h1>Your profile</h1><p>Loading your account…</p></section>;
   }
 
   async function handleBecomeSeller(event) {

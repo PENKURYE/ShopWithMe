@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { api } from '../lib/api';
+import { useRequireAuth } from '../lib/useRequireAuth';
 
 function OrderIcon() {
   return (
@@ -22,6 +23,7 @@ const statusClass = {
 
 export default function OrdersPage() {
   const router = useRouter();
+  const { user, ready } = useRequireAuth();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
@@ -29,12 +31,9 @@ export default function OrdersPage() {
     && orders.some((order) => order.id === router.query.placed);
 
   useEffect(() => {
-    const hasToken = typeof window !== 'undefined' && localStorage.getItem('token');
-    if (!hasToken) {
-      setOrders([]);
-      setLoading(false);
-      return;
-    }
+    if (!user) return;
+    setLoading(true);
+    setLoadError('');
     api.myOrders()
       .then(({ data }) => setOrders(data.orders))
       .catch((err) => {
@@ -46,7 +45,11 @@ export default function OrdersPage() {
         }
       })
       .finally(() => setLoading(false));
-  }, []);
+  }, [user?.id]);
+
+  if (!ready) {
+    return <div className="commerce-page"><div className="utility-empty-state" role="status">Loading your orders…</div></div>;
+  }
 
   return (
     <div className="commerce-page">

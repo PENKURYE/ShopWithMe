@@ -3,6 +3,7 @@ import { useRouter } from 'next/router';
 import Link from 'next/link';
 import AuthField from '../../components/AuthField';
 import { useAuth } from '../../lib/AuthContext';
+import { safeNextPath } from '../../lib/useRequireAuth';
 
 export default function RegisterPage() {
   const { register } = useAuth();
@@ -19,7 +20,7 @@ export default function RegisterPage() {
     setError('');
     try {
       await register({ fullName, email, password });
-      router.push('/');
+      router.push(safeNextPath(router.query.next));
     } catch (err) {
       setError(err?.response?.data?.error || 'Registration failed');
     } finally {

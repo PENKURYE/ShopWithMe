@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { api } from '../lib/api';
+import { useRequireAuth } from '../lib/useRequireAuth';
 
 function CartIcon() {
   return (
@@ -25,6 +26,7 @@ const emptyAddress = {
 
 export default function CartPage() {
   const router = useRouter();
+  const { user, ready } = useRequireAuth();
   const [items, setItems] = useState([]);
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -99,8 +101,9 @@ export default function CartPage() {
   }
 
   useEffect(() => {
+    if (!user) return;
     load();
-  }, []);
+  }, [user?.id]);
 
   const total = items.reduce((sum, item) => sum + Number(item.product.price) * item.quantity, 0);
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
@@ -153,6 +156,10 @@ export default function CartPage() {
     } finally {
       setCheckingOut(false);
     }
+  }
+
+  if (!ready) {
+    return <div className="commerce-page"><div className="utility-empty-state" role="status">Loading your cart…</div></div>;
   }
 
   return (
