@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { uploadDirectory } = require('../middleware/upload');
+const { validateStoreProfile } = require('../utils/storeValidation');
 
 async function becomeSeller(req, res) {
   const { storeName, description, logoUrl } = req.body;
@@ -47,30 +48,8 @@ async function getMyStore(req, res) {
 }
 
 async function updateStore(req, res) {
-  const fields = [
-    'storeName', 'description', 'logoUrl', 'bannerUrl', 'contactEmail', 'contactPhone',
-    'addressLine1', 'addressLine2', 'city', 'state', 'country', 'postalCode',
-  ];
-  const data = Object.fromEntries(
-    Object.entries(req.body).filter(([key]) => fields.includes(key))
-  );
-  const maxLengths = {
-    storeName: 120, description: 3000, logoUrl: 2048, bannerUrl: 2048,
-    contactEmail: 254, contactPhone: 50, addressLine1: 200, addressLine2: 200,
-    city: 100, state: 100, country: 100, postalCode: 30,
-  };
-  for (const [key, value] of Object.entries(data)) {
-    if (value != null && typeof value !== 'string') {
-      return res.status(400).json({ error: `${key} must be text` });
-    }
-    if (typeof value === 'string' && value.length > maxLengths[key]) {
-      return res.status(400).json({ error: `${key} must be ${maxLengths[key]} characters or fewer` });
-    }
-    if (typeof value === 'string') data[key] = value.trim() || (key === 'storeName' ? '' : null);
-  }
-  if (data.storeName !== undefined && !data.storeName) {
-    return res.status(400).json({ error: 'Store name is required' });
-  }
+  const { data, error, field } = validateStoreProfile(req.body, { requireAll: false });
+  if (error) return res.status(400).json({ error, field });
   const profile = await prisma.sellerProfile.update({
     where: { userId: req.user.id },
     data,
