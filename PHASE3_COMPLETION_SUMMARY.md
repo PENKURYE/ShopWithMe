@@ -112,6 +112,43 @@ curl -X POST -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/jso
     - **The scenario runner `backend/scenarios/run-scenarios.js`:** outside the file map. Its `seller()` helper sends only `storeName` and now gets a 400, so it needs the store address fields added before the next run.
     - **No CSS changes:** `apps/web/styles` is outside the file map. Existing classes were reused, plus one inline style that removes list bullets.
 
+## Files changed on this branch (`git diff --stat master..HEAD`)
+
+**v1.3 work (Phases 1–9), 19 files:**
+- **Backend:**
+  - `backend/src/utils/addressValidation.js` (new)
+  - `backend/src/utils/storeValidation.js` (new)
+  - `backend/src/controllers/addressController.js` (new)
+  - `backend/src/routes/addressRoutes.js` (new)
+  - `backend/src/controllers/sellerController.js`
+  - `backend/src/controllers/orderController.js`
+  - `backend/src/app.js`
+  - `backend/prisma/schema.prisma`
+  - `backend/prisma/migrations/20261130161806_buyer_address_management/migration.sql` (new)
+- **Backend tests:**
+  - `backend/test/validation.test.js` (new)
+  - `backend/test/addresses-and-store.test.js` (new)
+  - `backend/test/current-findings.test.js` (one assertion edited)
+- **Shared client:** `packages/shared/src/apiClient.js`
+- **Web:**
+  - `apps/web/pages/profile.js`
+  - `apps/web/pages/cart.js`
+- **Mobile:**
+  - `apps/mobile/src/screens/ProfileScreen.js`
+  - `apps/mobile/src/screens/CartScreen.js`
+- **Docs:**
+  - `README.md`
+  - `PHASE3_COMPLETION_SUMMARY.md` (new)
+
+**Phase 0 baseline commit, 5 files.** This was earlier, uncommitted work. The plan allowed committing it in Phase 0, so it is on this branch too:
+- `backend/src/controllers/productController.js`: handles the PostgreSQL 19 restrict error on product delete. Outside the file map.
+- `backend/scenarios/run-scenarios.js` (new): the API scenario runner. Outside the file map.
+- `TEST_SCENARIO_RESULTS.md` (new)
+- `PHASE2_COMPLETION_SUMMARY.md`
+- `planSWMv1.3.md` (new)
+
 ## Test data created
-- **Dev database (`shopwithme`):** seller and buyer accounts `ui-p5-*@scenario.test` and `ui-p6-*@scenario.test`, one product "UI P5 Item …" per run, their orders and addresses, and one store "UI P6 Shop …".
+- **Dev database (`shopwithme`):**
+  - From each Phase 5 run: a seller `ui-p5-seller-*@scenario.test` with a store "UI P5 Store …" and a product "UI P5 Item …", plus a buyer `ui-p5-buyer-*@scenario.test` with addresses and an order.
+  - From each Phase 6 run: a buyer `ui-p6-buyer-*@scenario.test` who opened a store "UI P6 Shop …".
 - **Test database (`shopwithme_test`):** `p2-*`, `p3-*` and `p4-*@scenario.test` accounts.
