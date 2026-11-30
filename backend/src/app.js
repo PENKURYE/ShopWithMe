@@ -42,7 +42,9 @@ app.use((req, res) => res.status(404).json({ error: 'Route not found' }));
 app.use((err, req, res, next) => {
   console.error(err);
   const status = err.status || (err.code === 'LIMIT_FILE_SIZE' ? 413 : err.code ? 400 : 500);
-  res.status(status).json({ error: err.message || 'Internal server error' });
+  // Server-side and Prisma errors carry internal details (queries, file paths); keep those in the log only.
+  const internal = status >= 500 || /^Prisma/.test(err.name || '');
+  res.status(status).json({ error: internal ? 'Internal server error' : err.message || 'Internal server error' });
 });
 
 module.exports = app;

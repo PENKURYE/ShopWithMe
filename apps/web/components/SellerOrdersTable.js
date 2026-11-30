@@ -53,7 +53,7 @@ export default function SellerOrdersTable({ salesMode = false }) {
           <table className="seller-table">
             <thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Product</th><th>Qty</th><th>Amount</th><th>Status</th><th>After-sales</th></tr></thead>
             <tbody>
-              {loading ? Array.from({ length: 5 }, (_, index) => <tr className="seller-skeleton-row" key={index}>              <td colSpan="8"><span /></td></tr>)
+              {loading ? Array.from({ length: 5 }, (_, index) => <tr className="seller-skeleton-row" key={index}><td colSpan="8"><span /></td></tr>)
                 : items.map((item) => {
                   const status = item.status || item.order.status;
                   return (
