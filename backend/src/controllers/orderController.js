@@ -13,7 +13,7 @@ async function checkout(req, res) {
   let savedAddress = null;
   if (addressId) {
     savedAddress = await prisma.address.findFirst({
-      where: { id: addressId, userId: req.user.id },
+      where: { id: addressId, userId: req.user.id, archivedAt: null },
     });
     if (!savedAddress) return res.status(404).json({ error: 'Shipping address not found' });
   } else {
@@ -118,7 +118,7 @@ async function checkout(req, res) {
 
 async function myAddresses(req, res) {
   const addresses = await prisma.address.findMany({
-    where: { userId: req.user.id },
+    where: { userId: req.user.id, archivedAt: null },
     select: {
       id: true,
       label: true,
