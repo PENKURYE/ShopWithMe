@@ -203,7 +203,8 @@ async function deleteProduct(req, res) {
     await prisma.product.delete({ where: { id: req.params.id } });
     res.status(204).send();
   } catch (error) {
-    if (error.code === 'P2003') {
+    // PG 18+ reports ON DELETE RESTRICT as SQLSTATE 23001, which Prisma 5 doesn't map to P2003.
+    if (error.code === 'P2003' || /\b23001\b/.test(error.message || '')) {
       return res.status(409).json({ error: 'This product has order history and cannot be deleted. Unpublish it instead.' });
     }
     throw error;

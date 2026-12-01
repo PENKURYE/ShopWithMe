@@ -12,6 +12,7 @@ const orderRoutes = require('./routes/orderRoutes');
 const warrantyRoutes = require('./routes/warrantyRoutes');
 const refundRoutes = require('./routes/refundRoutes');
 const supportRoutes = require('./routes/supportRoutes');
+const addressRoutes = require('./routes/addressRoutes');
 
 const app = express();
 
@@ -34,6 +35,7 @@ app.use('/api/orders', orderRoutes);
 app.use('/api/warranties', warrantyRoutes);
 app.use('/api/refunds', refundRoutes);
 app.use('/api/support', supportRoutes);
+app.use('/api/addresses', addressRoutes);
 
 // 404 handler
 app.use((req, res) => res.status(404).json({ error: 'Route not found' }));

@@ -288,7 +288,7 @@ test('saved address listing is scoped to the authenticated buyer', async (t) => 
 
   const res = response();
   await loaded.module.myAddresses({ user: { id: 'buyer-1' } }, res);
-  assert.deepEqual(query.where, { userId: 'buyer-1' });
+  assert.deepEqual(query.where, { userId: 'buyer-1', archivedAt: null });
   assert.deepEqual(res.body.addresses, addresses);
 });
 

@@ -41,8 +41,12 @@ export default function CartScreen() {
 
     setAddressesLoading(true);
     try {
-      const { data } = await api.myAddresses();
+      const { data } = await api.listAddresses();
       setSavedAddresses(data.addresses);
+      // Preselect the default address (or the first one); "Enter a new address" stays available.
+      const preferred = data.addresses.find((address) => address.isDefault) || data.addresses[0];
+      // The tab stays mounted, so drop a selection that was archived elsewhere.
+      setSelectedAddressId((current) => (data.addresses.some((address) => address.id === current) ? current : preferred?.id || ''));
     } catch (requestError) {
       setSavedAddresses([]);
       setSelectedAddressId('');

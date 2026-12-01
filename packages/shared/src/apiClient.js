@@ -58,6 +58,13 @@ function createApiClient({ baseURL, getToken }) {
     // Orders
     checkout: (data) => instance.post('/orders/checkout', data),
     myAddresses: () => instance.get('/orders/addresses'),
+
+    // Buyer address book
+    listAddresses: () => instance.get('/addresses'),
+    createAddress: (data) => instance.post('/addresses', data),
+    updateAddress: (id, data) => instance.put(`/addresses/${id}`, data),
+    setDefaultAddress: (id) => instance.patch(`/addresses/${id}/default`),
+    archiveAddress: (id) => instance.delete(`/addresses/${id}`),
     myOrders: () => instance.get('/orders/mine'),
     mySales: () => instance.get('/orders/sales'),
     updateOrderStatus: (id, status) => instance.put(`/orders/${id}/status`, { status }),

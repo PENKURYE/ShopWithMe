@@ -4,33 +4,36 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { uploadDirectory } = require('../middleware/upload');
+const { validateStoreProfile } = require('../utils/storeValidation');
+
+const storeSetupFields = [
+  'storeName', 'description', 'logoUrl', 'contactEmail', 'contactPhone',
+  'addressLine1', 'addressLine2', 'city', 'state', 'country', 'postalCode',
+];
 
 async function becomeSeller(req, res) {
-  const { storeName, description, logoUrl } = req.body;
-  if (typeof storeName !== 'string' || !storeName.trim() || storeName.length > 120) {
-    return res.status(400).json({ error: 'Store name is required and must be 120 characters or fewer' });
-  }
-  if (description != null && (typeof description !== 'string' || description.length > 3000)) {
-    return res.status(400).json({ error: 'Store description must be text and 3,000 characters or fewer' });
-  }
-  if (logoUrl != null && (typeof logoUrl !== 'string' || logoUrl.length > 2048)) {
-    return res.status(400).json({ error: 'Store logo URL must be text and 2,048 characters or fewer' });
-  }
+  // Only store fields reach the database; isSeller, userId and id in the body are ignored.
+  const body = Object.fromEntries(storeSetupFields.filter((key) => key in (req.body || {})).map((key) => [key, req.body[key]]));
+  const { data, error, field } = validateStoreProfile(body, { requireAll: true });
+  if (error) return res.status(400).json({ error, field });
 
   const existingProfile = await prisma.sellerProfile.findUnique({ where: { userId: req.user.id } });
   if (existingProfile) return res.status(409).json({ error: 'Seller profile already exists' });
 
-  const user = await prisma.$transaction(async (tx) => {
-    await tx.sellerProfile.create({
-      data: {
-        userId: req.user.id,
-        storeName: storeName.trim(),
-        description: description?.trim() || null,
-        logoUrl: logoUrl || null,
-      },
+  let user;
+  try {
+    user = await prisma.$transaction(async (tx) => {
+      const account = await tx.user.findUnique({ where: { id: req.user.id }, select: { email: true } });
+      await tx.sellerProfile.create({
+        data: { ...data, contactEmail: data.contactEmail || account.email, userId: req.user.id },
+      });
+      return tx.user.update({ where: { id: req.user.id }, data: { isSeller: true } });
     });
-    return tx.user.update({ where: { id: req.user.id }, data: { isSeller: true } });
-  });
+  } catch (createError) {
+    // Two requests racing past the check above hit the unique userId constraint.
+    if (createError.code === 'P2002') return res.status(409).json({ error: 'Seller profile already exists' });
+    throw createError;
+  }
 
   res.status(201).json({ token: signToken(user), message: 'Seller profile created' });
 }
@@ -47,30 +50,8 @@ async function getMyStore(req, res) {
 }
 
 async function updateStore(req, res) {
-  const fields = [
-    'storeName', 'description', 'logoUrl', 'bannerUrl', 'contactEmail', 'contactPhone',
-    'addressLine1', 'addressLine2', 'city', 'state', 'country', 'postalCode',
-  ];
-  const data = Object.fromEntries(
-    Object.entries(req.body).filter(([key]) => fields.includes(key))
-  );
-  const maxLengths = {
-    storeName: 120, description: 3000, logoUrl: 2048, bannerUrl: 2048,
-    contactEmail: 254, contactPhone: 50, addressLine1: 200, addressLine2: 200,
-    city: 100, state: 100, country: 100, postalCode: 30,
-  };
-  for (const [key, value] of Object.entries(data)) {
-    if (value != null && typeof value !== 'string') {
-      return res.status(400).json({ error: `${key} must be text` });
-    }
-    if (typeof value === 'string' && value.length > maxLengths[key]) {
-      return res.status(400).json({ error: `${key} must be ${maxLengths[key]} characters or fewer` });
-    }
-    if (typeof value === 'string') data[key] = value.trim() || (key === 'storeName' ? '' : null);
-  }
-  if (data.storeName !== undefined && !data.storeName) {
-    return res.status(400).json({ error: 'Store name is required' });
-  }
+  const { data, error, field } = validateStoreProfile(req.body, { requireAll: false });
+  if (error) return res.status(400).json({ error, field });
   const profile = await prisma.sellerProfile.update({
     where: { userId: req.user.id },
     data,

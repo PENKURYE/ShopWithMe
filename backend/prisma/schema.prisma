@@ -133,6 +133,9 @@ model Address {
   country   String
   zip       String
   isDefault Boolean @default(false)
+  // Deleting an address archives it; archived rows stay so past orders keep their address.
+  archivedAt DateTime?
+  createdAt  DateTime @default(now())
   orders    Order[]
 }
 

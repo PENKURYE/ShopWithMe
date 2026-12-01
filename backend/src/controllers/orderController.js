@@ -1,4 +1,5 @@
 const prisma = require('../config/prisma');
+const { validateShippingAddress } = require('../utils/addressValidation');
 const orderStatusProgress = ['PENDING', 'PAID', 'SHIPPED', 'DELIVERED'];
 
 // Buyer checkout: turns current cart into an order, snapshots prices, clears cart.
@@ -12,7 +13,7 @@ async function checkout(req, res) {
   let savedAddress = null;
   if (addressId) {
     savedAddress = await prisma.address.findFirst({
-      where: { id: addressId, userId: req.user.id },
+      where: { id: addressId, userId: req.user.id, archivedAt: null },
     });
     if (!savedAddress) return res.status(404).json({ error: 'Shipping address not found' });
   } else {
@@ -117,7 +118,7 @@ async function checkout(req, res) {
 
 async function myAddresses(req, res) {
   const addresses = await prisma.address.findMany({
-    where: { userId: req.user.id },
+    where: { userId: req.user.id, archivedAt: null },
     select: {
       id: true,
       label: true,
@@ -154,39 +155,6 @@ function addWarrantyDuration(start, amount, unit) {
     end.setDate(Math.min(day, lastDay));
   }
   return end;
-}
-
-function validateShippingAddress(input) {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    return { error: 'Shipping address is required' };
-  }
-
-  const requiredFields = {
-    line1: 'Street address',
-    city: 'City',
-    country: 'Country',
-    zip: 'Postal code',
-  };
-  const address = {};
-  for (const [field, label] of Object.entries(requiredFields)) {
-    if (typeof input[field] !== 'string' || !input[field].trim()) {
-      return { error: `${label} is required` };
-    }
-    if (input[field].trim().length > 160) return { error: `${label} must be 160 characters or fewer` };
-    address[field] = input[field].trim();
-  }
-
-  for (const field of ['label', 'line2', 'state']) {
-    if (input[field] !== undefined && input[field] !== null && typeof input[field] !== 'string') {
-      return { error: `Invalid ${field}` };
-    }
-    const value = input[field]?.trim() || null;
-    if (value && value.length > 160) return { error: `${field} must be 160 characters or fewer` };
-    address[field] = value;
-  }
-  address.label = address.label || 'Home';
-
-  return { address };
 }
 
 // Buyer: view their own order history.
