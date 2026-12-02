@@ -3603,32 +3603,16 @@ textarea:focus-visible {
   font-size: 17px;
 }
 
-.seller-account-card h2,
-.seller-become-card h2 {
+.seller-account-card h2 {
   margin: 0;
   color: #202b4a;
   font-size: 15px;
 }
 
-.seller-account-card p,
-.seller-become-card p {
+.seller-account-card p {
   margin: 5px 0 0;
   color: #7d86a0;
   font-size: 11px;
-}
-
-.seller-become-card {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 20px;
-}
-
-.seller-become-card > form {
-  display: flex;
-  width: min(330px, 100%);
-  flex-direction: column;
-  gap: 12px;
 }
 
 .seller-profile-prompt {
@@ -3831,10 +3815,6 @@ textarea:focus-visible {
 
   .seller-category-row small {
     grid-column: 2;
-  }
-
-  .seller-become-card {
-    flex-direction: column;
   }
 }
 
