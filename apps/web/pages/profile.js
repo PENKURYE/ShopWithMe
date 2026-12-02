@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { api } from '../lib/api';
+import { api, tokenStorage } from '../lib/api';
 import { useRequireAuth } from '../lib/useRequireAuth';
 
 // One labelled input with its server-side error shown underneath.
@@ -251,9 +251,14 @@ export default function ProfilePage() {
 
   async function handleLogout() {
     if (!window.confirm('Log out of ShopWithMe?')) return;
-    // Leave /profile first; otherwise useRequireAuth sees no user and redirects to login.
-    await router.push('/');
-    logout();
+    // Drop the saved token now so even a full-page reload lands logged out.
+    tokenStorage.clear();
+    // Leave /profile before clearing the user; otherwise useRequireAuth redirects to login.
+    try {
+      await router.push('/');
+    } finally {
+      logout();
+    }
   }
 
   return (
