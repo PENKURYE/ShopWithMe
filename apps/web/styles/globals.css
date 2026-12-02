@@ -3590,6 +3590,13 @@ textarea:focus-visible {
   margin-bottom: 14px;
 }
 
+.seller-account-action {
+  min-height: 32px;
+  margin-left: auto;
+  padding: 6px 12px;
+  white-space: nowrap;
+}
+
 .seller-account-card .seller-avatar {
   width: 44px;
   height: 44px;
