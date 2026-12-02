@@ -269,21 +269,16 @@ export default function ProfilePage() {
       <section className="seller-panel seller-account-card">
         <span className="seller-avatar">{user.fullName?.charAt(0)?.toUpperCase() || 'U'}</span>
         <div><h2>{user.fullName}</h2><p>{user.email}</p></div>
+        {user.isSeller ? (
+          <Link className="seller-button seller-button--primary seller-account-action" href="/seller/dashboard">Seller Center</Link>
+        ) : !showStoreSetup && (
+          <button type="button" className="seller-button seller-button--primary seller-account-action" onClick={() => setShowStoreSetup(true)}>Become a Seller</button>
+        )}
       </section>
-      <AddressBook />
-      {user.isSeller ? (
-        <section className="seller-panel seller-become-card">
-          <div><h2>Your seller account is ready</h2><p>Manage your listings, orders, and store profile in Seller Center.</p></div>
-          <Link className="seller-button seller-button--primary" href="/seller/dashboard">Open Seller Center</Link>
-        </section>
-      ) : showStoreSetup ? (
+      {!user.isSeller && showStoreSetup && (
         <StoreSetupForm user={user} onCreated={handleStoreCreated} onCancel={() => setShowStoreSetup(false)} />
-      ) : (
-        <section className="seller-panel seller-become-card">
-          <div><h2>Start selling on ShopWithMe</h2><p>Open a store to list your products.</p></div>
-          <button type="button" className="seller-button seller-button--primary" onClick={() => setShowStoreSetup(true)}>Become a Seller</button>
-        </section>
       )}
+      <AddressBook />
       <div className="seller-form-actions">
         <button type="button" className="seller-button" onClick={handleLogout}>Log out</button>
       </div>
