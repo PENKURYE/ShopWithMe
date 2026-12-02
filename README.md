@@ -15,7 +15,8 @@ ShopWithMe/
 ## How the buyer/seller model works
 
 - One `User` record. A boolean `isSeller` flag + a `SellerProfile` unlock seller features.
-- Anyone can tap **"Become a Seller"** in their profile → fills in store setup (store name and description; contact email, pre-filled with the account email, and phone; store address with address line 1, city and country required) → creates a `SellerProfile`, flips `isSeller` to true, no new account needed. The store address is the seller's business address and is never used as a delivery address.
+- Anyone can tap **"Become a Seller"** in their profile (it's no longer in the top nav) → the store setup form opens (Cancel closes it) → fills in store setup (store name and description; contact email, pre-filled with the account email, and phone; store address with address line 1, city and country required) → creates a `SellerProfile`, flips `isSeller` to true, no new account needed. The store address is the seller's business address and is never used as a delivery address.
+- **Log out** is in Profile (web and mobile) and asks for confirmation.
 - The JWT carries `isSeller` for client navigation, while protected seller routes re-check the current account and seller profile in the database on every request.
 - Seller Center is a protected destination while Marketplace, Cart, and Orders remain available in the main navigation. Sellers can use the navigation shortcut to move between the seller dashboard and marketplace.
 
