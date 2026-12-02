@@ -219,7 +219,7 @@ function StoreSetupForm({ user, onCreated, onCancel }) {
       <TouchableOpacity style={styles.button} onPress={submit} disabled={submitting} accessibilityRole="button">
         <Text style={styles.buttonText}>{submitting ? 'Creating…' : 'Become a Seller'}</Text>
       </TouchableOpacity>
-      <TouchableOpacity style={styles.logout} onPress={onCancel} disabled={submitting} accessibilityRole="button">
+      <TouchableOpacity style={styles.cancel} onPress={onCancel} disabled={submitting} accessibilityRole="button">
         <Text style={styles.link}>Cancel</Text>
       </TouchableOpacity>
     </View>
@@ -233,35 +233,27 @@ export default function ProfileScreen() {
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <Text style={styles.name}>{user?.fullName}</Text>
-        <Text style={styles.email}>{user?.email}</Text>
-
-        {user?.isSeller && (
-          <View style={styles.switchRow}>
-            <Text style={styles.label}>Mode:</Text>
-            <TouchableOpacity
-              style={[styles.pill, mode === 'buyer' && styles.pillActive]}
-              onPress={() => setMode('buyer')}
-            >
-              <Text style={mode === 'buyer' ? styles.pillTextActive : styles.pillText}>Buyer</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.pill, mode === 'seller' && styles.pillActive]}
-              onPress={() => setMode('seller')}
-            >
-              <Text style={mode === 'seller' ? styles.pillTextActive : styles.pillText}>Seller</Text>
-            </TouchableOpacity>
+        <View style={styles.accountCard}>
+          <View style={styles.avatar}><Text style={styles.avatarText}>{user?.fullName?.charAt(0)?.toUpperCase() || 'U'}</Text></View>
+          <View style={styles.flex}>
+            <Text style={styles.name}>{user?.fullName}</Text>
+            <Text style={styles.email}>{user?.email}</Text>
           </View>
-        )}
+          {user?.isSeller ? (
+            <TouchableOpacity style={styles.smallButton} accessibilityRole="button" onPress={() => setMode(mode === 'seller' ? 'buyer' : 'seller')}>
+              <Text style={styles.buttonText}>{mode === 'seller' ? 'Switch to Buyer' : 'Seller Center'}</Text>
+            </TouchableOpacity>
+          ) : !showStoreSetup && (
+            <TouchableOpacity style={styles.smallButton} accessibilityRole="button" onPress={() => setShowStoreSetup(true)}>
+              <Text style={styles.buttonText}>Become a Seller</Text>
+            </TouchableOpacity>
+          )}
+        </View>
 
-        <AddressBook />
-        {!user?.isSeller && (showStoreSetup ? (
+        {!user?.isSeller && showStoreSetup && (
           <StoreSetupForm user={user} onCreated={refreshAfterBecomingSeller} onCancel={() => setShowStoreSetup(false)} />
-        ) : (
-          <TouchableOpacity style={styles.button} onPress={() => setShowStoreSetup(true)} accessibilityRole="button">
-            <Text style={styles.buttonText}>Become a Seller</Text>
-          </TouchableOpacity>
-        ))}
+        )}
+        <AddressBook />
 
         <TouchableOpacity style={styles.logout} accessibilityRole="button" onPress={() => Alert.alert('Log out', 'Log out of ShopWithMe?', [
           { text: 'Cancel', style: 'cancel' },
@@ -277,14 +269,11 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   flex: { flex: 1 },
   container: { flexGrow: 1, padding: 24 },
-  name: { fontSize: 20, fontWeight: '700' },
-  email: { color: '#888', marginBottom: 24 },
-  switchRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 24 },
-  label: { marginRight: 4, color: '#555' },
-  pill: { paddingVertical: 6, paddingHorizontal: 16, borderRadius: 20, borderWidth: 1, borderColor: '#ddd' },
-  pillActive: { backgroundColor: '#111', borderColor: '#111' },
-  pillText: { color: '#333' },
-  pillTextActive: { color: '#fff', fontWeight: '600' },
+  accountCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: '#e4e7ec', borderRadius: 14, padding: 14, marginBottom: 24 },
+  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#eef0fb', alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#3555d1', fontWeight: '700', fontSize: 17 },
+  name: { fontSize: 16, fontWeight: '700' },
+  email: { color: '#888', fontSize: 12, marginTop: 2 },
   section: { marginBottom: 24 },
   sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   sectionTitle: { fontSize: 16, fontWeight: '700', marginBottom: 8 },
@@ -305,6 +294,8 @@ const styles = StyleSheet.create({
   button: { backgroundColor: '#111', padding: 14, borderRadius: 8, alignItems: 'center', marginTop: 4 },
   smallButton: { backgroundColor: '#111', paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
   buttonText: { color: '#fff', fontWeight: '600' },
-  logout: { marginTop: 'auto', alignItems: 'center', padding: 12 },
-  logoutText: { color: '#c33' },
+  cancel: { alignItems: 'center', padding: 12 },
+  // Matches web: small grey button on the right.
+  logout: { marginTop: 'auto', alignSelf: 'flex-end', backgroundColor: '#f2f4f7', paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
+  logoutText: { color: '#111', fontWeight: '600' },
 });
