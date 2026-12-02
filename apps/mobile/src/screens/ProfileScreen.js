@@ -181,7 +181,7 @@ function AddressBook() {
   );
 }
 
-function StoreSetupForm({ user, onCreated }) {
+function StoreSetupForm({ user, onCreated, onCancel }) {
   const allFields = storeSections.flatMap((section) => section.fields);
   const [values, setValues] = useState(() => Object.fromEntries(allFields.map((field) => [field.name, field.name === 'contactEmail' ? user?.email || '' : ''])));
   const [fieldErrors, setFieldErrors] = useState({});
@@ -219,12 +219,16 @@ function StoreSetupForm({ user, onCreated }) {
       <TouchableOpacity style={styles.button} onPress={submit} disabled={submitting} accessibilityRole="button">
         <Text style={styles.buttonText}>{submitting ? 'Creating…' : 'Become a Seller'}</Text>
       </TouchableOpacity>
+      <TouchableOpacity style={styles.logout} onPress={onCancel} disabled={submitting} accessibilityRole="button">
+        <Text style={styles.link}>Cancel</Text>
+      </TouchableOpacity>
     </View>
   );
 }
 
 export default function ProfileScreen() {
   const { user, mode, setMode, logout, refreshAfterBecomingSeller } = useAuth();
+  const [showStoreSetup, setShowStoreSetup] = useState(false);
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -251,9 +255,18 @@ export default function ProfileScreen() {
         )}
 
         <AddressBook />
-        {!user?.isSeller && <StoreSetupForm user={user} onCreated={refreshAfterBecomingSeller} />}
+        {!user?.isSeller && (showStoreSetup ? (
+          <StoreSetupForm user={user} onCreated={refreshAfterBecomingSeller} onCancel={() => setShowStoreSetup(false)} />
+        ) : (
+          <TouchableOpacity style={styles.button} onPress={() => setShowStoreSetup(true)} accessibilityRole="button">
+            <Text style={styles.buttonText}>Become a Seller</Text>
+          </TouchableOpacity>
+        ))}
 
-        <TouchableOpacity style={styles.logout} onPress={logout}>
+        <TouchableOpacity style={styles.logout} accessibilityRole="button" onPress={() => Alert.alert('Log out', 'Log out of ShopWithMe?', [
+          { text: 'Cancel', style: 'cancel' },
+          { text: 'Log out', style: 'destructive', onPress: logout },
+        ])}>
           <Text style={styles.logoutText}>Log out</Text>
         </TouchableOpacity>
       </ScrollView>
