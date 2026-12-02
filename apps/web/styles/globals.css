@@ -225,10 +225,6 @@ textarea:focus-visible {
   padding-left: 9px;
 }
 
-.logout-button {
-  color: #a34355;
-}
-
 .site-main {
   width: min(1224px, calc(100% - 56px));
   margin: 0 auto;

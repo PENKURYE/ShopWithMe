@@ -94,12 +94,6 @@ const icons = {
       <path d="m17 4 3 3-3 3M7 14l-3 3 3 3" />
     </>
   ),
-  logout: (
-    <>
-      <path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5" />
-      <path d="m14 16 4-4-4-4M18 12H8" />
-    </>
-  ),
   menu: (
     <>
       <path d="M4 6h16M4 12h16M4 18h16" />
@@ -117,7 +111,7 @@ function NavIcon({ name }) {
 
 export default function Layout({ children }) {
   const router = useRouter();
-  const { user, setMode, logout } = useAuth();
+  const { user, setMode } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreMenuRef = useRef(null);
   const links = [
@@ -220,15 +214,10 @@ export default function Layout({ children }) {
           <span className="nav-divider" aria-hidden="true" />
           {user ? (
             <>
-              {user.isSeller ? (
+              {user.isSeller && (
                 <Link href="/seller/dashboard" className={`nav-link${router.pathname.startsWith('/seller') ? ' is-active' : ''}`}>
                   <NavIcon name="dashboard" />
                   <span>Seller Center</span>
-                </Link>
-              ) : (
-                <Link href="/profile" className="nav-link">
-                  <NavIcon name="product" />
-                  <span>Become a Seller</span>
                 </Link>
               )}
               <Link href="/profile" className={`nav-link${router.pathname === '/profile' ? ' is-active' : ''}`}>
@@ -245,10 +234,6 @@ export default function Layout({ children }) {
                   <span>Switch to {router.pathname.startsWith('/seller') ? 'Buyer' : 'Seller'}</span>
                 </button>
               )}
-              <button className="nav-link logout-button" type="button" onClick={logout}>
-                <NavIcon name="logout" />
-                <span>Log out</span>
-              </button>
             </>
           ) : (
             <>

@@ -183,7 +183,7 @@ const storeSections = [
   ] },
 ];
 
-function StoreSetupForm({ user, onCreated }) {
+function StoreSetupForm({ user, onCreated, onCancel }) {
   const [values, setValues] = useState(() => Object.fromEntries(
     storeSections.flatMap((section) => section.fields).map((field) => [field.name, field.name === 'contactEmail' ? user.email : ''])
   ));
@@ -227,6 +227,7 @@ function StoreSetupForm({ user, onCreated }) {
         </div>
         {error && <p className="seller-alert seller-alert--error" role="alert">{error}</p>}
         <div className="seller-form-actions">
+          <button type="button" className="seller-button" onClick={onCancel} disabled={submitting}>Cancel</button>
           <button type="submit" className="seller-button seller-button--primary" disabled={submitting}>{submitting ? 'Creating store…' : 'Become a Seller'}</button>
         </div>
       </form>
@@ -235,8 +236,9 @@ function StoreSetupForm({ user, onCreated }) {
 }
 
 export default function ProfilePage() {
-  const { user, ready, refreshAfterBecomingSeller } = useRequireAuth();
+  const { user, ready, refreshAfterBecomingSeller, logout } = useRequireAuth();
   const router = useRouter();
+  const [showStoreSetup, setShowStoreSetup] = useState(false);
 
   if (!ready) {
     return <section className="seller-panel seller-profile-prompt" role="status"><h1>Your profile</h1><p>Loading your account…</p></section>;
@@ -245,6 +247,13 @@ export default function ProfilePage() {
   async function handleStoreCreated(token) {
     await refreshAfterBecomingSeller(token);
     router.push('/seller/dashboard');
+  }
+
+  async function handleLogout() {
+    if (!window.confirm('Log out of ShopWithMe?')) return;
+    // Leave /profile first; otherwise useRequireAuth sees no user and redirects to login.
+    await router.push('/');
+    logout();
   }
 
   return (
@@ -262,9 +271,17 @@ export default function ProfilePage() {
           <div><h2>Your seller account is ready</h2><p>Manage your listings, orders, and store profile in Seller Center.</p></div>
           <Link className="seller-button seller-button--primary" href="/seller/dashboard">Open Seller Center</Link>
         </section>
+      ) : showStoreSetup ? (
+        <StoreSetupForm user={user} onCreated={handleStoreCreated} onCancel={() => setShowStoreSetup(false)} />
       ) : (
-        <StoreSetupForm user={user} onCreated={handleStoreCreated} />
+        <section className="seller-panel seller-become-card">
+          <div><h2>Start selling on ShopWithMe</h2><p>Open a store to list your products.</p></div>
+          <button type="button" className="seller-button seller-button--primary" onClick={() => setShowStoreSetup(true)}>Become a Seller</button>
+        </section>
       )}
+      <div className="seller-form-actions">
+        <button type="button" className="seller-button" onClick={handleLogout}>Log out</button>
+      </div>
     </div>
   );
 }
