@@ -906,9 +906,14 @@ textarea:focus-visible {
     gap: 4px 12px;
   }
 
+  /* Menu stays beside the brand while it fits; it wraps to its own line only when it doesn't. */
   .top-nav {
-    flex: 1 1 100%;
-    justify-content: flex-start;
+    gap: 2px;
+  }
+
+  .top-nav .nav-link {
+    padding-right: 8px;
+    padding-left: 8px;
   }
 }
 
