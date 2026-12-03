@@ -3,6 +3,7 @@ import Link from 'next/link';
 import StartupSkeleton from './StartupSkeleton';
 import { useRouter } from 'next/router';
 import { useAuth } from '../lib/AuthContext';
+import { api } from '../lib/api';
 
 const icons = {
   marketplace: (
@@ -124,13 +125,19 @@ export default function Layout({ children }) {
     { href: '/refunds', label: 'Refunds', icon: 'refund' },
     { href: '/warranties', label: 'Warranties', icon: 'warranty' },
     { href: '/support', label: 'Support', icon: 'support' },
-    { href: '/notifications', label: 'Notifications', icon: 'bell' },
   ] : [];
   const moreIsActive = moreLinks.some(({ href }) => router.pathname === href);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   useEffect(() => {
     setMoreOpen(false);
   }, [router.asPath]);
+
+  // shortcut: badge refreshes on page change only; add polling or push if users need live counts.
+  useEffect(() => {
+    if (!user) return setUnreadCount(0);
+    api.myNotifications().then(({ data }) => setUnreadCount(data.unreadCount)).catch(() => {});
+  }, [user, router.asPath]);
 
   useEffect(() => {
     if (!moreOpen) return undefined;
@@ -223,6 +230,15 @@ export default function Layout({ children }) {
                   <span>Seller Center</span>
                 </Link>
               )}
+              <Link
+                href="/notifications"
+                className={`nav-link nav-bell${router.pathname === '/notifications' ? ' is-active' : ''}`}
+                aria-current={router.pathname === '/notifications' ? 'page' : undefined}
+                aria-label={`Notifications, ${unreadCount} unread`}
+              >
+                <NavIcon name="bell" />
+                {unreadCount > 0 && <span className="nav-badge" aria-hidden="true">{unreadCount > 9 ? '9+' : unreadCount}</span>}
+              </Link>
               <Link href="/profile" className={`nav-link${router.pathname === '/profile' ? ' is-active' : ''}`}>
                 <NavIcon name="profile" />
                 <span>Profile</span>
