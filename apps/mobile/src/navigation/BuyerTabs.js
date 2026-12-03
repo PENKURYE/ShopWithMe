@@ -4,12 +4,14 @@ import MarketplaceStack from './MarketplaceStack';
 import CartScreen from '../screens/CartScreen';
 import OrdersScreen from '../screens/OrdersScreen';
 import ProfileScreen from '../screens/ProfileScreen';
+import { tabOptions } from './navStyles';
 
 const Tab = createBottomTabNavigator();
+const TAB_OPTIONS = tabOptions({ Marketplace: 'marketplace', Cart: 'cart', Orders: 'orders', Profile: 'profile' });
 
 export default function BuyerTabs() {
   return (
-    <Tab.Navigator screenOptions={{ headerShown: true }}>
+    <Tab.Navigator screenOptions={TAB_OPTIONS}>
       <Tab.Screen name="Marketplace" component={MarketplaceStack} options={{ headerShown: false }} />
       <Tab.Screen name="Cart" component={CartScreen} />
       <Tab.Screen name="Orders" component={OrdersScreen} />

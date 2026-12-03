@@ -1,6 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Alert } from 'react-native';
 import { useAuth } from '../context/AuthContext';
+import Screen from '../components/Screen';
+import GlassCard from '../components/GlassCard';
+import TextField from '../components/TextField';
+import Button from '../components/Button';
+import Icon from '../components/Icon';
+import { colors, radii, type } from '../theme';
 
 export default function LoginScreen({ navigation }) {
   const { login } = useAuth();
@@ -20,38 +26,39 @@ export default function LoginScreen({ navigation }) {
   }
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.title}>ShopWithMe</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Email"
-        autoCapitalize="none"
-        keyboardType="email-address"
-        value={email}
-        onChangeText={setEmail}
-      />
-      <TextInput
-        style={styles.input}
-        placeholder="Password"
-        secureTextEntry
-        value={password}
-        onChangeText={setPassword}
-      />
-      <TouchableOpacity style={styles.button} onPress={handleLogin} disabled={submitting}>
-        <Text style={styles.buttonText}>{submitting ? 'Logging in…' : 'Log in'}</Text>
-      </TouchableOpacity>
-      <TouchableOpacity onPress={() => navigation.navigate('Register')}>
-        <Text style={styles.link}>Don't have an account? Sign up</Text>
-      </TouchableOpacity>
-    </View>
+    <Screen scroll safeTop contentContainerStyle={styles.center}>
+      <GlassCard style={styles.card} padding={24}>
+        <View style={styles.mark}>
+          <Icon name="bag" size={39} color={colors.blue} />
+        </View>
+        <Text style={[type.pageTitle, styles.title]}>Log in</Text>
+        <Text style={styles.subtitle}>Welcome back to ShopWithMe</Text>
+        <TextField
+          label="Email"
+          icon="mail"
+          placeholder="you@example.com"
+          autoCapitalize="none"
+          keyboardType="email-address"
+          value={email}
+          onChangeText={setEmail}
+        />
+        <TextField label="Password" icon="lock" placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} />
+        <Button title="Log in" onPress={handleLogin} loading={submitting} style={styles.submit} />
+        <TouchableOpacity onPress={() => navigation.navigate('Register')} accessibilityRole="link">
+          <Text style={styles.link}>Don't have an account? <Text style={styles.linkStrong}>Sign up</Text></Text>
+        </TouchableOpacity>
+      </GlassCard>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, justifyContent: 'center', padding: 24 },
-  title: { fontSize: 28, fontWeight: '700', marginBottom: 32, textAlign: 'center' },
-  input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12, marginBottom: 12 },
-  button: { backgroundColor: '#111', padding: 14, borderRadius: 8, alignItems: 'center', marginTop: 8 },
-  buttonText: { color: '#fff', fontWeight: '600' },
-  link: { textAlign: 'center', marginTop: 16, color: '#555' },
+  center: { flexGrow: 1, justifyContent: 'center' },
+  card: { borderRadius: radii.panel },
+  mark: { alignItems: 'center', marginBottom: 6 },
+  title: { textAlign: 'center' },
+  subtitle: { ...type.small, fontSize: 14, textAlign: 'center', marginTop: 8, marginBottom: 18 },
+  submit: { marginTop: 4 },
+  link: { textAlign: 'center', marginTop: 16, color: colors.muted, fontSize: 13 },
+  linkStrong: { color: colors.blue, fontWeight: '700' },
 });

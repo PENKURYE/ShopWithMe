@@ -1,7 +1,13 @@
 import React, { useState } from 'react';
-import { View, Text, TextInput, TouchableOpacity, StyleSheet, Alert, Image, ScrollView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Alert, Image } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { api } from '../services/api';
+import Screen from '../components/Screen';
+import GlassCard from '../components/GlassCard';
+import Button from '../components/Button';
+import TextField from '../components/TextField';
+import Icon from '../components/Icon';
+import { colors, radii, type } from '../theme';
 
 const acceptedImageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const maxImageSize = 5 * 1024 * 1024;
@@ -76,49 +82,58 @@ export default function AddProductScreen({ navigation }) {
   }
 
   return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <Text style={styles.heading}>List a new product</Text>
-      <TextInput style={styles.input} placeholder="Product title" value={title} onChangeText={setTitle} />
-      <TextInput
-        style={[styles.input, styles.textArea]}
-        placeholder="Description"
-        multiline
-        value={description}
-        onChangeText={setDescription}
-      />
-      <TextInput style={styles.input} placeholder="Price (USD)" keyboardType="decimal-pad" value={price} onChangeText={setPrice} />
-      <TextInput style={styles.input} placeholder="Stock quantity" keyboardType="number-pad" value={stock} onChangeText={setStock} />
-      <Text style={styles.heading}>Product images ({images.length}/10)</Text>
-      <View style={styles.imageGrid}>
-        {images.map((image, index) => (
-          <View style={styles.imageTile} key={`${image.uri}-${index}`}>
-            <Image source={{ uri: image.uri }} style={styles.image} />
-            <TouchableOpacity onPress={() => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))} accessibilityRole="button">
-              <Text style={styles.remove}>Remove</Text>
-            </TouchableOpacity>
+    <Screen scroll contentContainerStyle={styles.container}>
+      <GlassCard style={styles.panel} padding={18}>
+        <Text style={styles.heading}>List a new product</Text>
+        <TextField placeholder="Product title" accessibilityLabel="Product title" value={title} onChangeText={setTitle} />
+        <TextField placeholder="Description" accessibilityLabel="Description" multiline value={description} onChangeText={setDescription} />
+        <TextField placeholder="Price (USD)" accessibilityLabel="Price" keyboardType="decimal-pad" value={price} onChangeText={setPrice} />
+        <TextField placeholder="Stock quantity" accessibilityLabel="Stock quantity" keyboardType="number-pad" value={stock} onChangeText={setStock} />
+        <Text style={styles.subheading}>Product images ({images.length}/10)</Text>
+        {!!images.length && (
+          <View style={styles.imageGrid}>
+            {images.map((image, index) => (
+              <View style={styles.imageTile} key={`${image.uri}-${index}`}>
+                <Image source={{ uri: image.uri }} style={styles.image} />
+                <TouchableOpacity style={styles.removeChip} hitSlop={10} onPress={() => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))} accessibilityRole="button" accessibilityLabel="Remove image">
+                  <Icon name="trash" size={14} color={colors.error} />
+                </TouchableOpacity>
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
-      {images.length < 10 && <TouchableOpacity style={styles.secondaryButton} onPress={pickImages}><Text>Add images</Text></TouchableOpacity>}
-      {!!error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
-      <TouchableOpacity style={styles.button} onPress={handleSubmit} disabled={submitting}>
-        <Text style={styles.buttonText}>{submitting ? 'Publishing…' : 'Publish Product'}</Text>
-      </TouchableOpacity>
-    </ScrollView>
+        )}
+        {images.length < 10 && (
+          <TouchableOpacity style={styles.dropArea} onPress={pickImages} accessibilityRole="button">
+            <Icon name="image" size={30} color={colors.placeholderIcon} />
+            <Text style={styles.dropText}>Add images</Text>
+            <Text style={type.small}>JPG, PNG, WebP or GIF · up to 5 MB</Text>
+          </TouchableOpacity>
+        )}
+        {!!error && <View style={styles.errorBox}><Text style={styles.errorText} accessibilityRole="alert">{error}</Text></View>}
+        <Button title="Publish Product" onPress={handleSubmit} loading={submitting} style={styles.submit} />
+      </GlassCard>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  heading: { fontSize: 18, fontWeight: '700', marginBottom: 16 },
-  input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12, marginBottom: 12 },
-  textArea: { height: 100, textAlignVertical: 'top' },
-  button: { backgroundColor: '#111', padding: 14, borderRadius: 8, alignItems: 'center', marginTop: 8 },
-  buttonText: { color: '#fff', fontWeight: '600' },
-  imageGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 10 },
-  imageTile: { alignItems: 'center' },
-  image: { width: 84, height: 84, borderRadius: 8, backgroundColor: '#eee' },
-  remove: { color: '#c33', marginTop: 4 },
-  secondaryButton: { padding: 12, borderWidth: 1, borderColor: '#ddd', borderRadius: 8, alignItems: 'center', marginBottom: 12 },
-  error: { color: '#b42318', marginBottom: 8 },
+  container: { paddingBottom: 32 },
+  panel: { borderRadius: radii.panel },
+  heading: { ...type.cardTitle, fontSize: 20, marginBottom: 16 },
+  subheading: { ...type.label, marginTop: 4, marginBottom: 10 },
+  imageGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginBottom: 12 },
+  imageTile: { position: 'relative' },
+  image: { width: 84, height: 84, borderRadius: 12, backgroundColor: colors.inputFill },
+  removeChip: {
+    position: 'absolute', top: -6, right: -6, width: 26, height: 26, borderRadius: 13,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, borderWidth: 1, borderColor: colors.errorBorder,
+  },
+  dropArea: {
+    alignItems: 'center', gap: 6, paddingVertical: 20, marginBottom: 12,
+    borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.inputBorder, borderRadius: radii.input, backgroundColor: colors.inputFill,
+  },
+  dropText: { color: colors.blue, fontWeight: '700', fontSize: 14 },
+  errorBox: { marginBottom: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.errorBorder, backgroundColor: colors.errorFill },
+  errorText: { color: colors.error, fontSize: 13 },
+  submit: { marginTop: 4 },
 });

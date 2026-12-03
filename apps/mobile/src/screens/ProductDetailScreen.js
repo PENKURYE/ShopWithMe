@@ -1,6 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, Image, TouchableOpacity, StyleSheet, ScrollView, Alert } from 'react-native';
+import { Text, StyleSheet, Alert } from 'react-native';
 import { api } from '../services/api';
+import Screen from '../components/Screen';
+import GlassCard from '../components/GlassCard';
+import ProductImage from '../components/ProductImage';
+import Button from '../components/Button';
+import { colors, radii, type } from '../theme';
 
 export default function ProductDetailScreen({ route }) {
   const { id } = route.params;
@@ -26,37 +31,34 @@ export default function ProductDetailScreen({ route }) {
     }
   }
 
-  if (loading) return <View style={styles.container}><Text>Loading product…</Text></View>;
-  if (error || !product) return <View style={styles.container}><Text>{error || 'Product is unavailable.'}</Text></View>;
+  if (loading) return <Screen><Text style={styles.status}>Loading product…</Text></Screen>;
+  if (error || !product) return <Screen><Text style={[styles.status, styles.error]}>{error || 'Product is unavailable.'}</Text></Screen>;
 
   return (
-    <ScrollView style={styles.container}>
-      {product.images?.[0] ? (
-        <Image source={{ uri: product.images[0] }} style={styles.image} />
-      ) : (
-        <View style={[styles.image, styles.placeholder]} />
-      )}
-      <Text style={styles.title}>{product.title}</Text>
-      <Text style={styles.seller}>Sold by {product.seller?.sellerProfile?.storeName || product.seller?.fullName}</Text>
-      <Text style={styles.price}>${Number(product.price).toFixed(2)}</Text>
-      <Text style={styles.description}>{product.description}</Text>
-      <Text style={styles.reviewNote}>Product reviews are not available yet.</Text>
-      <TouchableOpacity style={styles.button} onPress={addToCart}>
-        <Text style={styles.buttonText}>Add to Cart</Text>
-      </TouchableOpacity>
-    </ScrollView>
+    <Screen scroll>
+      <ProductImage uri={product.images?.[0]} height={260} style={styles.image} />
+      <GlassCard style={styles.panel} padding={20}>
+        {product.category?.name ? <Text style={type.category}>{product.category.name}</Text> : null}
+        <Text style={[type.pageTitle, styles.title]}>{product.title}</Text>
+        <Text style={styles.seller}>Sold by {product.seller?.sellerProfile?.storeName || product.seller?.fullName}</Text>
+        <Text style={[type.price, styles.price]}>${Number(product.price).toFixed(2)}</Text>
+        <Text style={styles.description}>{product.description}</Text>
+        <Text style={styles.reviewNote}>Product reviews are not available yet.</Text>
+        <Button title="Add to Cart" icon="cart" onPress={addToCart} style={styles.button} />
+      </GlassCard>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  image: { width: '100%', height: 240, borderRadius: 12, backgroundColor: '#f0f0f0' },
-  placeholder: {},
-  title: { fontSize: 20, fontWeight: '700', marginTop: 16 },
-  seller: { color: '#888', marginTop: 4 },
-  price: { fontSize: 18, fontWeight: '700', marginTop: 8 },
-  description: { marginTop: 12, lineHeight: 20, color: '#333' },
-  reviewNote: { marginTop: 20, color: '#777' },
-  button: { backgroundColor: '#111', padding: 14, borderRadius: 8, alignItems: 'center', marginTop: 24, marginBottom: 32 },
-  buttonText: { color: '#fff', fontWeight: '600' },
+  image: { borderRadius: radii.card },
+  panel: { marginTop: 16, marginBottom: 24, borderRadius: radii.panel },
+  title: { fontSize: 22, marginTop: 4 },
+  seller: { ...type.small, fontSize: 13, marginTop: 4 },
+  price: { fontSize: 20, marginTop: 10 },
+  description: { ...type.body, lineHeight: 21, marginTop: 12 },
+  reviewNote: { ...type.small, marginTop: 16 },
+  button: { marginTop: 20 },
+  status: { ...type.body, textAlign: 'center', marginTop: 40 },
+  error: { color: colors.error },
 });
