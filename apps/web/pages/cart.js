@@ -312,20 +312,19 @@ export default function CartPage() {
                         <input name="city" value={shippingAddress.city} onChange={updateAddress} required maxLength="160" autoComplete="address-level2" />
                       </label>
                       <label>
-                        State / province <span>(optional)</span>
-                        <input name="state" value={shippingAddress.state} onChange={updateAddress} maxLength="160" autoComplete="address-level1" />
-                      </label>
-                    </div>
-                    <div className="checkout-address-row">
-                      <label>
-                        Country
-                        <input name="country" value={shippingAddress.country} onChange={updateAddress} required maxLength="160" autoComplete="country-name" />
-                      </label>
-                      <label>
                         Postal code
                         <input name="zip" value={shippingAddress.zip} onChange={updateAddress} required maxLength="160" autoComplete="postal-code" />
                       </label>
                     </div>
+                    {/* Optional field gets its own full-width row; its extra hint line would push a half-width input out of line. */}
+                    <label>
+                      State / province <span>(optional)</span>
+                      <input name="state" value={shippingAddress.state} onChange={updateAddress} maxLength="160" autoComplete="address-level1" />
+                    </label>
+                    <label>
+                      Country
+                      <input name="country" value={shippingAddress.country} onChange={updateAddress} required maxLength="160" autoComplete="country-name" />
+                    </label>
                   </>
                 )}
                 {checkoutError && <p className="commerce-error" role="alert">{checkoutError}</p>}
