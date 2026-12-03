@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { api } from '../services/api';
 import { checkoutWithConfirmation } from '../services/checkout';
@@ -98,94 +98,91 @@ export default function CartScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
-      <Screen scroll contentContainerStyle={styles.content}>
-        {loading ? <Text style={styles.message}>Loading your cart…</Text> : items.length ? items.map((item) => (
-          <GlassCard style={styles.itemCard} key={item.id} padding={14}>
-            <View style={styles.itemRow}>
-              <View style={styles.itemCopy}>
-                <Text style={type.cardTitle} numberOfLines={2}>{item.product.title}</Text>
-                <Text style={type.small}>Qty {item.quantity}</Text>
-              </View>
-              <Text style={type.price}>${(Number(item.product.price) * item.quantity).toFixed(2)}</Text>
+    <Screen scroll contentContainerStyle={styles.content}>
+      {loading ? <Text style={styles.message}>Loading your cart…</Text> : items.length ? items.map((item) => (
+        <GlassCard style={styles.itemCard} key={item.id} padding={14}>
+          <View style={styles.itemRow}>
+            <View style={styles.itemCopy}>
+              <Text style={type.cardTitle} numberOfLines={2}>{item.product.title}</Text>
+              <Text style={type.small}>Qty {item.quantity}</Text>
             </View>
-            <Button title="Remove" icon="trash" variant="quiet" onPress={() => removeItem(item.id)} style={styles.removeButton} />
-          </GlassCard>
-        )) : <Text style={styles.empty}>Your cart is empty.</Text>}
-        {!!items.length && (
-          <GlassCard style={styles.section} padding={16}>
-            <Text style={styles.heading}>Delivery address</Text>
-            {addressesLoading && <Text style={type.small} accessibilityRole="status">Loading saved addresses…</Text>}
-            {!!addressError && <View style={styles.errorBox}><Text style={styles.errorText} accessibilityRole="alert">{addressError}</Text></View>}
-            {!!savedAddresses.length && (
-              <View style={styles.savedAddresses}>
-                <Text style={type.label}>Choose a delivery address</Text>
-                {savedAddresses.map((address) => {
-                  const checked = selectedAddressId === address.id;
-                  return (
-                    <TouchableOpacity
-                      key={address.id}
-                      style={[styles.addressOption, checked && styles.addressOptionSelected]}
-                      onPress={() => setSelectedAddressId(address.id)}
-                      accessibilityRole="radio"
-                      accessibilityLabel={`${address.label}, ${[address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')}`}
-                      accessibilityState={{ checked }}
-                    >
-                      <View style={styles.radio}>
-                        {checked && <View style={styles.radioSelected} />}
-                      </View>
-                      <View style={styles.addressDetails}>
-                        <Text style={styles.addressLabel}>{address.label}</Text>
-                        <Text style={type.body}>{[address.line1, address.line2].filter(Boolean).join(', ')}</Text>
-                        <Text style={type.body}>{[address.city, address.state, address.zip].filter(Boolean).join(', ')}</Text>
-                        <Text style={type.body}>{address.country}</Text>
-                      </View>
-                    </TouchableOpacity>
-                  );
-                })}
-                <TouchableOpacity
-                  style={[styles.addressOption, !selectedAddressId && styles.addressOptionSelected]}
-                  onPress={() => setSelectedAddressId('')}
-                  accessibilityRole="radio"
-                  accessibilityLabel="Enter a new address"
-                  accessibilityState={{ checked: !selectedAddressId }}
-                >
-                  <View style={styles.radio}>
-                    {!selectedAddressId && <View style={styles.radioSelected} />}
-                  </View>
-                  <Text style={styles.addressLabel}>Enter a new address</Text>
-                </TouchableOpacity>
-              </View>
-            )}
-            {!selectedAddressId && (
-              <View style={styles.newAddress}>
-                <TextField placeholder="Address label (Home)" accessibilityLabel="Address label" value={shippingAddress.label} onChangeText={(value) => updateAddress('label', value)} maxLength={160} />
-                <TextField placeholder="Street address" accessibilityLabel="Street address" value={shippingAddress.line1} onChangeText={(value) => updateAddress('line1', value)} maxLength={160} />
-                <TextField placeholder="Apartment, suite (optional)" accessibilityLabel="Apartment or suite" value={shippingAddress.line2} onChangeText={(value) => updateAddress('line2', value)} maxLength={160} />
-                <TextField placeholder="City" accessibilityLabel="City" value={shippingAddress.city} onChangeText={(value) => updateAddress('city', value)} maxLength={160} />
-                <TextField placeholder="State / province (optional)" accessibilityLabel="State or province" value={shippingAddress.state} onChangeText={(value) => updateAddress('state', value)} maxLength={160} />
-                <TextField placeholder="Country" accessibilityLabel="Country" value={shippingAddress.country} onChangeText={(value) => updateAddress('country', value)} maxLength={160} />
-                <TextField placeholder="Postal code" accessibilityLabel="Postal code" value={shippingAddress.zip} onChangeText={(value) => updateAddress('zip', value)} maxLength={160} />
-                <Text style={type.small}>This address will be saved to your account for future orders.</Text>
-              </View>
-            )}
-          </GlassCard>
-        )}
-        {!!error && <View style={styles.errorBox}><Text style={styles.errorText} accessibilityRole="alert">{error}</Text></View>}
-        {!!success && <View style={styles.successBox}><Text style={styles.successText} accessibilityRole="status">{success}</Text></View>}
-        {!!items.length && (
-          <GlassCard style={styles.section} padding={16}>
-            <Text style={styles.total}>Total: ${total.toFixed(2)}</Text>
-            <Button title="Place order" onPress={checkout} loading={checkingOut} disabled={loading} />
-          </GlassCard>
-        )}
-      </Screen>
-    </KeyboardAvoidingView>
+            <Text style={type.price}>${(Number(item.product.price) * item.quantity).toFixed(2)}</Text>
+          </View>
+          <Button title="Remove" icon="trash" variant="quiet" onPress={() => removeItem(item.id)} style={styles.removeButton} />
+        </GlassCard>
+      )) : <Text style={styles.empty}>Your cart is empty.</Text>}
+      {!!items.length && (
+        <GlassCard style={styles.section} padding={16}>
+          <Text style={styles.heading}>Delivery address</Text>
+          {addressesLoading && <Text style={type.small} accessibilityRole="status">Loading saved addresses…</Text>}
+          {!!addressError && <View style={styles.errorBox}><Text style={styles.errorText} accessibilityRole="alert">{addressError}</Text></View>}
+          {!!savedAddresses.length && (
+            <View style={styles.savedAddresses}>
+              <Text style={type.label}>Choose a delivery address</Text>
+              {savedAddresses.map((address) => {
+                const checked = selectedAddressId === address.id;
+                return (
+                  <TouchableOpacity
+                    key={address.id}
+                    style={[styles.addressOption, checked && styles.addressOptionSelected]}
+                    onPress={() => setSelectedAddressId(address.id)}
+                    accessibilityRole="radio"
+                    accessibilityLabel={`${address.label}, ${[address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')}`}
+                    accessibilityState={{ checked }}
+                  >
+                    <View style={styles.radio}>
+                      {checked && <View style={styles.radioSelected} />}
+                    </View>
+                    <View style={styles.addressDetails}>
+                      <Text style={styles.addressLabel}>{address.label}</Text>
+                      <Text style={type.body}>{[address.line1, address.line2].filter(Boolean).join(', ')}</Text>
+                      <Text style={type.body}>{[address.city, address.state, address.zip].filter(Boolean).join(', ')}</Text>
+                      <Text style={type.body}>{address.country}</Text>
+                    </View>
+                  </TouchableOpacity>
+                );
+              })}
+              <TouchableOpacity
+                style={[styles.addressOption, !selectedAddressId && styles.addressOptionSelected]}
+                onPress={() => setSelectedAddressId('')}
+                accessibilityRole="radio"
+                accessibilityLabel="Enter a new address"
+                accessibilityState={{ checked: !selectedAddressId }}
+              >
+                <View style={styles.radio}>
+                  {!selectedAddressId && <View style={styles.radioSelected} />}
+                </View>
+                <Text style={styles.addressLabel}>Enter a new address</Text>
+              </TouchableOpacity>
+            </View>
+          )}
+          {!selectedAddressId && (
+            <View style={styles.newAddress}>
+              <TextField placeholder="Address label (Home)" accessibilityLabel="Address label" value={shippingAddress.label} onChangeText={(value) => updateAddress('label', value)} maxLength={160} />
+              <TextField placeholder="Street address" accessibilityLabel="Street address" value={shippingAddress.line1} onChangeText={(value) => updateAddress('line1', value)} maxLength={160} />
+              <TextField placeholder="Apartment, suite (optional)" accessibilityLabel="Apartment or suite" value={shippingAddress.line2} onChangeText={(value) => updateAddress('line2', value)} maxLength={160} />
+              <TextField placeholder="City" accessibilityLabel="City" value={shippingAddress.city} onChangeText={(value) => updateAddress('city', value)} maxLength={160} />
+              <TextField placeholder="State / province (optional)" accessibilityLabel="State or province" value={shippingAddress.state} onChangeText={(value) => updateAddress('state', value)} maxLength={160} />
+              <TextField placeholder="Country" accessibilityLabel="Country" value={shippingAddress.country} onChangeText={(value) => updateAddress('country', value)} maxLength={160} />
+              <TextField placeholder="Postal code" accessibilityLabel="Postal code" value={shippingAddress.zip} onChangeText={(value) => updateAddress('zip', value)} maxLength={160} />
+              <Text style={type.small}>This address will be saved to your account for future orders.</Text>
+            </View>
+          )}
+        </GlassCard>
+      )}
+      {!!error && <View style={styles.errorBox}><Text style={styles.errorText} accessibilityRole="alert">{error}</Text></View>}
+      {!!success && <View style={styles.successBox}><Text style={styles.successText} accessibilityRole="status">{success}</Text></View>}
+      {!!items.length && (
+        <GlassCard style={styles.section} padding={16}>
+          <Text style={styles.total}>Total: ${total.toFixed(2)}</Text>
+          <Button title="Place order" onPress={checkout} loading={checkingOut} disabled={loading} />
+        </GlassCard>
+      )}
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   content: { paddingBottom: 32 },
   itemCard: { marginBottom: 12 },
   itemRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },

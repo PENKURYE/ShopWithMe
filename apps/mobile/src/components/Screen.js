@@ -19,6 +19,7 @@ export default function Screen({ children, scroll = false, padded = true, safeTo
           style={styles.fill}
           contentContainerStyle={[pad, contentContainerStyle]}
           keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
           refreshControl={refreshControl}
         >
           {children}

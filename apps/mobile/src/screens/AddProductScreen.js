@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Alert, Image, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Alert, Image } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { api } from '../services/api';
 import Screen from '../components/Screen';
@@ -82,44 +82,41 @@ export default function AddProductScreen({ navigation }) {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
-      <Screen scroll contentContainerStyle={styles.container}>
-        <GlassCard style={styles.panel} padding={18}>
-          <Text style={styles.heading}>List a new product</Text>
-          <TextField placeholder="Product title" accessibilityLabel="Product title" value={title} onChangeText={setTitle} />
-          <TextField placeholder="Description" accessibilityLabel="Description" multiline value={description} onChangeText={setDescription} />
-          <TextField placeholder="Price (USD)" accessibilityLabel="Price" keyboardType="decimal-pad" value={price} onChangeText={setPrice} />
-          <TextField placeholder="Stock quantity" accessibilityLabel="Stock quantity" keyboardType="number-pad" value={stock} onChangeText={setStock} />
-          <Text style={styles.subheading}>Product images ({images.length}/10)</Text>
-          {!!images.length && (
-            <View style={styles.imageGrid}>
-              {images.map((image, index) => (
-                <View style={styles.imageTile} key={`${image.uri}-${index}`}>
-                  <Image source={{ uri: image.uri }} style={styles.image} />
-                  <TouchableOpacity style={styles.removeChip} onPress={() => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))} accessibilityRole="button" accessibilityLabel="Remove image">
-                    <Icon name="trash" size={14} color={colors.error} />
-                  </TouchableOpacity>
-                </View>
-              ))}
-            </View>
-          )}
-          {images.length < 10 && (
-            <TouchableOpacity style={styles.dropArea} onPress={pickImages} accessibilityRole="button">
-              <Icon name="image" size={30} color={colors.placeholderIcon} />
-              <Text style={styles.dropText}>Add images</Text>
-              <Text style={type.small}>JPG, PNG, WebP or GIF · up to 5 MB</Text>
-            </TouchableOpacity>
-          )}
-          {!!error && <View style={styles.errorBox}><Text style={styles.errorText} accessibilityRole="alert">{error}</Text></View>}
-          <Button title="Publish Product" onPress={handleSubmit} loading={submitting} style={styles.submit} />
-        </GlassCard>
-      </Screen>
-    </KeyboardAvoidingView>
+    <Screen scroll contentContainerStyle={styles.container}>
+      <GlassCard style={styles.panel} padding={18}>
+        <Text style={styles.heading}>List a new product</Text>
+        <TextField placeholder="Product title" accessibilityLabel="Product title" value={title} onChangeText={setTitle} />
+        <TextField placeholder="Description" accessibilityLabel="Description" multiline value={description} onChangeText={setDescription} />
+        <TextField placeholder="Price (USD)" accessibilityLabel="Price" keyboardType="decimal-pad" value={price} onChangeText={setPrice} />
+        <TextField placeholder="Stock quantity" accessibilityLabel="Stock quantity" keyboardType="number-pad" value={stock} onChangeText={setStock} />
+        <Text style={styles.subheading}>Product images ({images.length}/10)</Text>
+        {!!images.length && (
+          <View style={styles.imageGrid}>
+            {images.map((image, index) => (
+              <View style={styles.imageTile} key={`${image.uri}-${index}`}>
+                <Image source={{ uri: image.uri }} style={styles.image} />
+                <TouchableOpacity style={styles.removeChip} hitSlop={10} onPress={() => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))} accessibilityRole="button" accessibilityLabel="Remove image">
+                  <Icon name="trash" size={14} color={colors.error} />
+                </TouchableOpacity>
+              </View>
+            ))}
+          </View>
+        )}
+        {images.length < 10 && (
+          <TouchableOpacity style={styles.dropArea} onPress={pickImages} accessibilityRole="button">
+            <Icon name="image" size={30} color={colors.placeholderIcon} />
+            <Text style={styles.dropText}>Add images</Text>
+            <Text style={type.small}>JPG, PNG, WebP or GIF · up to 5 MB</Text>
+          </TouchableOpacity>
+        )}
+        {!!error && <View style={styles.errorBox}><Text style={styles.errorText} accessibilityRole="alert">{error}</Text></View>}
+        <Button title="Publish Product" onPress={handleSubmit} loading={submitting} style={styles.submit} />
+      </GlassCard>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   container: { paddingBottom: 32 },
   panel: { borderRadius: radii.panel },
   heading: { ...type.cardTitle, fontSize: 20, marginBottom: 16 },

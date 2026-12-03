@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import {
-  View, Text, StyleSheet, Alert, KeyboardAvoidingView, Platform,
+  View, Text, StyleSheet, Alert,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
@@ -224,34 +224,32 @@ export default function ProfileScreen() {
   const [showStoreSetup, setShowStoreSetup] = useState(false);
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen scroll contentContainerStyle={styles.container}>
-        <GlassCard style={styles.accountCard} padding={16}>
-          <View style={styles.accountRow}>
-            <View style={styles.avatar}><Text style={styles.avatarText}>{user?.fullName?.charAt(0)?.toUpperCase() || 'U'}</Text></View>
-            <View style={styles.flex}>
-              <Text style={styles.name} numberOfLines={1}>{user?.fullName}</Text>
-              <Text style={styles.email} numberOfLines={1}>{user?.email}</Text>
-            </View>
+    <Screen scroll contentContainerStyle={styles.container}>
+      <GlassCard style={styles.accountCard} padding={16}>
+        <View style={styles.accountRow}>
+          <View style={styles.avatar}><Text style={styles.avatarText}>{user?.fullName?.charAt(0)?.toUpperCase() || 'U'}</Text></View>
+          <View style={styles.flex}>
+            <Text style={styles.name} numberOfLines={1}>{user?.fullName}</Text>
+            <Text style={styles.email} numberOfLines={1}>{user?.email}</Text>
           </View>
-          {user?.isSeller ? (
-            <Button title={mode === 'seller' ? 'Switch to Buyer' : 'Seller Center'} icon="switch" variant="quiet" onPress={() => setMode(mode === 'seller' ? 'buyer' : 'seller')} style={styles.accountAction} />
-          ) : !showStoreSetup && (
-            <Button title="Become a Seller" onPress={() => setShowStoreSetup(true)} style={styles.accountAction} />
-          )}
-        </GlassCard>
-
-        {!user?.isSeller && showStoreSetup && (
-          <StoreSetupForm user={user} onCreated={refreshAfterBecomingSeller} onCancel={() => setShowStoreSetup(false)} />
+        </View>
+        {user?.isSeller ? (
+          <Button title={mode === 'seller' ? 'Switch to Buyer' : 'Seller Center'} icon="switch" variant="quiet" onPress={() => setMode(mode === 'seller' ? 'buyer' : 'seller')} style={styles.accountAction} />
+        ) : !showStoreSetup && (
+          <Button title="Become a Seller" onPress={() => setShowStoreSetup(true)} style={styles.accountAction} />
         )}
-        <AddressBook />
+      </GlassCard>
 
-        <Button title="Log out" icon="logout" variant="danger" style={styles.logout} onPress={() => Alert.alert('Log out', 'Log out of ShopWithMe?', [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Log out', style: 'destructive', onPress: logout },
-        ])} />
-      </Screen>
-    </KeyboardAvoidingView>
+      {!user?.isSeller && showStoreSetup && (
+        <StoreSetupForm user={user} onCreated={refreshAfterBecomingSeller} onCancel={() => setShowStoreSetup(false)} />
+      )}
+      <AddressBook />
+
+      <Button title="Log out" icon="logout" variant="danger" style={styles.logout} onPress={() => Alert.alert('Log out', 'Log out of ShopWithMe?', [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Log out', style: 'destructive', onPress: logout },
+      ])} />
+    </Screen>
   );
 }
 
@@ -272,7 +270,7 @@ const styles = StyleSheet.create({
   muted: { ...type.small, fontSize: 14, marginBottom: 8 },
   card: { marginBottom: 12, gap: 2 },
   cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cardTitle: { ...type.cardTitle, marginBottom: 4 },
+  cardTitle: { ...type.cardTitle, marginBottom: 4, flexShrink: 1 },
   badge: { fontSize: 11, fontWeight: '700', color: colors.blue, backgroundColor: colors.blueSoft, paddingHorizontal: 9, paddingVertical: 3, borderRadius: radii.pill, overflow: 'hidden' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 },
   smallAction: { minHeight: 36 },

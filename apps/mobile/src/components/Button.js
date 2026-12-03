@@ -45,7 +45,7 @@ export default function Button({ title, onPress, variant = 'primary', icon, disa
 
 const styles = StyleSheet.create({
   base: { minHeight: 43, borderRadius: radii.pill, overflow: 'hidden', justifyContent: 'center' },
-  gradient: { minHeight: 43, justifyContent: 'center', paddingHorizontal: 18 },
+  gradient: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 18 },
   inner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingVertical: 11 },
   text: { fontSize: 13, fontWeight: '700' },
   primary: {},

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Alert, KeyboardAvoidingView, Platform } from 'react-native';
+import { View, Text, StyleSheet, Alert } from 'react-native';
 import { useAuth } from '../context/AuthContext';
 import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
@@ -27,37 +27,34 @@ export default function RegisterScreen() {
   }
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <Screen scroll contentContainerStyle={styles.center}>
-        <GlassCard style={styles.card} padding={24}>
-          <View style={styles.mark}>
-            <Icon name="bag" size={39} color={colors.blue} />
-          </View>
-          <Text style={[type.pageTitle, styles.title]}>Create account</Text>
-          <Text style={styles.subtitle}>Buy and sell with one account</Text>
-          <TextField label="Full name" icon="user" placeholder="Full name" value={fullName} onChangeText={setFullName} />
-          <TextField
-            label="Email"
-            icon="mail"
-            placeholder="you@example.com"
-            autoCapitalize="none"
-            keyboardType="email-address"
-            value={email}
-            onChangeText={setEmail}
-          />
-          <TextField label="Password" icon="lock" placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} />
-          <Button title="Create account" onPress={handleRegister} loading={submitting} style={styles.submit} />
-          <Text style={styles.hint}>
-            One account works for both buying and selling — you can turn on Seller mode anytime from your Profile.
-          </Text>
-        </GlassCard>
-      </Screen>
-    </KeyboardAvoidingView>
+    <Screen scroll contentContainerStyle={styles.center}>
+      <GlassCard style={styles.card} padding={24}>
+        <View style={styles.mark}>
+          <Icon name="bag" size={39} color={colors.blue} />
+        </View>
+        <Text style={[type.pageTitle, styles.title]}>Create account</Text>
+        <Text style={styles.subtitle}>Buy and sell with one account</Text>
+        <TextField label="Full name" icon="user" placeholder="Full name" value={fullName} onChangeText={setFullName} />
+        <TextField
+          label="Email"
+          icon="mail"
+          placeholder="you@example.com"
+          autoCapitalize="none"
+          keyboardType="email-address"
+          value={email}
+          onChangeText={setEmail}
+        />
+        <TextField label="Password" icon="lock" placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} />
+        <Button title="Create account" onPress={handleRegister} loading={submitting} style={styles.submit} />
+        <Text style={styles.hint}>
+          One account works for both buying and selling — you can turn on Seller mode anytime from your Profile.
+        </Text>
+      </GlassCard>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  flex: { flex: 1 },
   center: { flexGrow: 1, justifyContent: 'center' },
   card: { borderRadius: radii.panel },
   mark: { alignItems: 'center', marginBottom: 6 },

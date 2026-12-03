@@ -15,6 +15,7 @@ export default function TextField({ label, icon, error, style, inputStyle, ...te
         ) : null}
         <TextInput
           placeholderTextColor={colors.iconMuted}
+          accessibilityLabel={label}
           {...textInputProps}
           style={[styles.input, icon && styles.withIcon, textInputProps.multiline && styles.multiline, inputStyle]}
         />
