@@ -230,6 +230,16 @@ export default function Layout({ children }) {
                   <span>Seller Center</span>
                 </Link>
               )}
+              {user.isSeller && (
+                <button className="nav-link mode-button" type="button" onClick={() => {
+                  const nextMode = router.pathname.startsWith('/seller') ? 'buyer' : 'seller';
+                  setMode(nextMode);
+                  router.push(nextMode === 'seller' ? '/seller/dashboard' : '/');
+                }}>
+                  <NavIcon name="switch" />
+                  <span>Switch to {router.pathname.startsWith('/seller') ? 'Buyer' : 'Seller'}</span>
+                </button>
+              )}
               <Link
                 href="/notifications"
                 className={`nav-link nav-bell${router.pathname === '/notifications' ? ' is-active' : ''}`}
@@ -243,16 +253,6 @@ export default function Layout({ children }) {
                 <NavIcon name="profile" />
                 <span>Profile</span>
               </Link>
-              {user.isSeller && (
-                <button className="nav-link mode-button" type="button" onClick={() => {
-                  const nextMode = router.pathname.startsWith('/seller') ? 'buyer' : 'seller';
-                  setMode(nextMode);
-                  router.push(nextMode === 'seller' ? '/seller/dashboard' : '/');
-                }}>
-                  <NavIcon name="switch" />
-                  <span>Switch to {router.pathname.startsWith('/seller') ? 'Buyer' : 'Seller'}</span>
-                </button>
-              )}
             </>
           ) : (
             <>
