@@ -1,7 +1,10 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, FlatList, StyleSheet } from 'react-native';
+import { Text, FlatList, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { api } from '../services/api';
+import Screen from '../components/Screen';
+import GlassCard from '../components/GlassCard';
+import { radii, type } from '../theme';
 
 export default function SellerDashboardScreen() {
   const [store, setStore] = useState(null);
@@ -17,29 +20,34 @@ export default function SellerDashboardScreen() {
   );
 
   return (
-    <View style={styles.container}>
-      <Text style={styles.storeName}>{store?.storeName}</Text>
-      <Text style={styles.label}>{products.length} product(s) listed</Text>
+    <Screen padded={false}>
       <FlatList
         data={products}
         keyExtractor={(p) => p.id}
+        contentContainerStyle={styles.list}
+        ListHeaderComponent={
+          <GlassCard style={styles.header} padding={20}>
+            <Text style={type.pageTitle}>{store?.storeName}</Text>
+            <Text style={styles.count}>{products.length} product(s) listed</Text>
+          </GlassCard>
+        }
         renderItem={({ item }) => (
-          <View style={styles.card}>
-            <Text style={styles.title}>{item.title}</Text>
-            <Text>${Number(item.price).toFixed(2)} · Stock: {item.stock}</Text>
-          </View>
+          <GlassCard style={styles.card} padding={14}>
+            <Text style={type.cardTitle} numberOfLines={2}>{item.title}</Text>
+            <Text style={styles.meta}>${Number(item.price).toFixed(2)} · Stock: {item.stock}</Text>
+          </GlassCard>
         )}
         ListEmptyComponent={<Text style={styles.empty}>No products yet — add your first one!</Text>}
       />
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  storeName: { fontSize: 22, fontWeight: '700' },
-  label: { color: '#888', marginBottom: 16 },
-  card: { padding: 12, borderWidth: 1, borderColor: '#eee', borderRadius: 8, marginBottom: 10 },
-  title: { fontWeight: '600' },
-  empty: { textAlign: 'center', marginTop: 40, color: '#999' },
+  list: { padding: 16, paddingBottom: 24 },
+  header: { marginBottom: 16, borderRadius: radii.panel },
+  count: { ...type.small, fontSize: 14, marginTop: 4 },
+  card: { marginBottom: 12 },
+  meta: { ...type.body, marginTop: 4 },
+  empty: { ...type.small, fontSize: 14, textAlign: 'center', marginTop: 40 },
 });

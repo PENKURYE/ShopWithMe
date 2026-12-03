@@ -1,7 +1,11 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, FlatList, StyleSheet } from 'react-native';
+import { Text, FlatList, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { api } from '../services/api';
+import Screen from '../components/Screen';
+import GlassCard from '../components/GlassCard';
+import StatusPill from '../components/StatusPill';
+import { type } from '../theme';
 
 export default function OrdersScreen() {
   const [orders, setOrders] = useState([]);
@@ -13,27 +17,27 @@ export default function OrdersScreen() {
   );
 
   return (
-    <View style={styles.container}>
+    <Screen padded={false}>
       <FlatList
         data={orders}
         keyExtractor={(o) => o.id}
+        contentContainerStyle={styles.list}
         renderItem={({ item }) => (
-          <View style={styles.card}>
-            <Text style={styles.status}>{item.status}</Text>
-            <Text>{item.items.length} item(s) · ${Number(item.totalAmount).toFixed(2)}</Text>
-            <Text style={styles.date}>{new Date(item.createdAt).toLocaleDateString()}</Text>
-          </View>
+          <GlassCard style={styles.card} padding={14}>
+            <StatusPill status={item.status} />
+            <Text style={[type.cardTitle, styles.summary]}>{item.items.length} item(s) · ${Number(item.totalAmount).toFixed(2)}</Text>
+            <Text style={type.small}>{new Date(item.createdAt).toLocaleDateString()}</Text>
+          </GlassCard>
         )}
         ListEmptyComponent={<Text style={styles.empty}>No orders yet.</Text>}
       />
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  card: { padding: 12, borderWidth: 1, borderColor: '#eee', borderRadius: 8, marginBottom: 10 },
-  status: { fontWeight: '700', marginBottom: 4 },
-  date: { color: '#999', fontSize: 12, marginTop: 4 },
-  empty: { textAlign: 'center', marginTop: 40, color: '#999' },
+  list: { padding: 16, paddingBottom: 24 },
+  card: { marginBottom: 12, gap: 6 },
+  summary: { marginTop: 4 },
+  empty: { ...type.small, fontSize: 14, textAlign: 'center', marginTop: 40 },
 });

@@ -1,7 +1,11 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, FlatList, StyleSheet } from 'react-native';
+import { Text, FlatList, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { api } from '../services/api';
+import Screen from '../components/Screen';
+import GlassCard from '../components/GlassCard';
+import StatusPill from '../components/StatusPill';
+import { type } from '../theme';
 
 export default function SalesScreen() {
   const [items, setItems] = useState([]);
@@ -13,28 +17,27 @@ export default function SalesScreen() {
   );
 
   return (
-    <View style={styles.container}>
+    <Screen padded={false}>
       <FlatList
         data={items}
         keyExtractor={(i) => i.id}
+        contentContainerStyle={styles.list}
         renderItem={({ item }) => (
-          <View style={styles.card}>
-            <Text style={styles.title}>{item.product.title} × {item.quantity}</Text>
+          <GlassCard style={styles.card} padding={14}>
+            <Text style={type.cardTitle} numberOfLines={2}>{item.product.title} × {item.quantity}</Text>
             <Text style={styles.buyer}>Buyer: {item.order.buyer.fullName}</Text>
-            <Text style={styles.status}>{item.order.status}</Text>
-          </View>
+            <StatusPill status={item.order.status} />
+          </GlassCard>
         )}
         ListEmptyComponent={<Text style={styles.empty}>No sales yet.</Text>}
       />
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 16 },
-  card: { padding: 12, borderWidth: 1, borderColor: '#eee', borderRadius: 8, marginBottom: 10 },
-  title: { fontWeight: '600' },
-  buyer: { color: '#666', marginTop: 2 },
-  status: { marginTop: 4, fontWeight: '600', color: '#111' },
-  empty: { textAlign: 'center', marginTop: 40, color: '#999' },
+  list: { padding: 16, paddingBottom: 24 },
+  card: { marginBottom: 12, gap: 6 },
+  buyer: { ...type.small, fontSize: 13 },
+  empty: { ...type.small, fontSize: 14, textAlign: 'center', marginTop: 40 },
 });
