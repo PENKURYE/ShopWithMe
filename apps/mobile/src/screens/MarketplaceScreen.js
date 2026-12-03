@@ -1,6 +1,11 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { View, Text, FlatList, Image, TouchableOpacity, TextInput, StyleSheet, RefreshControl } from 'react-native';
+import { View, Text, FlatList, TouchableOpacity, TextInput, StyleSheet, RefreshControl } from 'react-native';
 import { api } from '../services/api';
+import Screen from '../components/Screen';
+import GlassCard from '../components/GlassCard';
+import ProductImage from '../components/ProductImage';
+import Icon from '../components/Icon';
+import { colors, radii, shadow, type } from '../theme';
 
 export default function MarketplaceScreen({ navigation }) {
   const [products, setProducts] = useState([]);
@@ -34,49 +39,88 @@ export default function MarketplaceScreen({ navigation }) {
     }
   }
 
+  const header = (
+    <View style={styles.header}>
+      <Icon name="bag" size={30} color={colors.blue} />
+      <Text style={[type.pageTitle, styles.heading]}>Marketplace</Text>
+      <Text style={styles.subtitle}>Discover amazing products at great prices</Text>
+      <View style={styles.search}>
+        <Icon name="search" size={18} color={colors.iconMuted} />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search products…"
+          placeholderTextColor={colors.iconMuted}
+          value={query}
+          onChangeText={setQuery}
+          onSubmitEditing={() => load(query)}
+          returnKeyType="search"
+        />
+      </View>
+    </View>
+  );
+
   return (
-    <View style={styles.container}>
-      <TextInput
-        style={styles.search}
-        placeholder="Search products…"
-        value={query}
-        onChangeText={setQuery}
-        onSubmitEditing={() => load(query)}
-        returnKeyType="search"
-      />
+    <Screen safeTop padded={false}>
       <FlatList
         data={products}
         keyExtractor={(item) => item.id}
+        numColumns={2}
+        columnWrapperStyle={styles.row}
+        contentContainerStyle={styles.list}
+        ListHeaderComponent={header}
+        keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
         renderItem={({ item }) => (
-          <TouchableOpacity style={styles.card} onPress={() => navigation.navigate('ProductDetail', { id: item.id })}>
-            {item.images?.[0] ? (
-              <Image source={{ uri: item.images[0] }} style={styles.image} />
-            ) : (
-              <View style={[styles.image, styles.placeholder]} />
-            )}
-            <View style={{ flex: 1 }}>
-              <Text style={styles.title} numberOfLines={1}>{item.title}</Text>
-              <Text style={styles.seller}>{item.seller?.sellerProfile?.storeName || item.seller?.fullName}</Text>
-              <Text style={styles.price}>${Number(item.price).toFixed(2)}</Text>
-            </View>
+          <TouchableOpacity style={styles.cell} onPress={() => navigation.navigate('ProductDetail', { id: item.id })} accessibilityRole="button">
+            <GlassCard padding={0} style={styles.card}>
+              <ProductImage uri={item.images?.[0]} height={150} />
+              <View style={styles.copy}>
+                {item.category?.name ? <Text style={type.category} numberOfLines={1}>{item.category.name}</Text> : null}
+                <Text style={type.cardTitle} numberOfLines={2}>{item.title}</Text>
+                <Text style={type.small} numberOfLines={1}>{item.seller?.sellerProfile?.storeName || item.seller?.fullName}</Text>
+                <Text style={[type.price, styles.price]}>${Number(item.price).toFixed(2)}</Text>
+              </View>
+            </GlassCard>
           </TouchableOpacity>
         )}
-        ListEmptyComponent={<Text style={error ? styles.error : styles.empty}>{error || (loading ? 'Loading products…' : 'No products yet.')}</Text>}
+        ListEmptyComponent={
+          error ? (
+            <View style={styles.errorBox}><Text style={styles.errorText}>{error}</Text></View>
+          ) : (
+            <Text style={styles.empty}>{loading ? 'Loading products…' : 'No products yet.'}</Text>
+          )
+        }
       />
-    </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, padding: 12 },
-  search: { borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 10, marginBottom: 12 },
-  card: { flexDirection: 'row', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderColor: '#eee' },
-  image: { width: 64, height: 64, borderRadius: 8, backgroundColor: '#f0f0f0' },
-  placeholder: { justifyContent: 'center', alignItems: 'center' },
-  title: { fontWeight: '600', fontSize: 15 },
-  seller: { color: '#888', fontSize: 12, marginTop: 2 },
-  price: { marginTop: 4, fontWeight: '700' },
-  empty: { textAlign: 'center', marginTop: 40, color: '#999' },
-  error: { textAlign: 'center', marginTop: 40, color: '#b42318' },
+  list: { paddingHorizontal: 16, paddingBottom: 24 },
+  header: { alignItems: 'center', marginBottom: 18 },
+  heading: { marginTop: 6 },
+  subtitle: { ...type.small, fontSize: 14, marginTop: 4, textAlign: 'center' },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    alignSelf: 'stretch',
+    marginTop: 16,
+    paddingHorizontal: 16,
+    minHeight: 48,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.glassBorder,
+    backgroundColor: colors.glassFill,
+    ...shadow,
+  },
+  searchInput: { flex: 1, color: colors.ink, fontSize: 14, paddingVertical: 10 },
+  row: { gap: 12 },
+  cell: { flex: 1, maxWidth: '50%', marginBottom: 12 },
+  card: { overflow: 'hidden' },
+  copy: { padding: 12, gap: 3 },
+  price: { marginTop: 6 },
+  empty: { ...type.small, fontSize: 14, textAlign: 'center', marginTop: 40 },
+  errorBox: { marginTop: 24, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.errorBorder, backgroundColor: colors.errorFill },
+  errorText: { color: colors.error, fontSize: 13, textAlign: 'center' },
 });
