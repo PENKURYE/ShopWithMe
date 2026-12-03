@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
 import GlassSelect from '../components/GlassSelect';
@@ -39,6 +39,12 @@ export default function RefundsPage() {
   const [savingId, setSavingId] = useState('');
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [showRequestForm, setShowRequestForm] = useState(false);
+  const requestHeadingRef = useRef(null);
+
+  useEffect(() => {
+    if (showRequestForm) requestHeadingRef.current?.focus();
+  }, [showRequestForm]);
 
   useEffect(() => {
     if (authLoading) return;
@@ -118,6 +124,9 @@ export default function RefundsPage() {
   )).sort((a, b) => (
     a.id === router.query.orderItem ? -1 : b.id === router.query.orderItem ? 1 : 0
   ));
+  // No history: one button first; the forms open after a click or via ?orderItem from Orders.
+  // Derived each render: router.query is empty until hydration, then fills in.
+  const formsOpen = refunds.length > 0 || showRequestForm || Boolean(router.query.orderItem);
 
   if (authLoading || loading) return <div className="commerce-page"><div className="utility-empty-state" role="status">Loading refunds…</div></div>;
 
@@ -133,9 +142,18 @@ export default function RefundsPage() {
         <section className="commerce-panel utility-empty-state"><h2>Sign in to manage refunds</h2><Link className="utility-action-link" href="/auth/login">Log in</Link></section>
       ) : (
         <>
-          <section className="commerce-panel refund-history-panel">
+          {(refunds.length > 0 || !formsOpen || eligibleItems.length === 0) &&<section className="commerce-panel refund-history-panel">
             <div className="seller-panel-heading"><div><h2>Refund history</h2><p>Each request remains linked to its order item and seller conversation.</p></div></div>
-            {refunds.length === 0 ? <div className="utility-empty-state"><h2>No refund requests</h2><p>Eligible purchased items can be selected below.</p></div> : (
+            {refunds.length === 0 ? (
+              <div className="utility-empty-state">
+                <h2>No refund requests</h2>
+                {eligibleItems.length === 0 ? (
+                  <><p>No order items are available for a refund.</p><Link className="utility-action-link" href="/orders">View orders</Link></>
+                ) : (
+                  <button className="seller-button seller-button--primary" type="button" onClick={() => setShowRequestForm(true)}>Request a refund</button>
+                )}
+              </div>
+            ) : (
               <div className="refund-history-list">
                 {refunds.map((refund) => (
                   <article className="refund-history-card" key={refund.id}>
@@ -149,9 +167,9 @@ export default function RefundsPage() {
                 ))}
               </div>
             )}
-          </section>
-          <section className="commerce-panel refund-eligible-panel">
-            <div className="seller-panel-heading"><div><h2>Request a refund</h2><p>Available quantity and amount are checked again by the server before submission.</p></div></div>
+          </section>}
+          {formsOpen && (refunds.length > 0 || eligibleItems.length > 0) && <section className="commerce-panel refund-eligible-panel">
+            <div className="seller-panel-heading"><div><h2 ref={requestHeadingRef} tabIndex={-1}>Request a refund</h2><p>Available quantity and amount are checked again by the server before submission.</p></div></div>
             {eligibleItems.length === 0 ? <div className="utility-empty-state"><h2>No order items available</h2><Link className="utility-action-link" href="/orders">View orders</Link></div> : (
               <div className="refund-eligible-list">
                 {eligibleItems.map((item) => {
@@ -198,7 +216,7 @@ export default function RefundsPage() {
                 })}
               </div>
             )}
-          </section>
+          </section>}
         </>
       )}
     </div>

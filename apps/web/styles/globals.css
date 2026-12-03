@@ -1498,6 +1498,10 @@ textarea:focus-visible {
   line-height: 1.55;
 }
 
+.utility-empty-state > .seller-button {
+  margin-top: 18px;
+}
+
 .utility-action-link {
   display: inline-flex;
   min-height: 41px;
