@@ -274,9 +274,7 @@ export default function CartPage() {
                         />
                         <span className="checkout-address-copy">
                           <strong>{address.label}</strong>
-                          <span>{[address.line1, address.line2].filter(Boolean).join(', ')}</span>
-                          <span>{[address.city, address.state, address.zip].filter(Boolean).join(', ')}</span>
-                          <span>{address.country}</span>
+                          <span>{[address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')}</span>
                         </span>
                       </label>
                     ))}

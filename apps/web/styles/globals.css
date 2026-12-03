@@ -1824,7 +1824,8 @@ textarea:focus-visible {
   accent-color: #5879df;
 }
 
-.checkout-address-copy {
+/* .checkout-form scope beats `.checkout-form label span { display: inline }`, which flattened label + address onto one line. */
+.checkout-form .checkout-address-copy {
   display: grid;
   gap: 3px;
   min-width: 0;
