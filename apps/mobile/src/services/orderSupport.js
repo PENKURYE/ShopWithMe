@@ -1,0 +1,29 @@
+// Order support rules shared by the mobile screens; mirror apps/web/pages/{refunds,notifications}.js.
+// CommonJS so node --test can require it.
+const ACTIVE_REFUND_STATUSES = ['SUBMITTED', 'UNDER_REVIEW', 'APPROVED', 'AWAITING_RETURN', 'RETURN_RECEIVED', 'REFUND_PROCESSING', 'REFUNDED'];
+
+function formatStatus(status) {
+  return String(status || '').replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
+}
+
+// Items that can still be refunded, each with `order` and `available` (quantity not held by an active refund).
+function refundableItems(orders, refunds) {
+  return orders
+    .filter((order) => order.status !== 'CANCELLED')
+    .flatMap((order) => order.items.filter((item) => item.status !== 'CANCELLED').map((item) => {
+      const reserved = refunds
+        .filter((refund) => refund.orderItemId === item.id && ACTIVE_REFUND_STATUSES.includes(refund.status))
+        .reduce((sum, refund) => sum + refund.quantity, 0);
+      return { ...item, order, available: item.quantity - reserved };
+    }))
+    .filter((item) => item.available > 0);
+}
+
+function notificationTarget(notification) {
+  if (notification.resourceType === 'supportTicket') return { screen: 'SupportTicket', params: { ticketId: notification.resourceId } };
+  if (notification.resourceType === 'refundRequest') return { screen: 'Refunds' };
+  if (notification.resourceType === 'warrantyClaim') return { screen: 'Warranties' };
+  return null;
+}
+
+module.exports = { formatStatus, refundableItems, notificationTarget };
