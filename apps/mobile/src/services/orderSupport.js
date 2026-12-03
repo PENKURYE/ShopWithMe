@@ -26,4 +26,8 @@ function notificationTarget(notification) {
   return null;
 }
 
-module.exports = { formatStatus, refundableItems, notificationTarget };
+function sellerName(seller) {
+  return seller?.sellerProfile?.storeName || seller?.fullName || 'Seller';
+}
+
+module.exports = { formatStatus, refundableItems, notificationTarget, sellerName };

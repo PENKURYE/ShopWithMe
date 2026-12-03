@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
-import { formatStatus } from '../services/orderSupport';
+import { formatStatus, sellerName } from '../services/orderSupport';
 import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
@@ -11,7 +11,6 @@ import TextField from '../components/TextField';
 import StatusPill from '../components/StatusPill';
 import Notice from '../components/Notice';
 import PhotoPicker, { uploadPhotos } from '../components/PhotoPicker';
-import { sellerName } from './SupportScreen';
 import { colors, radii, type } from '../theme';
 
 // shortcut: attachments show their name only; opening them needs an authenticated download, add with a file viewer later.

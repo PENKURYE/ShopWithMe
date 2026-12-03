@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { api } from '../services/api';
-import { formatStatus } from '../services/orderSupport';
+import { formatStatus, sellerName } from '../services/orderSupport';
 import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
@@ -11,7 +11,6 @@ import Chips from '../components/Chips';
 import Notice from '../components/Notice';
 import { colors, radii, type } from '../theme';
 
-export const sellerName = (seller) => seller?.sellerProfile?.storeName || seller?.fullName || 'Seller';
 const emptyCompose = { sellerId: '', subject: '', body: '' };
 
 export default function SupportScreen({ navigation }) {

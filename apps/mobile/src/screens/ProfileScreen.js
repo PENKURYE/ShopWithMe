@@ -278,8 +278,8 @@ export default function ProfileScreen({ navigation }) {
       {!user?.isSeller && showStoreSetup && (
         <StoreSetupForm user={user} onCreated={refreshAfterBecomingSeller} onCancel={() => setShowStoreSetup(false)} />
       )}
-      {/* Support screens live in the buyer Profile stack only. */}
-      {mode !== 'seller' && <OrderSupport navigation={navigation} />}
+      {/* Support screens live in the buyer Profile stack only; mirrors RootNavigator's SellerTabs check. */}
+      {!(mode === 'seller' && user?.isSeller) && <OrderSupport navigation={navigation} />}
       <AddressBook />
 
       <Button title="Log out" icon="logout" variant="danger" style={styles.logout} onPress={() => Alert.alert('Log out', 'Log out of ShopWithMe?', [
