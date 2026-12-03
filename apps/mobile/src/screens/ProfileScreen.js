@@ -132,38 +132,42 @@ function AddressBook() {
   }
 
   return (
-    <View style={styles.section}>
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Addresses</Text>
-        {editingId === null && (
-          <Button title="Add address" icon="plus" variant="quiet" onPress={() => openForm(null)} disabled={busy} style={styles.smallAction} />
+    <>
+      {/* Saved addresses */}
+      <GlassCard style={styles.section} padding={16}>
+        <Text style={styles.sectionTitle}>Saved addresses</Text>
+        <Text style={styles.sectionHint}>Delivery addresses you can pick at checkout.</Text>
+        {!!listError && <View style={styles.errorBox}><Text style={styles.errorText} accessibilityRole="alert">{listError}</Text></View>}
+        {loading ? <Text style={styles.muted}>Loading addresses…</Text> : !addresses.length && (
+          <Text style={styles.muted}>You have no saved addresses yet.</Text>
         )}
-      </View>
-      {!!listError && <View style={styles.errorBox}><Text style={styles.errorText} accessibilityRole="alert">{listError}</Text></View>}
-      {loading ? <Text style={styles.muted}>Loading addresses…</Text> : !addresses.length && editingId === null && (
-        <Text style={styles.muted}>You have no saved addresses yet.</Text>
-      )}
-      {addresses.map((address) => (
-        <GlassCard key={address.id} style={styles.card} padding={14}>
-          <View style={styles.cardTitleRow}>
-            <Text style={styles.cardTitle}>{address.label}</Text>
-            {address.isDefault && <Text style={styles.badge}>Default</Text>}
+        {addresses.map((address) => (
+          <View key={address.id} style={[styles.addressCard, editingId === address.id && styles.addressCardEditing]}>
+            <View style={styles.cardTitleRow}>
+              <Text style={styles.cardTitle}>{address.label}</Text>
+              {address.isDefault && <Text style={styles.badge}>Default</Text>}
+            </View>
+            <Text style={styles.addressLine}>{[address.line1, address.line2].filter(Boolean).join(', ')}</Text>
+            <Text style={styles.addressLine}>{[address.city, address.state, address.zip].filter(Boolean).join(', ')}</Text>
+            <Text style={styles.addressLine}>{address.country}</Text>
+            <View style={styles.actions}>
+              <Button title="Edit" variant="quiet" onPress={() => openForm(address)} disabled={busy} style={styles.smallAction} />
+              {!address.isDefault && (
+                <Button title="Set default" variant="quiet" onPress={() => run(() => api.setDefaultAddress(address.id), 'Could not change the default')} disabled={busy} style={styles.smallAction} />
+              )}
+              <Button title="Remove" icon="trash" variant="danger" onPress={() => remove(address)} disabled={busy} style={styles.smallAction} />
+            </View>
           </View>
-          <Text style={type.body}>{[address.line1, address.line2].filter(Boolean).join(', ')}</Text>
-          <Text style={type.body}>{[address.city, address.state, address.zip].filter(Boolean).join(', ')}</Text>
-          <Text style={type.body}>{address.country}</Text>
-          <View style={styles.actions}>
-            <Button title="Edit" variant="quiet" onPress={() => openForm(address)} disabled={busy} style={styles.smallAction} />
-            {!address.isDefault && (
-              <Button title="Set default" variant="quiet" onPress={() => run(() => api.setDefaultAddress(address.id), 'Could not change the default')} disabled={busy} style={styles.smallAction} />
-            )}
-            <Button title="Remove" icon="trash" variant="danger" onPress={() => remove(address)} disabled={busy} style={styles.smallAction} />
-          </View>
-        </GlassCard>
-      ))}
+        ))}
+        {editingId === null && !loading && (
+          <Button title="Add address" icon="plus" onPress={() => openForm(null)} disabled={busy} style={styles.addButton} />
+        )}
+      </GlassCard>
+
+      {/* Add / edit address, in its own section below */}
       {editingId !== null && (
-        <GlassCard style={styles.card} padding={14}>
-          <Text style={styles.cardTitle}>{editingId === 'new' ? 'Add an address' : 'Edit address'}</Text>
+        <GlassCard style={styles.section} padding={16}>
+          <Text style={styles.sectionTitle}>{editingId === 'new' ? 'Add an address' : 'Edit address'}</Text>
           {addressFields.map((field) => (
             <Field key={field.name} field={field} value={values[field.name]} error={fieldErrors[field.name]}
               onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))} />
@@ -174,7 +178,7 @@ function AddressBook() {
           </View>
         </GlassCard>
       )}
-    </View>
+    </>
   );
 }
 
@@ -264,14 +268,25 @@ const styles = StyleSheet.create({
   name: { ...type.cardTitle, fontSize: 17 },
   email: { ...type.small, marginTop: 2 },
   section: { marginBottom: 24 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
-  sectionTitle: { ...type.cardTitle, fontSize: 18, marginBottom: 8 },
+  sectionTitle: { ...type.cardTitle, fontSize: 18, marginBottom: 4 },
+  sectionHint: { ...type.small, fontSize: 13, marginBottom: 12 },
+  addressCard: {
+    marginBottom: 10,
+    padding: 14,
+    gap: 2,
+    borderWidth: 1,
+    borderColor: colors.inputBorder,
+    borderRadius: radii.input,
+    backgroundColor: colors.inputFill,
+  },
+  addressCardEditing: { borderColor: colors.blue, backgroundColor: colors.blueSoft },
+  addressLine: { ...type.body, color: colors.muted },
+  addButton: { marginTop: 4 },
   groupTitle: { ...type.label, marginTop: 8, marginBottom: 8 },
   muted: { ...type.small, fontSize: 14, marginBottom: 8 },
-  card: { marginBottom: 12, gap: 2 },
   cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cardTitle: { ...type.cardTitle, marginBottom: 4, flexShrink: 1 },
-  badge: { fontSize: 11, fontWeight: '700', color: colors.blue, backgroundColor: colors.blueSoft, paddingHorizontal: 9, paddingVertical: 3, borderRadius: radii.pill, overflow: 'hidden' },
+  badge: { fontSize: 11, fontWeight: '700', color: colors.success, backgroundColor: colors.successFill, paddingHorizontal: 9, paddingVertical: 3, borderRadius: radii.pill, overflow: 'hidden' },
   actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 },
   smallAction: { minHeight: 36 },
   inputError: { borderColor: colors.error },

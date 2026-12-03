@@ -3,14 +3,14 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SellerShell from '../../components/SellerShell';
 import GlassSelect from '../../components/GlassSelect';
-import { api } from '../../lib/api';
+import { api, assetUrl } from '../../lib/api';
 
 const pageSize = 10;
 
 function ProductThumbnail({ product }) {
   return product.images?.[0]
     // eslint-disable-next-line @next/next/no-img-element
-    ? <img className="seller-product-thumb" src={product.images[0]} alt="" />
+    ? <img className="seller-product-thumb" src={assetUrl(product.images[0])} alt="" />
     : <span className="seller-product-thumb seller-product-thumb--empty" aria-hidden="true">◇</span>;
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
-import { api } from '../lib/api';
+import { api, assetUrl } from '../lib/api';
 import SellerShell from './SellerShell';
 import GlassSelect from './GlassSelect';
 
@@ -182,7 +182,7 @@ export default function SellerProductForm({ productId }) {
                 {images.map((image, index) => (
                   <div className={`seller-image-preview${index === 0 ? ' is-primary' : ''}`} key={`${image.url}-${index}`}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={image.url} alt={`Product image ${index + 1}`} />
+                    <img src={assetUrl(image.url)} alt={`Product image ${index + 1}`} />
                     {index === 0 && <span>Primary</span>}
                     <div className="seller-image-actions">
                       {index > 0 && <button type="button" onClick={() => setPrimaryImage(index)} aria-label={`Set image ${index + 1} as primary`}>Set primary</button>}

@@ -640,3 +640,21 @@ test('product image uploads accept only matching supported file signatures', (t)
   assert.equal(upload.limits.fileSize, 5 * 1024 * 1024);
   assert.equal(upload.limits.files, 10);
 });
+
+test('product image uploads return host-independent /uploads paths', async (t) => {
+  const loaded = loadWithMocks('controllers/sellerController.js', { 'config/prisma.js': {} });
+  t.after(loaded.restore);
+  const req = {
+    protocol: 'http',
+    get: () => 'localhost:4000',
+    files: [{ originalname: 'a.png', mimetype: 'image/png', buffer: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]) }],
+  };
+  const res = response();
+  await loaded.module.uploadImages(req, res);
+  const [image] = res.body.images;
+  const saved = path.resolve(__dirname, '..', 'uploads', image.replace('/uploads/', ''));
+  t.after(() => require('node:fs').rmSync(saved, { force: true }));
+  assert.equal(res.statusCode, 201);
+  assert.match(image, /^\/uploads\/[0-9a-f-]{36}\.png$/);
+  assert.equal(require('node:fs').existsSync(saved), true);
+});

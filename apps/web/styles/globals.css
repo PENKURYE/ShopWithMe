@@ -4753,3 +4753,81 @@ textarea:focus-visible {
     grid-column: 2;
   }
 }
+
+/* Profile address book: saved addresses as cards, add/edit form in its own panel below. */
+.profile-address-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.profile-address-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid rgba(77, 91, 137, 0.14);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.profile-address-card.is-editing {
+  border-color: rgba(62, 110, 255, 0.45);
+  background: rgba(62, 110, 255, 0.06);
+}
+
+.profile-address-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  color: #68728c;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.profile-address-copy strong {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: #303b5b;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.profile-address-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.profile-address-remove {
+  color: #a34355;
+}
+
+.profile-address-empty {
+  margin: 0;
+  color: #68728c;
+}
+
+.profile-address-add {
+  margin-top: 14px;
+}
+
+.profile-address-form {
+  margin-top: 14px;
+}
+
+.profile-address-form .seller-form {
+  padding: 0;
+}
+
+.profile-address-form h2 {
+  margin: 0 0 14px;
+  color: #111a3d;
+  font-size: 20px;
+}

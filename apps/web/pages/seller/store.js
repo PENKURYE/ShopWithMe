@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import SellerShell from '../../components/SellerShell';
-import { api } from '../../lib/api';
+import { api, assetUrl } from '../../lib/api';
 
 const emptyProfile = {
   storeName: '',
@@ -96,7 +96,7 @@ export default function SellerStorePage() {
                   {profile[field] && (
                     <div className={`seller-store-image-preview${field === 'bannerUrl' ? ' seller-store-image-preview--banner' : ''}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={profile[field]} alt={`${label} preview`} />
+                      <img src={assetUrl(profile[field])} alt={`${label} preview`} />
                     </div>
                   )}
                   <input type="url" placeholder="Paste an image URL" value={profile[field] || ''} onChange={(event) => change(field, event.target.value)} />

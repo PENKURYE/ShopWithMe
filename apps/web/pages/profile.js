@@ -109,44 +109,47 @@ function AddressBook() {
   }
 
   return (
+    <>
     <section className="seller-panel" aria-labelledby="addresses-heading">
       <div className="seller-panel-heading">
-        <div><h2 id="addresses-heading">Addresses</h2><p>Delivery addresses you can pick at checkout.</p></div>
-        {editingId === null && (
-          <button type="button" className="seller-button seller-button--primary" onClick={() => openForm(null)} disabled={busy}>Add address</button>
-        )}
+        <div><h2 id="addresses-heading">Saved addresses</h2><p>Delivery addresses you can pick at checkout.</p></div>
       </div>
       {listError && <p className="seller-alert seller-alert--error" role="alert">{listError}</p>}
-      {loading ? <p role="status">Loading addresses…</p> : addresses.length === 0 && editingId === null ? (
-        <p>You have no saved addresses yet.</p>
+      {loading ? <p role="status">Loading addresses…</p> : addresses.length === 0 ? (
+        <p className="profile-address-empty">You have no saved addresses yet.</p>
       ) : (
-        <ul className="checkout-address-options" style={{ listStyle: 'none', paddingLeft: 0 }}>
+        <ul className="profile-address-list">
           {addresses.map((address) => (
-            <li className="checkout-address-option" key={address.id}>
-              <span className="checkout-address-copy">
+            <li className={`profile-address-card${editingId === address.id ? ' is-editing' : ''}`} key={address.id}>
+              <div className="profile-address-copy">
                 <strong>
-                  {address.label}{' '}
+                  {address.label}
                   {address.isDefault && <span className="seller-status-badge seller-status--published">Default</span>}
                 </strong>
                 <span>{[address.line1, address.line2].filter(Boolean).join(', ')}</span>
                 <span>{[address.city, address.state, address.zip].filter(Boolean).join(', ')}</span>
                 <span>{address.country}</span>
-              </span>
-              <span className="seller-row-actions">
+              </div>
+              <div className="profile-address-actions">
                 <button type="button" className="seller-button seller-button--quiet" onClick={() => openForm(address)} disabled={busy}>Edit</button>
                 {!address.isDefault && (
                   <button type="button" className="seller-button seller-button--quiet" disabled={busy}
                     onClick={() => runAction(() => api.setDefaultAddress(address.id), 'Could not change the default address.')}>Set default</button>
                 )}
-                <button type="button" className="seller-button seller-button--quiet" onClick={() => remove(address)} disabled={busy}>Remove</button>
-              </span>
+                <button type="button" className="seller-button seller-button--quiet profile-address-remove" onClick={() => remove(address)} disabled={busy}>Remove</button>
+              </div>
             </li>
           ))}
         </ul>
       )}
-      {editingId !== null && (
+      {editingId === null && !loading && (
+        <button type="button" className="seller-button seller-button--primary profile-address-add" onClick={() => openForm(null)} disabled={busy}>Add address</button>
+      )}
+    </section>
+    {editingId !== null && (
+      <section className="seller-panel profile-address-form" aria-labelledby="address-form-heading">
         <form className="seller-form" onSubmit={save} noValidate>
-          <h3>{editingId === 'new' ? 'Add an address' : 'Edit address'}</h3>
+          <h2 id="address-form-heading">{editingId === 'new' ? 'Add an address' : 'Edit address'}</h2>
           {addressInputs.map((field) => (
             <Field key={field.name} id={`address-${field.name}`} field={field} value={values[field.name]} error={fieldErrors[field.name]}
               onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))} />
@@ -157,8 +160,9 @@ function AddressBook() {
             <button type="submit" className="seller-button seller-button--primary" disabled={busy}>{busy ? 'Saving…' : 'Save address'}</button>
           </div>
         </form>
-      )}
-    </section>
+      </section>
+    )}
+    </>
   );
 }
 
