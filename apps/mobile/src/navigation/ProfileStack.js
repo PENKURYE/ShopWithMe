@@ -16,6 +16,7 @@ export default function ProfileStack() {
       <Stack.Screen name="Refunds" component={RefundsScreen} />
       <Stack.Screen name="Warranties" component={WarrantiesScreen} />
       <Stack.Screen name="Support" component={SupportScreen} />
-      <Stack.Screen name="SupportTicket" component={SupportTicketScreen} options={{ title: 'Conversation' }} />    </Stack.Navigator>
+      <Stack.Screen name="SupportTicket" component={SupportTicketScreen} options={{ title: 'Conversation' }} />
+    </Stack.Navigator>
   );
 }
