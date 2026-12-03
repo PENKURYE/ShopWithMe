@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
+import StartupSkeleton from './StartupSkeleton';
 import { useRouter } from 'next/router';
 import { useAuth } from '../lib/AuthContext';
 
@@ -111,7 +112,7 @@ function NavIcon({ name }) {
 
 export default function Layout({ children }) {
   const router = useRouter();
-  const { user, setMode } = useAuth();
+  const { user, loading, setMode } = useAuth();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreMenuRef = useRef(null);
   const links = [
@@ -166,6 +167,8 @@ export default function Layout({ children }) {
           </span>
           <span>ShopWithMe</span>
         </Link>
+        {/* Brand only until the saved login is checked, so logged-out links don't flash. */}
+        {!loading && (
         <nav className="top-nav" aria-label="Primary navigation">
           {links.map(({ href, label, icon }) => (
             <Link
@@ -248,8 +251,9 @@ export default function Layout({ children }) {
             </>
           )}
         </nav>
+        )}
       </header>
-      <main className="site-main">{children}</main>
+      <main className="site-main">{loading ? <StartupSkeleton /> : children}</main>
     </div>
   );
 }
