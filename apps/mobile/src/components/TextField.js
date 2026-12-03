@@ -19,7 +19,7 @@ export default function TextField({ label, icon, error, style, inputStyle, ...te
           style={[styles.input, icon && styles.withIcon, textInputProps.multiline && styles.multiline, inputStyle]}
         />
       </View>
-      {error ? <Text style={styles.error}>{error}</Text> : null}
+      {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
     </View>
   );
 }

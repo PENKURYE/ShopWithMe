@@ -1,10 +1,15 @@
 import React, { useCallback, useState } from 'react';
 import {
-  View, Text, TouchableOpacity, TextInput, StyleSheet, Alert, ScrollView, KeyboardAvoidingView, Platform,
+  View, Text, StyleSheet, Alert, KeyboardAvoidingView, Platform,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import Screen from '../components/Screen';
+import GlassCard from '../components/GlassCard';
+import Button from '../components/Button';
+import TextField from '../components/TextField';
+import { colors, radii, type } from '../theme';
 
 const emptyAddress = { label: 'Home', line1: '', line2: '', city: '', state: '', country: '', zip: '' };
 const addressFields = [
@@ -38,20 +43,18 @@ const storeSections = [
 
 function Field({ field, value, error, onChange }) {
   return (
-    <View style={styles.field}>
-      <TextInput
-        style={[styles.input, field.multiline && styles.multiline, !!error && styles.inputError]}
-        placeholder={field.required ? `${field.label} *` : field.label}
-        accessibilityLabel={field.label}
-        value={value}
-        onChangeText={onChange}
-        maxLength={field.max}
-        multiline={field.multiline}
-        keyboardType={field.keyboardType}
-        autoCapitalize={field.keyboardType === 'email-address' ? 'none' : 'sentences'}
-      />
-      {!!error && <Text style={styles.fieldError} accessibilityRole="alert">{error}</Text>}
-    </View>
+    <TextField
+      inputStyle={!!error && styles.inputError}
+      error={error}
+      placeholder={field.required ? `${field.label} *` : field.label}
+      accessibilityLabel={field.label}
+      value={value}
+      onChangeText={onChange}
+      maxLength={field.max}
+      multiline={field.multiline}
+      keyboardType={field.keyboardType}
+      autoCapitalize={field.keyboardType === 'email-address' ? 'none' : 'sentences'}
+    />
   );
 }
 
@@ -133,49 +136,43 @@ function AddressBook() {
       <View style={styles.sectionHeader}>
         <Text style={styles.sectionTitle}>Addresses</Text>
         {editingId === null && (
-          <TouchableOpacity onPress={() => openForm(null)} disabled={busy} accessibilityRole="button">
-            <Text style={styles.link}>Add address</Text>
-          </TouchableOpacity>
+          <Button title="Add address" icon="plus" variant="quiet" onPress={() => openForm(null)} disabled={busy} style={styles.smallAction} />
         )}
       </View>
-      {!!listError && <Text style={styles.fieldError} accessibilityRole="alert">{listError}</Text>}
+      {!!listError && <View style={styles.errorBox}><Text style={styles.errorText} accessibilityRole="alert">{listError}</Text></View>}
       {loading ? <Text style={styles.muted}>Loading addresses…</Text> : !addresses.length && editingId === null && (
         <Text style={styles.muted}>You have no saved addresses yet.</Text>
       )}
       {addresses.map((address) => (
-        <View key={address.id} style={styles.card}>
+        <GlassCard key={address.id} style={styles.card} padding={14}>
           <View style={styles.cardTitleRow}>
             <Text style={styles.cardTitle}>{address.label}</Text>
             {address.isDefault && <Text style={styles.badge}>Default</Text>}
           </View>
-          <Text>{[address.line1, address.line2].filter(Boolean).join(', ')}</Text>
-          <Text>{[address.city, address.state, address.zip].filter(Boolean).join(', ')}</Text>
-          <Text>{address.country}</Text>
+          <Text style={type.body}>{[address.line1, address.line2].filter(Boolean).join(', ')}</Text>
+          <Text style={type.body}>{[address.city, address.state, address.zip].filter(Boolean).join(', ')}</Text>
+          <Text style={type.body}>{address.country}</Text>
           <View style={styles.actions}>
-            <TouchableOpacity onPress={() => openForm(address)} disabled={busy} accessibilityRole="button"><Text style={styles.link}>Edit</Text></TouchableOpacity>
+            <Button title="Edit" variant="quiet" onPress={() => openForm(address)} disabled={busy} style={styles.smallAction} />
             {!address.isDefault && (
-              <TouchableOpacity onPress={() => run(() => api.setDefaultAddress(address.id), 'Could not change the default')} disabled={busy} accessibilityRole="button">
-                <Text style={styles.link}>Set default</Text>
-              </TouchableOpacity>
+              <Button title="Set default" variant="quiet" onPress={() => run(() => api.setDefaultAddress(address.id), 'Could not change the default')} disabled={busy} style={styles.smallAction} />
             )}
-            <TouchableOpacity onPress={() => remove(address)} disabled={busy} accessibilityRole="button"><Text style={styles.danger}>Remove</Text></TouchableOpacity>
+            <Button title="Remove" icon="trash" variant="danger" onPress={() => remove(address)} disabled={busy} style={styles.smallAction} />
           </View>
-        </View>
+        </GlassCard>
       ))}
       {editingId !== null && (
-        <View style={styles.card}>
+        <GlassCard style={styles.card} padding={14}>
           <Text style={styles.cardTitle}>{editingId === 'new' ? 'Add an address' : 'Edit address'}</Text>
           {addressFields.map((field) => (
             <Field key={field.name} field={field} value={values[field.name]} error={fieldErrors[field.name]}
               onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))} />
           ))}
           <View style={styles.actions}>
-            <TouchableOpacity onPress={() => setEditingId(null)} disabled={busy} accessibilityRole="button"><Text style={styles.link}>Cancel</Text></TouchableOpacity>
-            <TouchableOpacity style={styles.smallButton} onPress={save} disabled={busy} accessibilityRole="button">
-              <Text style={styles.buttonText}>{busy ? 'Saving…' : 'Save address'}</Text>
-            </TouchableOpacity>
+            <Button title="Cancel" variant="quiet" onPress={() => setEditingId(null)} disabled={busy} style={styles.smallAction} />
+            <Button title="Save address" onPress={save} loading={busy} style={styles.smallAction} />
           </View>
-        </View>
+        </GlassCard>
       )}
     </View>
   );
@@ -205,7 +202,7 @@ function StoreSetupForm({ user, onCreated, onCancel }) {
   }
 
   return (
-    <View style={styles.section}>
+    <GlassCard style={styles.section} padding={18}>
       <Text style={styles.sectionTitle}>Start selling on ShopWithMe</Text>
       {storeSections.map((section) => (
         <View key={section.title}>
@@ -216,13 +213,9 @@ function StoreSetupForm({ user, onCreated, onCancel }) {
           ))}
         </View>
       ))}
-      <TouchableOpacity style={styles.button} onPress={submit} disabled={submitting} accessibilityRole="button">
-        <Text style={styles.buttonText}>{submitting ? 'Creating…' : 'Become a Seller'}</Text>
-      </TouchableOpacity>
-      <TouchableOpacity style={styles.cancel} onPress={onCancel} disabled={submitting} accessibilityRole="button">
-        <Text style={styles.link}>Cancel</Text>
-      </TouchableOpacity>
-    </View>
+      <Button title="Become a Seller" onPress={submit} loading={submitting} style={styles.submit} />
+      <Button title="Cancel" variant="quiet" onPress={onCancel} disabled={submitting} style={styles.cancel} />
+    </GlassCard>
   );
 }
 
@@ -232,70 +225,62 @@ export default function ProfileScreen() {
 
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-      <ScrollView contentContainerStyle={styles.container} keyboardShouldPersistTaps="handled">
-        <View style={styles.accountCard}>
-          <View style={styles.avatar}><Text style={styles.avatarText}>{user?.fullName?.charAt(0)?.toUpperCase() || 'U'}</Text></View>
-          <View style={styles.flex}>
-            <Text style={styles.name}>{user?.fullName}</Text>
-            <Text style={styles.email}>{user?.email}</Text>
+      <Screen scroll contentContainerStyle={styles.container}>
+        <GlassCard style={styles.accountCard} padding={16}>
+          <View style={styles.accountRow}>
+            <View style={styles.avatar}><Text style={styles.avatarText}>{user?.fullName?.charAt(0)?.toUpperCase() || 'U'}</Text></View>
+            <View style={styles.flex}>
+              <Text style={styles.name} numberOfLines={1}>{user?.fullName}</Text>
+              <Text style={styles.email} numberOfLines={1}>{user?.email}</Text>
+            </View>
           </View>
           {user?.isSeller ? (
-            <TouchableOpacity style={styles.smallButton} accessibilityRole="button" onPress={() => setMode(mode === 'seller' ? 'buyer' : 'seller')}>
-              <Text style={styles.buttonText}>{mode === 'seller' ? 'Switch to Buyer' : 'Seller Center'}</Text>
-            </TouchableOpacity>
+            <Button title={mode === 'seller' ? 'Switch to Buyer' : 'Seller Center'} icon="switch" variant="quiet" onPress={() => setMode(mode === 'seller' ? 'buyer' : 'seller')} style={styles.accountAction} />
           ) : !showStoreSetup && (
-            <TouchableOpacity style={styles.smallButton} accessibilityRole="button" onPress={() => setShowStoreSetup(true)}>
-              <Text style={styles.buttonText}>Become a Seller</Text>
-            </TouchableOpacity>
+            <Button title="Become a Seller" onPress={() => setShowStoreSetup(true)} style={styles.accountAction} />
           )}
-        </View>
+        </GlassCard>
 
         {!user?.isSeller && showStoreSetup && (
           <StoreSetupForm user={user} onCreated={refreshAfterBecomingSeller} onCancel={() => setShowStoreSetup(false)} />
         )}
         <AddressBook />
 
-        <TouchableOpacity style={styles.logout} accessibilityRole="button" onPress={() => Alert.alert('Log out', 'Log out of ShopWithMe?', [
+        <Button title="Log out" icon="logout" variant="danger" style={styles.logout} onPress={() => Alert.alert('Log out', 'Log out of ShopWithMe?', [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Log out', style: 'destructive', onPress: logout },
-        ])}>
-          <Text style={styles.logoutText}>Log out</Text>
-        </TouchableOpacity>
-      </ScrollView>
+        ])} />
+      </Screen>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  container: { flexGrow: 1, padding: 24 },
-  accountCard: { flexDirection: 'row', alignItems: 'center', gap: 12, borderWidth: 1, borderColor: '#e4e7ec', borderRadius: 14, padding: 14, marginBottom: 24 },
-  avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#eef0fb', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#3555d1', fontWeight: '700', fontSize: 17 },
-  name: { fontSize: 16, fontWeight: '700' },
-  email: { color: '#888', fontSize: 12, marginTop: 2 },
+  container: { flexGrow: 1, paddingBottom: 32 },
+  accountCard: { marginBottom: 24, gap: 14, borderRadius: radii.panel },
+  accountRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  accountAction: { alignSelf: 'stretch' },
+  avatar: { width: 48, height: 48, borderRadius: 24, backgroundColor: colors.blueSoft, alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: colors.blue, fontWeight: '700', fontSize: 18 },
+  name: { ...type.cardTitle, fontSize: 17 },
+  email: { ...type.small, marginTop: 2 },
   section: { marginBottom: 24 },
-  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  sectionTitle: { fontSize: 16, fontWeight: '700', marginBottom: 8 },
-  groupTitle: { fontWeight: '600', color: '#475467', marginTop: 8, marginBottom: 8 },
-  muted: { color: '#888', marginBottom: 8 },
-  card: { borderWidth: 1, borderColor: '#e4e7ec', borderRadius: 10, padding: 12, marginBottom: 10, gap: 2 },
+  sectionHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 },
+  sectionTitle: { ...type.cardTitle, fontSize: 18, marginBottom: 8 },
+  groupTitle: { ...type.label, marginTop: 8, marginBottom: 8 },
+  muted: { ...type.small, fontSize: 14, marginBottom: 8 },
+  card: { marginBottom: 12, gap: 2 },
   cardTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cardTitle: { fontWeight: '700', marginBottom: 4 },
-  badge: { fontSize: 12, color: '#067647', backgroundColor: '#ecfdf3', paddingHorizontal: 8, paddingVertical: 2, borderRadius: 10, overflow: 'hidden' },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 },
-  link: { color: '#3555d1', fontWeight: '600' },
-  danger: { color: '#c33', fontWeight: '600' },
-  field: { marginBottom: 10 },
-  input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12 },
-  multiline: { minHeight: 80, textAlignVertical: 'top' },
-  inputError: { borderColor: '#b42318' },
-  fieldError: { color: '#b42318', marginTop: 4 },
-  button: { backgroundColor: '#111', padding: 14, borderRadius: 8, alignItems: 'center', marginTop: 4 },
-  smallButton: { backgroundColor: '#111', paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
-  buttonText: { color: '#fff', fontWeight: '600' },
-  cancel: { alignItems: 'center', padding: 12 },
-  // Matches web: small grey button on the right.
-  logout: { marginTop: 'auto', alignSelf: 'flex-end', backgroundColor: '#f2f4f7', paddingVertical: 10, paddingHorizontal: 16, borderRadius: 8 },
-  logoutText: { color: '#111', fontWeight: '600' },
+  cardTitle: { ...type.cardTitle, marginBottom: 4 },
+  badge: { fontSize: 11, fontWeight: '700', color: colors.blue, backgroundColor: colors.blueSoft, paddingHorizontal: 9, paddingVertical: 3, borderRadius: radii.pill, overflow: 'hidden' },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 10 },
+  smallAction: { minHeight: 36 },
+  inputError: { borderColor: colors.error },
+  errorBox: { marginBottom: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.errorBorder, backgroundColor: colors.errorFill },
+  errorText: { color: colors.error, fontSize: 13 },
+  submit: { marginTop: 4 },
+  cancel: { marginTop: 10 },
+  // Matches web: small button on the right, pushed to the bottom.
+  logout: { marginTop: 'auto', alignSelf: 'flex-end' },
 });
