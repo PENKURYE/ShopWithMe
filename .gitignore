@@ -24,3 +24,6 @@ test_auth.js
 
 # Editor settings
 .vscode/
+
+# Browser-test screenshots and logs
+.playwright-mcp/
