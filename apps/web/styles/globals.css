@@ -4756,8 +4756,7 @@ textarea:focus-visible {
 
 /* Startup skeleton: shown while the saved login is checked. */
 .startup-skeleton {
-  width: min(1224px, calc(100% - 32px));
-  margin: 0 auto;
+  width: 100%;
 }
 
 .startup-skeleton-hero {

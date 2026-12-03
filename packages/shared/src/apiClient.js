@@ -30,7 +30,7 @@ function createApiClient({ baseURL, getToken }) {
     // Auth
     register: (data) => instance.post('/auth/register', data),
     login: (data) => instance.post('/auth/login', data),
-    me: () => instance.get('/auth/me'),
+    me: (config) => instance.get('/auth/me', config),
 
     // Seller
     becomeSeller: (data) => instance.post('/sellers/become', data),

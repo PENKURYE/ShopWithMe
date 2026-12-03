@@ -17,7 +17,8 @@ export function AuthProvider({ children }) {
       setLoading(false);
       return;
     }
-    api.me()
+    // Bounded so a hung API can't leave the startup skeleton up forever; a timeout counts as logged out.
+    api.me({ timeout: 8000 })
       .then(({ data }) => setUser(data.user))
       .catch((err) => {
         // Drop a token the server rejects (expired/invalid) so pages don't keep sending it.
