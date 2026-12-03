@@ -1,8 +1,13 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, ScrollView, TextInput, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, KeyboardAvoidingView, Platform } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { api } from '../services/api';
 import { checkoutWithConfirmation } from '../services/checkout';
+import Screen from '../components/Screen';
+import GlassCard from '../components/GlassCard';
+import Button from '../components/Button';
+import TextField from '../components/TextField';
+import { colors, radii, type } from '../theme';
 
 const emptyAddress = {
   label: 'Home',
@@ -93,109 +98,123 @@ export default function CartScreen() {
   }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      {loading ? <Text style={styles.message}>Loading your cart…</Text> : items.length ? items.map((item) => (
-        <View style={styles.row} key={item.id}>
-          <Text style={{ flex: 1 }}>{item.product.title} × {item.quantity}</Text>
-          <Text style={styles.price}>${(Number(item.product.price) * item.quantity).toFixed(2)}</Text>
-          <TouchableOpacity onPress={() => removeItem(item.id)} accessibilityRole="button">
-            <Text style={styles.remove}>Remove</Text>
-          </TouchableOpacity>
-        </View>
-      )) : <Text style={styles.empty}>Your cart is empty.</Text>}
-      {!!items.length && (
-        <View style={styles.addressForm}>
-          <Text style={styles.heading}>Delivery address</Text>
-          {addressesLoading && <Text accessibilityRole="status">Loading saved addresses…</Text>}
-          {!!addressError && <Text style={styles.error} accessibilityRole="alert">{addressError}</Text>}
-          {!!savedAddresses.length && (
-            <View style={styles.savedAddresses}>
-              <Text style={styles.sectionLabel}>Choose a delivery address</Text>
-              {savedAddresses.map((address) => (
+    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}>
+      <Screen scroll contentContainerStyle={styles.content}>
+        {loading ? <Text style={styles.message}>Loading your cart…</Text> : items.length ? items.map((item) => (
+          <GlassCard style={styles.itemCard} key={item.id} padding={14}>
+            <View style={styles.itemRow}>
+              <View style={styles.itemCopy}>
+                <Text style={type.cardTitle} numberOfLines={2}>{item.product.title}</Text>
+                <Text style={type.small}>Qty {item.quantity}</Text>
+              </View>
+              <Text style={type.price}>${(Number(item.product.price) * item.quantity).toFixed(2)}</Text>
+            </View>
+            <Button title="Remove" icon="trash" variant="quiet" onPress={() => removeItem(item.id)} style={styles.removeButton} />
+          </GlassCard>
+        )) : <Text style={styles.empty}>Your cart is empty.</Text>}
+        {!!items.length && (
+          <GlassCard style={styles.section} padding={16}>
+            <Text style={styles.heading}>Delivery address</Text>
+            {addressesLoading && <Text style={type.small} accessibilityRole="status">Loading saved addresses…</Text>}
+            {!!addressError && <View style={styles.errorBox}><Text style={styles.errorText} accessibilityRole="alert">{addressError}</Text></View>}
+            {!!savedAddresses.length && (
+              <View style={styles.savedAddresses}>
+                <Text style={type.label}>Choose a delivery address</Text>
+                {savedAddresses.map((address) => {
+                  const checked = selectedAddressId === address.id;
+                  return (
+                    <TouchableOpacity
+                      key={address.id}
+                      style={[styles.addressOption, checked && styles.addressOptionSelected]}
+                      onPress={() => setSelectedAddressId(address.id)}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`${address.label}, ${[address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')}`}
+                      accessibilityState={{ checked }}
+                    >
+                      <View style={styles.radio}>
+                        {checked && <View style={styles.radioSelected} />}
+                      </View>
+                      <View style={styles.addressDetails}>
+                        <Text style={styles.addressLabel}>{address.label}</Text>
+                        <Text style={type.body}>{[address.line1, address.line2].filter(Boolean).join(', ')}</Text>
+                        <Text style={type.body}>{[address.city, address.state, address.zip].filter(Boolean).join(', ')}</Text>
+                        <Text style={type.body}>{address.country}</Text>
+                      </View>
+                    </TouchableOpacity>
+                  );
+                })}
                 <TouchableOpacity
-                  key={address.id}
-                  style={styles.addressOption}
-                  onPress={() => setSelectedAddressId(address.id)}
+                  style={[styles.addressOption, !selectedAddressId && styles.addressOptionSelected]}
+                  onPress={() => setSelectedAddressId('')}
                   accessibilityRole="radio"
-                  accessibilityLabel={`${address.label}, ${[address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')}`}
-                  accessibilityState={{ checked: selectedAddressId === address.id }}
+                  accessibilityLabel="Enter a new address"
+                  accessibilityState={{ checked: !selectedAddressId }}
                 >
                   <View style={styles.radio}>
-                    {selectedAddressId === address.id && <View style={styles.radioSelected} />}
+                    {!selectedAddressId && <View style={styles.radioSelected} />}
                   </View>
-                  <View style={styles.addressDetails}>
-                    <Text style={styles.addressLabel}>{address.label}</Text>
-                    <Text>{[address.line1, address.line2].filter(Boolean).join(', ')}</Text>
-                    <Text>{[address.city, address.state, address.zip].filter(Boolean).join(', ')}</Text>
-                    <Text>{address.country}</Text>
-                  </View>
+                  <Text style={styles.addressLabel}>Enter a new address</Text>
                 </TouchableOpacity>
-              ))}
-              <TouchableOpacity
-                style={styles.addressOption}
-                onPress={() => setSelectedAddressId('')}
-                accessibilityRole="radio"
-                accessibilityLabel="Enter a new address"
-                accessibilityState={{ checked: !selectedAddressId }}
-              >
-                <View style={styles.radio}>
-                  {!selectedAddressId && <View style={styles.radioSelected} />}
-                </View>
-                <Text style={styles.addressLabel}>Enter a new address</Text>
-              </TouchableOpacity>
-            </View>
-          )}
-          {!selectedAddressId && (
-            <>
-              <TextInput style={styles.input} placeholder="Address label (Home)" accessibilityLabel="Address label" value={shippingAddress.label} onChangeText={(value) => updateAddress('label', value)} maxLength={160} />
-              <TextInput style={styles.input} placeholder="Street address" accessibilityLabel="Street address" value={shippingAddress.line1} onChangeText={(value) => updateAddress('line1', value)} maxLength={160} />
-              <TextInput style={styles.input} placeholder="Apartment, suite (optional)" accessibilityLabel="Apartment or suite" value={shippingAddress.line2} onChangeText={(value) => updateAddress('line2', value)} maxLength={160} />
-              <TextInput style={styles.input} placeholder="City" accessibilityLabel="City" value={shippingAddress.city} onChangeText={(value) => updateAddress('city', value)} maxLength={160} />
-              <TextInput style={styles.input} placeholder="State / province (optional)" accessibilityLabel="State or province" value={shippingAddress.state} onChangeText={(value) => updateAddress('state', value)} maxLength={160} />
-              <TextInput style={styles.input} placeholder="Country" accessibilityLabel="Country" value={shippingAddress.country} onChangeText={(value) => updateAddress('country', value)} maxLength={160} />
-              <TextInput style={styles.input} placeholder="Postal code" accessibilityLabel="Postal code" value={shippingAddress.zip} onChangeText={(value) => updateAddress('zip', value)} maxLength={160} />
-              <Text style={styles.note}>This address will be saved to your account for future orders.</Text>
-            </>
-          )}
-        </View>
-      )}
-      {!!error && <Text style={styles.error} accessibilityRole="alert">{error}</Text>}
-      {!!success && <Text style={styles.success} accessibilityRole="status">{success}</Text>}
-      {!!items.length && (
-        <View style={styles.footer}>
-        <Text style={styles.total}>Total: ${total.toFixed(2)}</Text>
-        <TouchableOpacity style={styles.button} onPress={checkout} disabled={checkingOut || loading}>
-          <Text style={styles.buttonText}>{checkingOut ? 'Placing order…' : 'Place order'}</Text>
-        </TouchableOpacity>
-        </View>
-      )}
-    </ScrollView>
+              </View>
+            )}
+            {!selectedAddressId && (
+              <View style={styles.newAddress}>
+                <TextField placeholder="Address label (Home)" accessibilityLabel="Address label" value={shippingAddress.label} onChangeText={(value) => updateAddress('label', value)} maxLength={160} />
+                <TextField placeholder="Street address" accessibilityLabel="Street address" value={shippingAddress.line1} onChangeText={(value) => updateAddress('line1', value)} maxLength={160} />
+                <TextField placeholder="Apartment, suite (optional)" accessibilityLabel="Apartment or suite" value={shippingAddress.line2} onChangeText={(value) => updateAddress('line2', value)} maxLength={160} />
+                <TextField placeholder="City" accessibilityLabel="City" value={shippingAddress.city} onChangeText={(value) => updateAddress('city', value)} maxLength={160} />
+                <TextField placeholder="State / province (optional)" accessibilityLabel="State or province" value={shippingAddress.state} onChangeText={(value) => updateAddress('state', value)} maxLength={160} />
+                <TextField placeholder="Country" accessibilityLabel="Country" value={shippingAddress.country} onChangeText={(value) => updateAddress('country', value)} maxLength={160} />
+                <TextField placeholder="Postal code" accessibilityLabel="Postal code" value={shippingAddress.zip} onChangeText={(value) => updateAddress('zip', value)} maxLength={160} />
+                <Text style={type.small}>This address will be saved to your account for future orders.</Text>
+              </View>
+            )}
+          </GlassCard>
+        )}
+        {!!error && <View style={styles.errorBox}><Text style={styles.errorText} accessibilityRole="alert">{error}</Text></View>}
+        {!!success && <View style={styles.successBox}><Text style={styles.successText} accessibilityRole="status">{success}</Text></View>}
+        {!!items.length && (
+          <GlassCard style={styles.section} padding={16}>
+            <Text style={styles.total}>Total: ${total.toFixed(2)}</Text>
+            <Button title="Place order" onPress={checkout} loading={checkingOut} disabled={loading} />
+          </GlassCard>
+        )}
+      </Screen>
+    </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
-  content: { padding: 16, paddingBottom: 32 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 10, borderBottomWidth: 1, borderColor: '#eee', gap: 10 },
-  price: { fontWeight: '600' },
-  remove: { color: '#c33' },
-  empty: { textAlign: 'center', marginTop: 40, color: '#999' },
-  message: { textAlign: 'center', marginTop: 32, color: '#666' },
-  addressForm: { marginTop: 20 },
-  heading: { fontSize: 16, fontWeight: '700', marginBottom: 12 },
-  sectionLabel: { fontSize: 13, fontWeight: '600', marginBottom: 8, color: '#475467' },
+  flex: { flex: 1 },
+  content: { paddingBottom: 32 },
+  itemCard: { marginBottom: 12 },
+  itemRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
+  itemCopy: { flex: 1, gap: 4 },
+  removeButton: { alignSelf: 'flex-start', marginTop: 10, minHeight: 36 },
+  empty: { ...type.small, fontSize: 14, textAlign: 'center', marginTop: 40 },
+  message: { ...type.small, fontSize: 14, textAlign: 'center', marginTop: 32 },
+  section: { marginTop: 8, marginBottom: 12, borderRadius: radii.panel },
+  heading: { ...type.cardTitle, fontSize: 17, marginBottom: 12 },
   savedAddresses: { gap: 8, marginBottom: 12 },
-  addressOption: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, padding: 12, borderWidth: 1, borderColor: '#d8dce5', borderRadius: 10, backgroundColor: '#fff' },
-  radio: { width: 20, height: 20, marginTop: 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: '#627eea', borderRadius: 10 },
-  radioSelected: { width: 10, height: 10, borderRadius: 5, backgroundColor: '#627eea' },
+  addressOption: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: colors.inputBorder,
+    borderRadius: radii.input,
+    backgroundColor: colors.inputFill,
+  },
+  addressOptionSelected: { borderColor: colors.blue, backgroundColor: colors.blueSoft },
+  radio: { width: 20, height: 20, marginTop: 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.blue, borderRadius: 10 },
+  radioSelected: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.blue },
   addressDetails: { flex: 1, gap: 3 },
-  addressLabel: { fontWeight: '700', color: '#283352' },
-  input: { borderWidth: 1, borderColor: '#ddd', borderRadius: 8, padding: 12, marginBottom: 10 },
-  note: { color: '#666', fontSize: 12, marginBottom: 8 },
-  error: { color: '#b42318', marginVertical: 10 },
-  success: { color: '#067647', marginVertical: 10 },
-  footer: { borderTopWidth: 1, borderColor: '#eee', paddingTop: 12 },
-  total: { fontSize: 16, fontWeight: '700', marginBottom: 10 },
-  button: { backgroundColor: '#111', padding: 14, borderRadius: 8, alignItems: 'center' },
-  buttonText: { color: '#fff', fontWeight: '600' },
+  addressLabel: { fontWeight: '700', color: colors.label },
+  newAddress: { marginTop: 4 },
+  errorBox: { marginVertical: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.errorBorder, backgroundColor: colors.errorFill },
+  errorText: { color: colors.error, fontSize: 13 },
+  successBox: { marginVertical: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.successBorder, backgroundColor: colors.successFill },
+  successText: { color: colors.success, fontSize: 13, fontWeight: '600' },
+  total: { ...type.price, fontSize: 18, marginBottom: 12 },
 });
