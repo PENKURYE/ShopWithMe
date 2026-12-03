@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Waiting for owner approval. Do not start Task 1 until the owner approves this plan.
+**Status:** Approved by the owner on 2026-12-04.
 
 **Goal:** On the web Refunds page (Order Support), a buyer with no refund history no longer sees an empty history box plus a refund form for every purchased item. They see one **Request a refund** button. The forms appear only after they click it.
 

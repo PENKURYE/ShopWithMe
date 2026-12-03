@@ -124,6 +124,7 @@ export default function RefundsPage() {
   )).sort((a, b) => (
     a.id === router.query.orderItem ? -1 : b.id === router.query.orderItem ? 1 : 0
   ));
+  // No history: one button first; the forms open after a click or via ?orderItem from Orders.
   // Derived each render: router.query is empty until hydration, then fills in.
   const formsOpen = refunds.length > 0 || showRequestForm || Boolean(router.query.orderItem);
 
@@ -141,17 +142,15 @@ export default function RefundsPage() {
         <section className="commerce-panel utility-empty-state"><h2>Sign in to manage refunds</h2><Link className="utility-action-link" href="/auth/login">Log in</Link></section>
       ) : (
         <>
-          <section className="commerce-panel refund-history-panel">
+          {(refunds.length > 0 || !formsOpen || eligibleItems.length === 0) &&<section className="commerce-panel refund-history-panel">
             <div className="seller-panel-heading"><div><h2>Refund history</h2><p>Each request remains linked to its order item and seller conversation.</p></div></div>
             {refunds.length === 0 ? (
               <div className="utility-empty-state">
                 <h2>No refund requests</h2>
                 {eligibleItems.length === 0 ? (
                   <><p>No order items are available for a refund.</p><Link className="utility-action-link" href="/orders">View orders</Link></>
-                ) : formsOpen ? (
-                  <p>Choose an item below to request a refund.</p>
                 ) : (
-                  <><p>You haven&apos;t requested any refunds yet.</p><button className="seller-button seller-button--primary" type="button" onClick={() => setShowRequestForm(true)}>Request a refund</button></>
+                  <button className="seller-button seller-button--primary" type="button" onClick={() => setShowRequestForm(true)}>Request a refund</button>
                 )}
               </div>
             ) : (
@@ -168,7 +167,7 @@ export default function RefundsPage() {
                 ))}
               </div>
             )}
-          </section>
+          </section>}
           {formsOpen && (refunds.length > 0 || eligibleItems.length > 0) && <section className="commerce-panel refund-eligible-panel">
             <div className="seller-panel-heading"><div><h2 ref={requestHeadingRef} tabIndex={-1}>Request a refund</h2><p>Available quantity and amount are checked again by the server before submission.</p></div></div>
             {eligibleItems.length === 0 ? <div className="utility-empty-state"><h2>No order items available</h2><Link className="utility-action-link" href="/orders">View orders</Link></div> : (
