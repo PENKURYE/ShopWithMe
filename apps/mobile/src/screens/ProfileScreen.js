@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import {
-  View, Text, StyleSheet, Alert,
+  View, Text, StyleSheet, Alert, Pressable,
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
@@ -147,9 +147,7 @@ function AddressBook() {
               <Text style={styles.cardTitle}>{address.label}</Text>
               {address.isDefault && <Text style={styles.badge}>Default</Text>}
             </View>
-            <Text style={styles.addressLine}>{[address.line1, address.line2].filter(Boolean).join(', ')}</Text>
-            <Text style={styles.addressLine}>{[address.city, address.state, address.zip].filter(Boolean).join(', ')}</Text>
-            <Text style={styles.addressLine}>{address.country}</Text>
+            <Text style={styles.addressLine}>{[address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')}</Text>
             <View style={styles.actions}>
               <Button title="Edit" variant="quiet" onPress={() => openForm(address)} disabled={busy} style={styles.smallAction} />
               {!address.isDefault && (
@@ -223,7 +221,36 @@ function StoreSetupForm({ user, onCreated, onCancel }) {
   );
 }
 
-export default function ProfileScreen() {
+const supportPages = [
+  { screen: 'Refunds', hint: 'Request a refund and follow its progress' },
+  { screen: 'Warranties', hint: 'Coverage and warranty claims' },
+  { screen: 'Support', hint: 'Conversations with sellers' },];
+
+function OrderSupport({ navigation }) {
+  return (
+    <GlassCard style={styles.section} padding={16}>
+      <Text style={styles.sectionTitle}>Order support</Text>
+      {supportPages.map((page, index) => (
+        <Pressable
+          key={page.screen}
+          onPress={() => navigation.navigate(page.screen)}
+          accessibilityRole="button"
+          accessibilityLabel={page.screen}
+          accessibilityHint={page.hint}
+          style={({ pressed }) => [styles.supportRow, index > 0 && styles.supportRowBorder, pressed && styles.pressed]}
+        >
+          <View style={styles.flex}>
+            <Text style={type.cardTitle}>{page.screen}</Text>
+            <Text style={type.small}>{page.hint}</Text>
+          </View>
+          <Text style={styles.chevron} aria-hidden>›</Text>
+        </Pressable>
+      ))}
+    </GlassCard>
+  );
+}
+
+export default function ProfileScreen({ navigation }) {
   const { user, mode, setMode, logout, refreshAfterBecomingSeller } = useAuth();
   const [showStoreSetup, setShowStoreSetup] = useState(false);
 
@@ -247,6 +274,8 @@ export default function ProfileScreen() {
       {!user?.isSeller && showStoreSetup && (
         <StoreSetupForm user={user} onCreated={refreshAfterBecomingSeller} onCancel={() => setShowStoreSetup(false)} />
       )}
+      {/* Support screens live in the buyer Profile stack only; mirrors RootNavigator's SellerTabs check. */}
+      {!(mode === 'seller' && user?.isSeller) && <OrderSupport navigation={navigation} />}
       <AddressBook />
 
       <Button title="Log out" icon="logout" variant="danger" style={styles.logout} onPress={() => Alert.alert('Log out', 'Log out of ShopWithMe?', [
@@ -270,6 +299,10 @@ const styles = StyleSheet.create({
   section: { marginBottom: 24 },
   sectionTitle: { ...type.cardTitle, fontSize: 18, marginBottom: 4 },
   sectionHint: { ...type.small, fontSize: 13, marginBottom: 12 },
+  supportRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10 },
+  supportRowBorder: { borderTopWidth: 1, borderTopColor: colors.inputBorder },
+  pressed: { opacity: 0.6 },
+  chevron: { fontSize: 24, color: colors.iconMuted },
   addressCard: {
     marginBottom: 10,
     padding: 14,

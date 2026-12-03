@@ -166,9 +166,7 @@ export default function CartScreen() {
                     </View>
                     <View style={styles.addressDetails}>
                       <Text style={styles.addressLabel}>{address.label}</Text>
-                      <Text style={type.body}>{[address.line1, address.line2].filter(Boolean).join(', ')}</Text>
-                      <Text style={type.body}>{[address.city, address.state, address.zip].filter(Boolean).join(', ')}</Text>
-                      <Text style={type.body}>{address.country}</Text>
+                      <Text style={type.body}>{[address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')}</Text>
                     </View>
                   </TouchableOpacity>
                 );
@@ -193,9 +191,9 @@ export default function CartScreen() {
               <TextField placeholder="Street address" accessibilityLabel="Street address" value={shippingAddress.line1} onChangeText={(value) => updateAddress('line1', value)} maxLength={160} />
               <TextField placeholder="Apartment, suite (optional)" accessibilityLabel="Apartment or suite" value={shippingAddress.line2} onChangeText={(value) => updateAddress('line2', value)} maxLength={160} />
               <TextField placeholder="City" accessibilityLabel="City" value={shippingAddress.city} onChangeText={(value) => updateAddress('city', value)} maxLength={160} />
+              <TextField placeholder="Postal code" accessibilityLabel="Postal code" value={shippingAddress.zip} onChangeText={(value) => updateAddress('zip', value)} maxLength={160} />
               <TextField placeholder="State / province (optional)" accessibilityLabel="State or province" value={shippingAddress.state} onChangeText={(value) => updateAddress('state', value)} maxLength={160} />
               <TextField placeholder="Country" accessibilityLabel="Country" value={shippingAddress.country} onChangeText={(value) => updateAddress('country', value)} maxLength={160} />
-              <TextField placeholder="Postal code" accessibilityLabel="Postal code" value={shippingAddress.zip} onChangeText={(value) => updateAddress('zip', value)} maxLength={160} />
               <Text style={type.small}>This address will be saved to your account for future orders.</Text>
             </View>
           )}

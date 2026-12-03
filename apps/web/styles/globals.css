@@ -110,10 +110,16 @@ textarea:focus-visible {
 
 .top-nav {
   display: flex;
+  flex: 1 1 auto;
   min-width: 0;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 5px;
+}
+
+/* First account item (bell, or Log in) takes the free space, pinning account items to the right edge. */
+.nav-account-start {
+  margin-left: auto;
 }
 
 .nav-link {
@@ -900,9 +906,14 @@ textarea:focus-visible {
     gap: 4px 12px;
   }
 
+  /* Menu stays beside the brand while it fits; it wraps to its own line only when it doesn't. */
   .top-nav {
-    flex: 1 1 100%;
-    justify-content: flex-start;
+    gap: 2px;
+  }
+
+  .top-nav .nav-link {
+    padding-right: 8px;
+    padding-left: 8px;
   }
 }
 
@@ -1813,7 +1824,8 @@ textarea:focus-visible {
   accent-color: #5879df;
 }
 
-.checkout-address-copy {
+/* .checkout-form scope beats `.checkout-form label span { display: inline }`, which flattened label + address onto one line. */
+.checkout-form .checkout-address-copy {
   display: grid;
   gap: 3px;
   min-width: 0;
@@ -4631,6 +4643,25 @@ textarea:focus-visible {
   margin: 3px 0 0;
   color: #293554;
   font-size: 16px;
+}
+
+.nav-bell {
+  position: relative;
+}
+
+.nav-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 17px;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background: #3e6eff;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 15px;
+  text-align: center;
 }
 
 .visually-hidden {
