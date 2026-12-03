@@ -1,0 +1,92 @@
+import React from 'react';
+import Svg, { Path, Rect, Circle } from 'react-native-svg';
+import { colors } from '../theme';
+
+// Paths copied from apps/web (components/Layout.js icons, components/AuthField.js, pages/index.js).
+const ICONS = {
+  marketplace: [
+    ['rect', { x: 3.5, y: 3.5, width: 7, height: 7, rx: 1.5 }],
+    ['rect', { x: 13.5, y: 3.5, width: 7, height: 7, rx: 1.5 }],
+    ['rect', { x: 3.5, y: 13.5, width: 7, height: 7, rx: 1.5 }],
+    ['rect', { x: 13.5, y: 13.5, width: 7, height: 7, rx: 1.5 }],
+  ],
+  cart: [
+    ['path', { d: 'M3 4h2l2.1 10.1a2 2 0 0 0 2 1.6h8.2a2 2 0 0 0 1.9-1.4L21 8H6' }],
+    ['circle', { cx: 10, cy: 19, r: 1.2 }],
+    ['circle', { cx: 18, cy: 19, r: 1.2 }],
+  ],
+  orders: [
+    ['path', { d: 'm12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z' }],
+    ['path', { d: 'm4.5 7.8 7.5 4.3 7.5-4.3M12 12v8.5' }],
+  ],
+  profile: [
+    ['circle', { cx: 12, cy: 8, r: 3.5 }],
+    ['path', { d: 'M4.5 20a7.5 7.5 0 0 1 15 0' }],
+  ],
+  dashboard: [
+    ['rect', { x: 3, y: 3, width: 8, height: 8, rx: 1.5 }],
+    ['rect', { x: 13, y: 3, width: 8, height: 5, rx: 1.5 }],
+    ['rect', { x: 13, y: 10, width: 8, height: 11, rx: 1.5 }],
+    ['rect', { x: 3, y: 13, width: 8, height: 8, rx: 1.5 }],
+  ],
+  product: [
+    ['path', { d: 'M4 7h16l-1 13H5L4 7Z' }],
+    ['path', { d: 'M9 8V6a3 3 0 0 1 6 0v2' }],
+  ],
+  sales: [
+    ['path', { d: 'M4 19V5M4 19h17' }],
+    ['path', { d: 'm7 15 4-4 3 2 6-7' }],
+  ],
+  switch: [
+    ['path', { d: 'M7 7h13l-3-3M17 17H4l3 3' }],
+    ['path', { d: 'm17 4 3 3-3 3M7 14l-3 3 3 3' }],
+  ],
+  search: [
+    ['circle', { cx: 10.8, cy: 10.8, r: 6.8 }],
+    ['path', { d: 'm16 16 4.5 4.5' }],
+  ],
+  mail: [
+    ['rect', { x: 3, y: 5, width: 18, height: 14, rx: 3 }],
+    ['path', { d: 'm4 7 8 6 8-6' }],
+  ],
+  lock: [
+    ['rect', { x: 4, y: 10, width: 16, height: 11, rx: 2.5 }],
+    ['path', { d: 'M8 10V7a4 4 0 0 1 8 0v3M12 14v3' }],
+  ],
+  user: [
+    ['circle', { cx: 12, cy: 8, r: 3.5 }],
+    ['path', { d: 'M5 20a7 7 0 0 1 14 0' }],
+  ],
+  image: [
+    ['rect', { x: 3, y: 4, width: 18, height: 16, rx: 3 }],
+    ['circle', { cx: 9, cy: 10, r: 1.5 }],
+    ['path', { d: 'm21 15-5-5L5 20' }],
+  ],
+  // No 24-grid bag mark on web (its hero bag is a 40-grid gradient); the product bag stands in.
+  bag: [
+    ['path', { d: 'M4 7h16l-1 13H5L4 7Z' }],
+    ['path', { d: 'M9 8V6a3 3 0 0 1 6 0v2' }],
+  ],
+  // Not drawn on web; same stroke style.
+  plus: [['path', { d: 'M12 5v14M5 12h14' }]],
+  trash: [['path', { d: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13' }]],
+  logout: [
+    ['path', { d: 'M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5' }],
+    ['path', { d: 'm16 16 4-4-4-4M20 12H9' }],
+  ],
+};
+
+const SHAPES = { path: Path, rect: Rect, circle: Circle };
+
+export default function Icon({ name, size = 22, color = colors.ink, strokeWidth = 1.8 }) {
+  const parts = ICONS[name];
+  if (!parts) return null;
+  return (
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+      {parts.map(([shape, props], index) => {
+        const Shape = SHAPES[shape];
+        return <Shape key={index} {...props} />;
+      })}
+    </Svg>
+  );
+}
