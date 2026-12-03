@@ -110,10 +110,16 @@ textarea:focus-visible {
 
 .top-nav {
   display: flex;
+  flex: 1 1 auto;
   min-width: 0;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: flex-start;
   gap: 5px;
+}
+
+/* First account item (bell, or Log in) takes the free space, pinning account items to the right edge. */
+.nav-account-start {
+  margin-left: auto;
 }
 
 .nav-link {

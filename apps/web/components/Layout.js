@@ -221,7 +221,7 @@ export default function Layout({ children }) {
               )}
             </div>
           )}
-          <span className="nav-divider" aria-hidden="true" />
+          {user?.isSeller && <span className="nav-divider" aria-hidden="true" />}
           {user ? (
             <>
               {user.isSeller && (
@@ -242,7 +242,7 @@ export default function Layout({ children }) {
               )}
               <Link
                 href="/notifications"
-                className={`nav-link nav-bell${router.pathname === '/notifications' ? ' is-active' : ''}`}
+                className={`nav-link nav-bell nav-account-start${router.pathname === '/notifications' ? ' is-active' : ''}`}
                 aria-current={router.pathname === '/notifications' ? 'page' : undefined}
                 aria-label={`Notifications, ${unreadCount} unread`}
               >
@@ -256,7 +256,7 @@ export default function Layout({ children }) {
             </>
           ) : (
             <>
-              <Link href="/auth/login" className={`nav-link${router.pathname === '/auth/login' ? ' is-active' : ''}`}>
+              <Link href="/auth/login" className={`nav-link nav-account-start${router.pathname === '/auth/login' ? ' is-active' : ''}`}>
                 <NavIcon name="login" />
                 <span>Log in</span>
               </Link>
