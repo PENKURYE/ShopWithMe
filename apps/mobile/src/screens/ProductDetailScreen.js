@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Text, StyleSheet, Alert } from 'react-native';
+import { View, Text, StyleSheet, Alert } from 'react-native';
 import { api } from '../services/api';
 import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
 import ProductImage from '../components/ProductImage';
 import Button from '../components/Button';
+import QuantityStepper from '../components/QuantityStepper';
+import { maxQuantity, quantityError } from '../services/quantity';
 import { colors, radii, type } from '../theme';
 
 export default function ProductDetailScreen({ route }) {
@@ -12,6 +14,8 @@ export default function ProductDetailScreen({ route }) {
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [quantity, setQuantity] = useState(1);
+  const [adding, setAdding] = useState(false);
 
   useEffect(() => {
     setLoading(true);
@@ -23,11 +27,19 @@ export default function ProductDetailScreen({ route }) {
   }, [id]);
 
   async function addToCart() {
+    const invalid = quantityError(quantity, product);
+    if (invalid) {
+      Alert.alert('Could not add to cart', invalid);
+      return;
+    }
+    setAdding(true);
     try {
-      await api.addToCart({ productId: id, quantity: 1 });
-      Alert.alert('Added to cart');
+      await api.addToCart({ productId: id, quantity });
+      Alert.alert('Added to cart', `${quantity} ${quantity === 1 ? 'item' : 'items'} added to cart.`);
     } catch (err) {
       Alert.alert('Could not add to cart', err?.response?.data?.error || 'Please try again');
+    } finally {
+      setAdding(false);
     }
   }
 
@@ -44,7 +56,17 @@ export default function ProductDetailScreen({ route }) {
         <Text style={[type.price, styles.price]}>${Number(product.price).toFixed(2)}</Text>
         <Text style={styles.description}>{product.description}</Text>
         <Text style={styles.reviewNote}>Product reviews are not available yet.</Text>
-        <Button title="Add to Cart" icon="cart" onPress={addToCart} style={styles.button} />
+        {maxQuantity(product) < 1 ? (
+          <Button title="Out of stock" disabled style={styles.button} />
+        ) : (
+          <>
+            <View style={styles.quantityRow}>
+              <Text style={type.label}>Quantity</Text>
+              <QuantityStepper value={quantity} onChange={setQuantity} max={maxQuantity(product)} disabled={adding} label={product.title} />
+            </View>
+            <Button title="Add to Cart" icon="cart" onPress={addToCart} loading={adding} style={styles.button} />
+          </>
+        )}
       </GlassCard>
     </Screen>
   );
@@ -58,7 +80,8 @@ const styles = StyleSheet.create({
   price: { fontSize: 20, marginTop: 10 },
   description: { ...type.body, lineHeight: 21, marginTop: 12 },
   reviewNote: { ...type.small, marginTop: 16 },
-  button: { marginTop: 20 },
+  quantityRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20 },
+  button: { marginTop: 16 },
   status: { ...type.body, textAlign: 'center', marginTop: 40 },
   error: { color: colors.error },
 });

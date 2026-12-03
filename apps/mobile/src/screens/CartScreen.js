@@ -7,6 +7,8 @@ import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
+import QuantityStepper from '../components/QuantityStepper';
+import { maxQuantity } from '../services/quantity';
 import { colors, radii, type } from '../theme';
 
 const emptyAddress = {
@@ -30,6 +32,7 @@ export default function CartScreen() {
   const [error, setError] = useState('');
   const [addressError, setAddressError] = useState('');
   const [success, setSuccess] = useState('');
+  const [updatingItems, setUpdatingItems] = useState({});
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -64,6 +67,25 @@ export default function CartScreen() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const total = items.reduce((sum, i) => sum + Number(i.product.price) * i.quantity, 0);
+
+  const isUpdatingCart = Object.values(updatingItems).some(Boolean);
+
+  // Same flow as apps/web/pages/cart.js updateQuantity; the backend rejects quantities above stock.
+  async function updateQuantity(item, quantity) {
+    if (!Number.isInteger(quantity) || quantity < 1) return;
+    setError('');
+    setUpdatingItems((current) => ({ ...current, [item.id]: true }));
+    try {
+      await api.updateCartItem(item.id, { quantity });
+      setItems((current) => current.map((cartItem) => (
+        cartItem.id === item.id ? { ...cartItem, quantity } : cartItem
+      )));
+    } catch (requestError) {
+      setError(requestError?.response?.data?.error || requestError.message || 'Could not update the item quantity.');
+    } finally {
+      setUpdatingItems((current) => ({ ...current, [item.id]: false }));
+    }
+  }
 
   async function removeItem(id) {
     setError('');
@@ -104,11 +126,20 @@ export default function CartScreen() {
           <View style={styles.itemRow}>
             <View style={styles.itemCopy}>
               <Text style={type.cardTitle} numberOfLines={2}>{item.product.title}</Text>
-              <Text style={type.small}>Qty {item.quantity}</Text>
+              <Text style={type.small}>${Number(item.product.price).toFixed(2)} each</Text>
             </View>
             <Text style={type.price}>${(Number(item.product.price) * item.quantity).toFixed(2)}</Text>
           </View>
-          <Button title="Remove" icon="trash" variant="quiet" onPress={() => removeItem(item.id)} style={styles.removeButton} />
+          <View style={styles.itemActions}>
+            <QuantityStepper
+              value={item.quantity}
+              onChange={(quantity) => updateQuantity(item, quantity)}
+              max={maxQuantity(item.product)}
+              disabled={Boolean(updatingItems[item.id]) || checkingOut}
+              label={item.product.title}
+            />
+            <Button title="Remove" icon="trash" variant="quiet" onPress={() => removeItem(item.id)} disabled={Boolean(updatingItems[item.id])} style={styles.removeButton} />
+          </View>
         </GlassCard>
       )) : <Text style={styles.empty}>Your cart is empty.</Text>}
       {!!items.length && (
@@ -175,7 +206,7 @@ export default function CartScreen() {
       {!!items.length && (
         <GlassCard style={styles.section} padding={16}>
           <Text style={styles.total}>Total: ${total.toFixed(2)}</Text>
-          <Button title="Place order" onPress={checkout} loading={checkingOut} disabled={loading} />
+          <Button title={isUpdatingCart ? 'Updating cart…' : 'Place order'} onPress={checkout} loading={checkingOut} disabled={loading || isUpdatingCart} />
         </GlassCard>
       )}
     </Screen>
@@ -187,7 +218,8 @@ const styles = StyleSheet.create({
   itemCard: { marginBottom: 12 },
   itemRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
   itemCopy: { flex: 1, gap: 4 },
-  removeButton: { alignSelf: 'flex-start', marginTop: 10, minHeight: 36 },
+  itemActions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 12 },
+  removeButton: { minHeight: 36 },
   empty: { ...type.small, fontSize: 14, textAlign: 'center', marginTop: 40 },
   message: { ...type.small, fontSize: 14, textAlign: 'center', marginTop: 32 },
   section: { marginTop: 8, marginBottom: 12, borderRadius: radii.panel },

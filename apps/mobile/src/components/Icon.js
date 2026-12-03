@@ -69,6 +69,7 @@ const ICONS = {
   ],
   // Not drawn on web; same stroke style.
   plus: [['path', { d: 'M12 5v14M5 12h14' }]],
+  minus: [['path', { d: 'M5 12h14' }]],
   trash: [['path', { d: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13' }]],
   logout: [
     ['path', { d: 'M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5' }],
