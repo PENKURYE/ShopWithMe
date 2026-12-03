@@ -226,9 +226,7 @@ function StoreSetupForm({ user, onCreated, onCancel }) {
 const supportPages = [
   { screen: 'Refunds', hint: 'Request a refund and follow its progress' },
   { screen: 'Warranties', hint: 'Coverage and warranty claims' },
-  { screen: 'Support', hint: 'Conversations with sellers' },
-  { screen: 'Notifications', hint: 'Refund, warranty and support updates' },
-];
+  { screen: 'Support', hint: 'Conversations with sellers' },];
 
 function OrderSupport({ navigation }) {
   return (

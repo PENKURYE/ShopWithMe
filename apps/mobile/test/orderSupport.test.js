@@ -27,9 +27,9 @@ test('refundableItems drops cancelled items, cancelled orders and fully refunded
   assert.deepEqual(refundableItems(orders, []).map((entry) => entry.id), ['b']);
 });
 
-test('notificationTarget opens the matching screen', () => {
-  assert.deepEqual(notificationTarget({ resourceType: 'supportTicket', resourceId: 't1' }), { screen: 'SupportTicket', params: { ticketId: 't1' } });
-  assert.deepEqual(notificationTarget({ resourceType: 'refundRequest', resourceId: 'r1' }), { screen: 'Refunds' });
-  assert.deepEqual(notificationTarget({ resourceType: 'warrantyClaim', resourceId: 'w1' }), { screen: 'Warranties' });
+test('notificationTarget opens the matching screen inside the Profile tab, above Profile', () => {
+  assert.deepEqual(notificationTarget({ resourceType: 'supportTicket', resourceId: 't1' }), { screen: 'Profile', params: { screen: 'SupportTicket', params: { ticketId: 't1' }, initial: false } });
+  assert.deepEqual(notificationTarget({ resourceType: 'refundRequest', resourceId: 'r1' }), { screen: 'Profile', params: { screen: 'Refunds', initial: false } });
+  assert.deepEqual(notificationTarget({ resourceType: 'warrantyClaim', resourceId: 'w1' }), { screen: 'Profile', params: { screen: 'Warranties', initial: false } });
   assert.equal(notificationTarget({ resourceType: 'other' }), null);
 });

@@ -19,10 +19,12 @@ function refundableItems(orders, refunds) {
     .filter((item) => item.available > 0);
 }
 
+// Notifications is its own tab; targets live in the Profile tab's stack. initial: false keeps Profile underneath for Back.
 function notificationTarget(notification) {
-  if (notification.resourceType === 'supportTicket') return { screen: 'SupportTicket', params: { ticketId: notification.resourceId } };
-  if (notification.resourceType === 'refundRequest') return { screen: 'Refunds' };
-  if (notification.resourceType === 'warrantyClaim') return { screen: 'Warranties' };
+  const inProfile = (screen, params) => ({ screen: 'Profile', params: { screen, ...(params && { params }), initial: false } });
+  if (notification.resourceType === 'supportTicket') return inProfile('SupportTicket', { ticketId: notification.resourceId });
+  if (notification.resourceType === 'refundRequest') return inProfile('Refunds');
+  if (notification.resourceType === 'warrantyClaim') return inProfile('Warranties');
   return null;
 }
 
