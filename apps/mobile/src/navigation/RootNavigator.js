@@ -22,8 +22,8 @@ export default function RootNavigator() {
     <NavigationContainer theme={NAV_THEME}>
       {!user ? (
         <Stack.Navigator screenOptions={headerOptions}>
-          <Stack.Screen name="Login" component={LoginScreen} options={{ title: 'Log in' }} />
-          <Stack.Screen name="Register" component={RegisterScreen} options={{ title: 'Create account' }} />
+          <Stack.Screen name="Login" component={LoginScreen} options={{ title: 'Log in', headerShown: false }} />
+          <Stack.Screen name="Register" component={RegisterScreen} options={{ title: '', headerTransparent: true }} />
         </Stack.Navigator>
       ) : mode === 'seller' && user.isSeller ? (
         <SellerTabs />
