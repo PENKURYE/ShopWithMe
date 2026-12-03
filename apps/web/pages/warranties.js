@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { api } from '../lib/api';
+import { api, assetUrl } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
 
 function formatStatus(status) {
@@ -111,7 +111,7 @@ export default function WarrantiesPage() {
             return (
               <article className="commerce-panel warranty-card" key={warranty.id}>
                 <div className="warranty-product">
-                  {image ? <img src={image} alt="" /> : <span aria-hidden="true">◇</span>}
+                  {image ? <img src={assetUrl(image)} alt="" /> : <span aria-hidden="true">◇</span>}
                   <div><p className="commerce-eyebrow">{warranty.type} WARRANTY</p><h2>{warranty.product.title}</h2><p>Order #{warranty.orderItem.order.id.slice(0, 8).toUpperCase()}</p></div>
                   <span className={`warranty-badge ${expired ? 'is-expired' : 'is-active'}`}>{expired ? 'Expired' : 'Active'}</span>
                 </div>

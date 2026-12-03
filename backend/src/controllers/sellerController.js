@@ -185,9 +185,9 @@ async function uploadImages(req, res) {
     throw error;
   }
 
-  const baseUrl = `${req.protocol}://${req.get('host')}`;
+  // Relative, so the URL works from any host (web on localhost, phones on the LAN); clients prefix the API origin.
   res.status(201).json({
-    images: filenames.map((filename) => `${baseUrl}/uploads/${encodeURIComponent(filename)}`),
+    images: filenames.map((filename) => `/uploads/${encodeURIComponent(filename)}`),
   });
 }
 

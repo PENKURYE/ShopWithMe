@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import GlassSelect from '../components/GlassSelect';
-import { api } from '../lib/api';
+import { api, assetUrl } from '../lib/api';
 
 const categoryFilters = [
   { value: 'all', label: 'All Products', icon: 'all' },
@@ -320,7 +320,7 @@ export default function Home() {
                 <div className="product-image">
                   {product.images?.[0] ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={product.images[0]} alt={product.title} />
+                    <img src={assetUrl(product.images[0])} alt={product.title} />
                   ) : (
                     <span className="product-image-placeholder" aria-hidden="true">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">

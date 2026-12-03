@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { api } from '../../lib/api';
+import { api, assetUrl } from '../../lib/api';
 import { useAuth } from '../../lib/AuthContext';
 
 export default function ProductDetailPage() {
@@ -66,7 +66,7 @@ export default function ProductDetailPage() {
       <div className="product-detail-image">
         {product.images?.[0] ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={product.images[0]} alt={product.title} />
+          <img src={assetUrl(product.images[0])} alt={product.title} />
         ) : (
           <span>No product image</span>
         )}
