@@ -5,6 +5,7 @@ import { useAuth } from '../context/AuthContext';
 import LoginScreen from '../screens/LoginScreen';
 import RegisterScreen from '../screens/RegisterScreen';
 import BuyerTabs from './BuyerTabs';
+import StartupSkeleton from '../components/StartupSkeleton';
 import SellerTabs from './SellerTabs';
 import { headerOptions } from './navStyles';
 import { colors } from '../theme';
@@ -16,7 +17,7 @@ const Stack = createNativeStackNavigator();
 export default function RootNavigator() {
   const { user, mode, loading } = useAuth();
 
-  if (loading) return null; // could render a splash screen here
+  if (loading) return <StartupSkeleton />;
 
   return (
     <NavigationContainer theme={NAV_THEME}>
