@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
+import * as SecureStore from 'expo-secure-store';
 import { api, tokenStorage } from '../services/api';
 
 const AuthContext = createContext(null);
@@ -13,7 +14,10 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     (async () => {
       try {
-        const { data } = await api.me();
+        // Like web: no saved token means logged out, without a request.
+        if (!(await SecureStore.getItemAsync('token'))) return;
+        // Bounded so a hung API can't leave the startup skeleton up forever; a timeout counts as logged out.
+        const { data } = await api.me({ timeout: 8000 });
         setUser(data.user);
       } catch {
         setUser(null);

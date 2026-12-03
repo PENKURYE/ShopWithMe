@@ -26,6 +26,7 @@ const colors = {
   glowBlueSoft: 'rgba(191,204,255,0.43)',
   glowPink: 'rgba(242,222,234,0.38)',
   tabBar: 'rgba(255,255,255,0.92)',
+  skeleton: 'rgba(104,114,143,0.12)',
   white: '#ffffff',
   shadow: 'rgb(61,75,125)',
 };
