@@ -147,9 +147,7 @@ function AddressBook() {
               <Text style={styles.cardTitle}>{address.label}</Text>
               {address.isDefault && <Text style={styles.badge}>Default</Text>}
             </View>
-            <Text style={styles.addressLine}>{[address.line1, address.line2].filter(Boolean).join(', ')}</Text>
-            <Text style={styles.addressLine}>{[address.city, address.state, address.zip].filter(Boolean).join(', ')}</Text>
-            <Text style={styles.addressLine}>{address.country}</Text>
+            <Text style={styles.addressLine}>{[address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')}</Text>
             <View style={styles.actions}>
               <Button title="Edit" variant="quiet" onPress={() => openForm(address)} disabled={busy} style={styles.smallAction} />
               {!address.isDefault && (

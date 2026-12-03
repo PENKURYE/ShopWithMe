@@ -126,9 +126,7 @@ function AddressBook() {
                   {address.label}
                   {address.isDefault && <span className="seller-status-badge seller-status--published">Default</span>}
                 </strong>
-                <span>{[address.line1, address.line2].filter(Boolean).join(', ')}</span>
-                <span>{[address.city, address.state, address.zip].filter(Boolean).join(', ')}</span>
-                <span>{address.country}</span>
+                <span>{[address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')}</span>
               </div>
               <div className="profile-address-actions">
                 <button type="button" className="seller-button seller-button--quiet" onClick={() => openForm(address)} disabled={busy}>Edit</button>
