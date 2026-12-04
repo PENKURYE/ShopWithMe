@@ -1,1 +1,6 @@
-module.exports = { ...require('./apiClient'), ...require('./marketplace'), ...require('./preferences') };
+module.exports = {
+  ...require('./apiClient'),
+  ...require('./marketplace'),
+  ...require('./preferences'),
+  ...require('./i18n'),
+};
