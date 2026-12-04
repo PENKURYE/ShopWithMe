@@ -1070,7 +1070,8 @@ textarea:focus-visible {
 .category-filter {
   position: relative;
   z-index: 2;
-  min-width: 220px;
+  /* Shrinks (instead of 220px) so the view switcher still fits beside three controls on mid-size windows. */
+  min-width: 150px;
   flex: 0 1 232px;
 }
 
@@ -1418,7 +1419,7 @@ textarea:focus-visible {
 
 .marketplace-sort-select {
   width: 232px;
-  min-width: 220px;
+  min-width: 150px;
   flex: 0 1 232px;
 }
 
