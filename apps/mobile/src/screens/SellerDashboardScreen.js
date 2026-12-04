@@ -8,7 +8,7 @@ import { radii } from '../theme';
 import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 export default function SellerDashboardScreen() {
-  const { type } = usePreferences();
+  const { type, t } = usePreferences();
   const styles = useThemedStyles(createStyles);
   const [store, setStore] = useState(null);
   const [products, setProducts] = useState([]);
@@ -31,16 +31,16 @@ export default function SellerDashboardScreen() {
         ListHeaderComponent={
           <GlassCard style={styles.header} padding={20}>
             <Text style={type.pageTitle}>{store?.storeName}</Text>
-            <Text style={styles.count}>{products.length} product(s) listed</Text>
+            <Text style={styles.count}>{t('sellerApp.productsListed', { count: products.length })}</Text>
           </GlassCard>
         }
         renderItem={({ item }) => (
           <GlassCard style={styles.card} padding={14}>
             <Text style={type.cardTitle} numberOfLines={2}>{item.title}</Text>
-            <Text style={styles.meta}>${Number(item.price).toFixed(2)} · Stock: {item.stock}</Text>
+            <Text style={styles.meta}>{t('sellerApp.priceStock', { price: Number(item.price).toFixed(2), stock: item.stock })}</Text>
           </GlassCard>
         )}
-        ListEmptyComponent={<Text style={styles.empty}>No products yet — add your first one!</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{t('sellerApp.noProducts')}</Text>}
       />
     </Screen>
   );

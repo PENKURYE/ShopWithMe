@@ -8,7 +8,7 @@ import StatusPill from '../components/StatusPill';
 import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 export default function SalesScreen() {
-  const { type } = usePreferences();
+  const { type, t } = usePreferences();
   const styles = useThemedStyles(createStyles);
   const [items, setItems] = useState([]);
 
@@ -27,11 +27,11 @@ export default function SalesScreen() {
         renderItem={({ item }) => (
           <GlassCard style={styles.card} padding={14}>
             <Text style={type.cardTitle} numberOfLines={2}>{item.product.title} × {item.quantity}</Text>
-            <Text style={styles.buyer}>Buyer: {item.order.buyer.fullName}</Text>
+            <Text style={styles.buyer}>{t('sellerApp.buyer', { name: item.order.buyer.fullName })}</Text>
             <StatusPill status={item.order.status} />
           </GlassCard>
         )}
-        ListEmptyComponent={<Text style={styles.empty}>No sales yet.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{t('sellerApp.noSales')}</Text>}
       />
     </Screen>
   );
