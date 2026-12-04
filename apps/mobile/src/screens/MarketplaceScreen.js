@@ -9,11 +9,92 @@ import Icon from '../components/Icon';
 import Chips from '../components/Chips';
 import Button from '../components/Button';
 import RangeSlider from '../components/RangeSlider';
+import * as SecureStore from 'expo-secure-store';
 import { colors, radii, shadow, type } from '../theme';
 import {
-  CATEGORY_OPTIONS, PRICE_OPTIONS, SORT_OPTIONS, DEFAULT_FILTERS, PRICE_SLIDER_MAX, PRICE_SLIDER_STEP,
-  formatBudget, filterProducts, sortProducts, activeFilterCount,
+  CATEGORY_OPTIONS, PRICE_OPTIONS, SORT_OPTIONS, DEFAULT_FILTERS, PRICE_SLIDER_MAX, PRICE_SLIDER_STEP, VIEW_MODES,
+  formatBudget, filterProducts, sortProducts, activeFilterCount, splitFeatured,
 } from '@shopwithme/shared';
+
+const VIEW_STORAGE_KEY = 'swm_view';
+const VIEW_OPTIONS = [
+  { value: 'grid', icon: 'marketplace', label: 'Grid view' },
+  { value: 'featured', icon: 'featured', label: 'Featured view' },
+  { value: 'list', icon: 'list', label: 'List view' },
+];
+
+function storeName(product) {
+  return product.seller?.sellerProfile?.storeName || product.seller?.fullName;
+}
+
+function ViewSwitcher({ value, onChange }) {
+  return (
+    <View style={styles.viewSwitcher} accessibilityRole="radiogroup" accessibilityLabel="Product view">
+      {VIEW_OPTIONS.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            onPress={() => onChange(option.value)}
+            accessibilityRole="radio"
+            accessibilityLabel={option.label}
+            accessibilityState={{ selected, checked: selected }}
+            hitSlop={4}
+            style={[styles.viewOption, selected && styles.viewOptionSelected]}
+          >
+            <Icon name={option.icon} size={18} color={selected ? colors.blue : colors.quietText} />
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+// Featured find: big image with the info bar laid over its bottom edge.
+function HeroCard({ product, onPress }) {
+  return (
+    <TouchableOpacity style={styles.heroCell} onPress={onPress} accessibilityRole="button" accessibilityLabel={`Featured: ${product.title}`}>
+      <GlassCard padding={0}>
+        <View style={styles.clip}>
+          <ProductImage uri={product.images?.[0]} height={260} />
+          <View style={styles.heroPill}><Text style={styles.heroPillText}>Featured find</Text></View>
+          <View style={styles.heroInfo}>
+            <View style={styles.flexText}>
+              <Text style={type.cardTitle} numberOfLines={1}>{product.title}</Text>
+              <Text style={type.small} numberOfLines={1}>
+                {[storeName(product), product.category?.name].filter(Boolean).join(' · ')}
+              </Text>
+            </View>
+            <Text style={type.price}>${Number(product.price).toFixed(2)}</Text>
+          </View>
+        </View>
+      </GlassCard>
+    </TouchableOpacity>
+  );
+}
+
+// Side card (Featured) and compact row (List): image left, text right.
+function RowCard({ product, compact, onPress }) {
+  const size = compact ? 72 : 110;
+  return (
+    <TouchableOpacity style={styles.rowCell} onPress={onPress} accessibilityRole="button">
+      <GlassCard padding={compact ? 10 : 0}>
+        <View style={[styles.row, !compact && styles.clip]}>
+          <View style={[styles.rowImage, { width: size }, compact && styles.rowImageCompact]}>
+            <ProductImage uri={product.images?.[0]} height={size} />
+          </View>
+          <View style={[styles.flexText, styles.rowCopy, compact && styles.rowCopyCompact]}>
+            {product.category?.name ? <Text style={type.category} numberOfLines={1}>{product.category.name}</Text> : null}
+            <Text style={type.cardTitle} numberOfLines={compact ? 1 : 2}>{product.title}</Text>
+            <Text style={type.small} numberOfLines={1}>{storeName(product)}</Text>
+            {compact ? null : <Text style={[type.price, styles.price]}>${Number(product.price).toFixed(2)}</Text>}
+          </View>
+          {compact ? <Text style={[type.price, styles.rowPrice]}>${Number(product.price).toFixed(2)}</Text> : null}
+        </View>
+      </GlassCard>
+    </TouchableOpacity>
+  );
+}
 
 function Sheet({ visible, title, onClose, children }) {
   const insets = useSafeAreaInsets();
@@ -63,6 +144,18 @@ export default function MarketplaceScreen({ navigation }) {
   const [sort, setSort] = useState('newest');
   const [filterOpen, setFilterOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
+  const [view, setView] = useState('grid');
+
+  useEffect(() => {
+    SecureStore.getItemAsync(VIEW_STORAGE_KEY)
+      .then((saved) => { if (VIEW_MODES.includes(saved)) setView(saved); })
+      .catch(() => {}); // Unreadable storage: keep the default view.
+  }, []);
+
+  function changeView(next) {
+    setView(next);
+    SecureStore.setItemAsync(VIEW_STORAGE_KEY, next).catch(() => {}); // The choice still applies this session.
+  }
 
   const load = useCallback(async (q = '') => {
     setError('');
@@ -93,6 +186,14 @@ export default function MarketplaceScreen({ navigation }) {
   const draftCount = useMemo(() => filterProducts(products, draft).length, [products, draft]);
   const filterCount = activeFilterCount(filters);
   const sortLabel = SORT_OPTIONS.find((option) => option.value === sort)?.label;
+  const featured = useMemo(
+    () => (view === 'featured' ? splitFeatured(visibleProducts) : { hero: null, side: [], rest: [] }),
+    [view, visibleProducts],
+  );
+
+  function openProduct(product) {
+    navigation.navigate('ProductDetail', { id: product.id });
+  }
 
   function openFilters() {
     setDraft(filters);
@@ -130,36 +231,43 @@ export default function MarketplaceScreen({ navigation }) {
           accessibilityLabel={filterCount ? `Filter, ${filterCount} active` : 'Filter'}
         />
         <ToolbarButton icon="sort" label={sortLabel} onPress={() => setSortOpen(true)} accessibilityLabel={`Sort by ${sortLabel}`} />
+        <ViewSwitcher value={view} onChange={changeView} />
       </View>
+      {featured.hero ? <HeroCard product={featured.hero} onPress={() => openProduct(featured.hero)} /> : null}
     </View>
   );
 
   return (
     <Screen safeTop padded={false}>
       <FlatList
-        data={visibleProducts}
+        // Changing numColumns on the fly isn't supported; a new key remounts the list for each view.
+        key={view}
+        data={view === 'featured' ? [...featured.side, ...featured.rest] : visibleProducts}
         keyExtractor={(item) => item.id}
-        numColumns={2}
+        numColumns={view === 'grid' ? 2 : 1}
         contentContainerStyle={styles.list}
         ListHeaderComponent={header}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-        renderItem={({ item }) => (
-          <TouchableOpacity style={styles.cell} onPress={() => navigation.navigate('ProductDetail', { id: item.id })} accessibilityRole="button">
+        renderItem={({ item }) => (view === 'grid' ? (
+          <TouchableOpacity style={styles.cell} onPress={() => openProduct(item)} accessibilityRole="button">
             <GlassCard padding={0} style={styles.card}>
               <View style={styles.clip}>
                 <ProductImage uri={item.images?.[0]} height={150} />
                 <View style={styles.copy}>
                   {item.category?.name ? <Text style={type.category} numberOfLines={1}>{item.category.name}</Text> : null}
                   <Text style={type.cardTitle} numberOfLines={2}>{item.title}</Text>
-                  <Text style={type.small} numberOfLines={1}>{item.seller?.sellerProfile?.storeName || item.seller?.fullName}</Text>
+                  <Text style={type.small} numberOfLines={1}>{storeName(item)}</Text>
                   <Text style={[type.price, styles.price]}>${Number(item.price).toFixed(2)}</Text>
                 </View>
               </View>
             </GlassCard>
           </TouchableOpacity>
-        )}
-        ListEmptyComponent={
+        ) : (
+          <RowCard product={item} compact={view === 'list'} onPress={() => openProduct(item)} />
+        ))}
+        // Featured with one product has an empty data list but still shows the hero, so check the full list.
+        ListEmptyComponent={visibleProducts.length ? null : (
           error ? (
             <View style={styles.errorBox}><Text style={styles.errorText}>{error}</Text></View>
           ) : (
@@ -167,7 +275,7 @@ export default function MarketplaceScreen({ navigation }) {
               {loading ? 'Loading products…' : products.length ? 'No products match these filters.' : 'No products yet.'}
             </Text>
           )
-        }
+        )}
       />
 
       <Sheet visible={filterOpen} title="Filters" onClose={() => setFilterOpen(false)}>
@@ -288,6 +396,42 @@ const styles = StyleSheet.create({
   badge: { minWidth: 18, height: 18, paddingHorizontal: 5, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.blue },
   badgeText: { color: colors.white, fontSize: 11, fontWeight: '700' },
   pressed: { opacity: 0.8 },
+  viewSwitcher: {
+    flexDirection: 'row',
+    gap: 2,
+    padding: 3,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+    borderColor: colors.glassBorder,
+    backgroundColor: colors.glassFill,
+    ...shadow,
+  },
+  viewOption: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center' },
+  viewOptionSelected: { backgroundColor: colors.blueSoft },
+  heroCell: { alignSelf: 'stretch', marginTop: 14 },
+  heroPill: { position: 'absolute', top: 12, left: 12, paddingHorizontal: 11, paddingVertical: 6, borderRadius: radii.pill, backgroundColor: colors.tabBar },
+  heroPillText: { ...type.category, color: colors.blue },
+  heroInfo: {
+    position: 'absolute',
+    left: 12,
+    right: 12,
+    bottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    borderRadius: radii.input,
+    backgroundColor: colors.tabBar,
+  },
+  flexText: { flex: 1, minWidth: 0 },
+  rowCell: { paddingHorizontal: 5, marginBottom: 10 },
+  row: { flexDirection: 'row', alignItems: 'center' },
+  rowImage: { alignSelf: 'stretch', overflow: 'hidden' },
+  rowImageCompact: { alignSelf: 'auto', borderRadius: 12 },
+  rowCopy: { gap: 3, padding: 12 },
+  rowCopyCompact: { paddingVertical: 0 },
+  rowPrice: { marginLeft: 8 },
   // Row cells stretch to the tallest card; the card fills the cell and pins the price to the bottom.
   cell: { width: '50%', paddingHorizontal: 5, marginBottom: 10 },
   card: { flex: 1 },
