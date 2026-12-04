@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import SellerShell from '../../components/SellerShell';
 import GlassSelect from '../../components/GlassSelect';
 import { api } from '../../lib/api';
+import { usePreferences } from '../../lib/PreferencesContext';
 
 const claimStatuses = [
   'SUBMITTED',
@@ -13,32 +14,16 @@ const claimStatuses = [
   'REPLACEMENT_PROCESSING',
   'RESOLVED',
 ];
-const warrantyTypeOptions = [
-  { value: 'manufacturer', label: 'Manufacturer' },
-  { value: 'seller', label: 'Seller' },
-  { value: 'extended', label: 'Extended' },
-];
-const durationUnitOptions = [
-  { value: 'days', label: 'Days' },
-  { value: 'months', label: 'Months' },
-  { value: 'years', label: 'Years' },
-];
-const claimResolutionOptions = [
-  { value: '', label: 'Select resolution' },
-  { value: 'REPAIR', label: 'Repair' },
-  { value: 'REPLACEMENT', label: 'Replacement' },
-  { value: 'REFUND', label: 'Refund (separate approval required)' },
-];
+const warrantyTypes = ['manufacturer', 'seller', 'extended'];
+const durationUnits = ['days', 'months', 'years'];
+const claimResolutions = ['REPAIR', 'REPLACEMENT', 'REFUND'];
 
 function emptyPolicy() {
   return { enabled: false, type: 'seller', durationValue: 12, durationUnit: 'months', coverage: '', exclusions: '' };
 }
 
-function displayStatus(status) {
-  return status.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
 export default function SellerWarrantiesPage() {
+  const { t, statusLabel: displayStatus } = usePreferences();
   const [products, setProducts] = useState([]);
   const [claims, setClaims] = useState([]);
   const [policyDrafts, setPolicyDrafts] = useState({});
@@ -74,7 +59,7 @@ export default function SellerWarrantiesPage() {
         resolutionDetails: claim.resolutionDetails || '',
       }])));
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not load warranty management.');
+      setError(requestError?.response?.data?.error || t('sellerWarranties.loadError'));
     } finally {
       setLoading(false);
     }
@@ -96,9 +81,9 @@ export default function SellerWarrantiesPage() {
     setSuccess('');
     try {
       await api.saveWarrantyPolicy(productId, policyDrafts[productId]);
-      setSuccess('Warranty policy saved.');
+      setSuccess(t('sellerWarranties.policySaved'));
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not save this warranty policy.');
+      setError(requestError?.response?.data?.error || t('sellerWarranties.policyError'));
     } finally {
       setSavingId('');
     }
@@ -112,59 +97,59 @@ export default function SellerWarrantiesPage() {
     try {
       const { data } = await api.updateWarrantyClaim(claimId, draft);
       setClaims((current) => current.map((claim) => claim.id === claimId ? { ...claim, ...data.claim } : claim));
-      setSuccess('Claim status updated.');
+      setSuccess(t('sellerWarranties.claimUpdated'));
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not update this claim.');
+      setError(requestError?.response?.data?.error || t('sellerWarranties.claimError'));
     } finally {
       setSavingId('');
     }
   }
 
   return (
-    <SellerShell title="Warranty management" description="Set product coverage and review buyer claims.">
+    <SellerShell title={t('sellerWarranties.title')} description={t('sellerWarranties.subtitle')}>
       {error && <p className="seller-alert seller-alert--error" role="alert">{error}</p>}
       {success && <p className="seller-alert seller-alert--success" role="status">{success}</p>}
       {loading ? <div className="seller-form-skeleton" role="status"><span /><span /><span /></div> : (
         <>
           <section className="seller-panel warranty-policy-panel">
-            <div className="seller-panel-heading"><div><h2>Product policies</h2><p>Terms are snapshotted for purchases made while a policy is enabled.</p></div></div>
-            {products.length === 0 ? <div className="seller-empty-state"><h2>No products yet</h2><p>Add a product before configuring warranty coverage.</p></div> : (
+            <div className="seller-panel-heading"><div><h2>{t('sellerWarranties.policies')}</h2><p>{t('sellerWarranties.policiesHint')}</p></div></div>
+            {products.length === 0 ? <div className="seller-empty-state"><h2>{t('sellerWarranties.noProducts')}</h2><p>{t('sellerWarranties.noProductsHint')}</p></div> : (
               <div className="warranty-policy-list">
                 {products.map((product) => {
                   const draft = policyDrafts[product.id] || emptyPolicy();
                   return (
                     <article className="warranty-policy-card" key={product.id}>
-                      <div className="warranty-policy-title"><h3>{product.title}</h3><span className={`warranty-badge ${draft.enabled ? 'is-active' : 'is-expired'}`}>{draft.enabled ? 'Enabled' : 'Disabled'}</span></div>
+                      <div className="warranty-policy-title"><h3>{product.title}</h3><span className={`warranty-badge ${draft.enabled ? 'is-active' : 'is-expired'}`}>{t(draft.enabled ? 'sellerWarranties.enabled' : 'sellerWarranties.disabled')}</span></div>
                       <div className="warranty-policy-grid">
-                        <label className="seller-field">Warranty type
+                        <label className="seller-field">{t('sellerWarranties.type')}
                           <GlassSelect
-                            label={`Warranty type for ${product.title}`}
+                            label={t('sellerWarranties.typeFor', { title: product.title })}
                             icon="category"
                             value={draft.type}
-                            options={warrantyTypeOptions}
+                            options={warrantyTypes.map((value) => ({ value, label: t(`warranty.typeOption.${value}`) }))}
                             onChange={(value) => updatePolicy(product.id, 'type', value)}
                           />
                         </label>
-                        <label className="seller-field">Duration
+                        <label className="seller-field">{t('sellerWarranties.duration')}
                           <input type="number" min="1" max="3650" value={draft.durationValue} onChange={(event) => updatePolicy(product.id, 'durationValue', Number(event.target.value))} />
                         </label>
-                        <label className="seller-field">Unit
+                        <label className="seller-field">{t('sellerWarranties.unit')}
                           <GlassSelect
-                            label={`Warranty duration unit for ${product.title}`}
+                            label={t('sellerWarranties.unitFor', { title: product.title })}
                             value={draft.durationUnit}
-                            options={durationUnitOptions}
+                            options={durationUnits.map((value) => ({ value, label: t(`warranty.unitOption.${value}`) }))}
                             onChange={(value) => updatePolicy(product.id, 'durationUnit', value)}
                           />
                         </label>
-                        <label className="warranty-enable"><input type="checkbox" checked={draft.enabled} onChange={(event) => updatePolicy(product.id, 'enabled', event.target.checked)} /> Warranty enabled</label>
-                        <label className="seller-field warranty-field-wide">Coverage
+                        <label className="warranty-enable"><input type="checkbox" checked={draft.enabled} onChange={(event) => updatePolicy(product.id, 'enabled', event.target.checked)} /> {t('sellerWarranties.enable')}</label>
+                        <label className="seller-field warranty-field-wide">{t('sellerWarranties.coverage')}
                           <textarea rows={3} maxLength={5000} value={draft.coverage} onChange={(event) => updatePolicy(product.id, 'coverage', event.target.value)} required={draft.enabled} />
                         </label>
-                        <label className="seller-field warranty-field-wide">Exclusions
+                        <label className="seller-field warranty-field-wide">{t('sellerWarranties.exclusions')}
                           <textarea rows={2} maxLength={5000} value={draft.exclusions} onChange={(event) => updatePolicy(product.id, 'exclusions', event.target.value)} />
                         </label>
                       </div>
-                      <button className="seller-button seller-button--primary" type="button" disabled={savingId === product.id} onClick={() => savePolicy(product.id)}>{savingId === product.id ? 'Saving…' : 'Save policy'}</button>
+                      <button className="seller-button seller-button--primary" type="button" disabled={savingId === product.id} onClick={() => savePolicy(product.id)}>{savingId === product.id ? t('common.saving') : t('sellerWarranties.savePolicy')}</button>
                     </article>
                   );
                 })}
@@ -173,43 +158,43 @@ export default function SellerWarrantiesPage() {
           </section>
 
           <section className="seller-panel warranty-claims-panel">
-            <div className="seller-panel-heading"><div><h2>Warranty claims</h2><p>Review buyer descriptions, terms, and claim progress.</p></div></div>
-            {claims.length === 0 ? <div className="seller-empty-state"><h2>No claims yet</h2><p>New buyer claims will appear here.</p></div> : (
+            <div className="seller-panel-heading"><div><h2>{t('sellerWarranties.claims')}</h2><p>{t('sellerWarranties.claimsHint')}</p></div></div>
+            {claims.length === 0 ? <div className="seller-empty-state"><h2>{t('sellerWarranties.noClaims')}</h2><p>{t('sellerWarranties.noClaimsHint')}</p></div> : (
               <div className="warranty-claims-list">
                 {claims.map((claim) => {
                   const draft = claimDrafts[claim.id] || { status: claim.status, resolution: claim.resolution || '', resolutionDetails: '' };
                   const product = claim.entitlement.product;
                   return (
                     <article className="warranty-claim-card" key={claim.id}>
-                      <div className="warranty-claim-heading"><div><p className="commerce-eyebrow">CLAIM #{claim.id.slice(0, 8).toUpperCase()}</p><h3>{product.title}</h3><p>{claim.buyer.fullName} · Order #{claim.entitlement.orderItem.order.id.slice(0, 8).toUpperCase()}</p></div><span className={`warranty-status warranty-status--${claim.status.toLowerCase()}`}>{displayStatus(claim.status)}</span></div>
+                      <div className="warranty-claim-heading"><div><p className="commerce-eyebrow">{t('sellerWarranties.claimNumber', { id: claim.id.slice(0, 8).toUpperCase() })}</p><h3>{product.title}</h3><p>{t('sellerWarranties.claimMeta', { buyer: claim.buyer.fullName, id: claim.entitlement.orderItem.order.id.slice(0, 8).toUpperCase() })}</p></div><span className={`warranty-status warranty-status--${claim.status.toLowerCase()}`}>{displayStatus(claim.status)}</span></div>
                       <p className="warranty-problem">{claim.problem}</p>
-                      <details className="warranty-terms"><summary>Coverage terms at purchase</summary><p><strong>Coverage:</strong> {claim.entitlement.coverage}</p>{claim.entitlement.exclusions && <p><strong>Exclusions:</strong> {claim.entitlement.exclusions}</p>}</details>
+                      <details className="warranty-terms"><summary>{t('sellerWarranties.termsAtPurchase')}</summary><p><strong>{t('warranties.coverage')}</strong> {claim.entitlement.coverage}</p>{claim.entitlement.exclusions && <p><strong>{t('warranties.exclusions')}</strong> {claim.entitlement.exclusions}</p>}</details>
                       <div className="warranty-claim-controls">
-                        <label className="seller-field">Status
+                        <label className="seller-field">{t('seller.col.statusFilter')}
                           <GlassSelect
-                            label={`Status for warranty claim ${claim.id.slice(0, 8)}`}
+                            label={t('sellerWarranties.statusFor', { id: claim.id.slice(0, 8) })}
                             icon="status"
                             value={draft.status}
                             options={claimStatuses.map((status) => ({ value: status, label: displayStatus(status) }))}
                             onChange={(value) => updateClaimDraft(claim.id, 'status', value)}
                           />
                         </label>
-                        <label className="seller-field">Resolution
+                        <label className="seller-field">{t('sellerWarranties.resolution')}
                           <GlassSelect
-                            label={`Resolution for warranty claim ${claim.id.slice(0, 8)}`}
+                            label={t('sellerWarranties.resolutionFor', { id: claim.id.slice(0, 8) })}
                             icon="status"
                             value={draft.resolution}
-                            options={claimResolutionOptions}
+                            options={[{ value: '', label: t('claim.resolution.select') }, ...claimResolutions.map((value) => ({ value, label: t(`claim.resolution.${value}`) }))]}
                             onChange={(value) => updateClaimDraft(claim.id, 'resolution', value)}
                           />
                         </label>
-                        <label className="seller-field warranty-field-wide">Resolution details
+                        <label className="seller-field warranty-field-wide">{t('sellerWarranties.resolutionDetails')}
                           <textarea rows={2} maxLength={3000} value={draft.resolutionDetails} onChange={(event) => updateClaimDraft(claim.id, 'resolutionDetails', event.target.value)} />
                         </label>
                       </div>
                       <div className="warranty-form-actions">
-                        <button className="seller-button seller-button--primary" type="button" disabled={savingId === claim.id} onClick={() => saveClaim(claim.id)}>{savingId === claim.id ? 'Saving…' : 'Update claim'}</button>
-                        <a className="seller-button seller-button--quiet" href={`/support?ticket=${claim.supportTicketId}`}>Open conversation</a>
+                        <button className="seller-button seller-button--primary" type="button" disabled={savingId === claim.id} onClick={() => saveClaim(claim.id)}>{savingId === claim.id ? t('common.saving') : t('sellerWarranties.updateClaim')}</button>
+                        <a className="seller-button seller-button--quiet" href={`/support?ticket=${claim.supportTicketId}`}>{t('support.openConversation')}</a>
                       </div>
                     </article>
                   );

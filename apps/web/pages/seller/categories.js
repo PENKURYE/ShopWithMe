@@ -3,8 +3,10 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import SellerShell from '../../components/SellerShell';
 import { api } from '../../lib/api';
+import { usePreferences } from '../../lib/PreferencesContext';
 
 export default function SellerCategoriesPage() {
+  const { t, categoryLabel } = usePreferences();
   const router = useRouter();
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -13,26 +15,26 @@ export default function SellerCategoriesPage() {
   useEffect(() => {
     api.listSellerCategories()
       .then(({ data }) => setCategories(data.categories))
-      .catch((requestError) => setError(requestError?.response?.data?.error || 'Could not load categories.'))
+      .catch((requestError) => setError(requestError?.response?.data?.error || t('categories.loadError')))
       .finally(() => setLoading(false));
   }, []);
 
   return (
-    <SellerShell title="Categories" description="Review marketplace categories and how your catalog is organized.">
+    <SellerShell title={t('categories.title')} description={t('categories.subtitle')}>
       <section className="seller-panel">
-        <div className="seller-panel-heading"><div><h2>Marketplace categories</h2><p>Categories are managed marketplace-wide. Assign them to products from the product editor.</p></div><Link href="/seller/products">Manage products</Link></div>
+        <div className="seller-panel-heading"><div><h2>{t('categories.marketplace')}</h2><p>{t('categories.marketplaceHint')}</p></div><Link href="/seller/products">{t('categories.manageProducts')}</Link></div>
         {error && <p className="seller-alert seller-alert--error" role="alert">{error}</p>}
         {loading ? <div className="seller-inline-skeleton" role="status" /> : categories.length ? (
           <div className="seller-category-grid">
             {categories.map((category) => (
               <article className="seller-category-card" key={category.id}>
                 <span className="seller-category-glyph" aria-hidden="true">◈</span>
-                <div><h3>{category.name}</h3><p>{category.productCount} products total, including drafts and unpublished listings</p></div>
-                <Link href={`/seller/products?categoryId=${encodeURIComponent(category.id)}`} aria-label={`View products in ${category.name}`}>→</Link>
+                <div><h3>{categoryLabel(category.name)}</h3><p>{t('categories.count', { count: category.productCount })}</p></div>
+                <Link href={`/seller/products?categoryId=${encodeURIComponent(category.id)}`} aria-label={t('categories.viewIn', { name: categoryLabel(category.name) })}>→</Link>
               </article>
             ))}
           </div>
-        ) : <div className="seller-empty-state"><h2>No categories available</h2><p>Marketplace categories will appear here when they are configured.</p></div>}
+        ) : <div className="seller-empty-state"><h2>{t('categories.none')}</h2><p>{t('categories.noneHint')}</p></div>}
       </section>
     </SellerShell>
   );

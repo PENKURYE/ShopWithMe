@@ -1,17 +1,19 @@
 import Link from 'next/link';
 import SellerShell from '../../components/SellerShell';
+import { usePreferences } from '../../lib/PreferencesContext';
 
 export default function SellerSettingsPage() {
+  const { t } = usePreferences();
   return (
-    <SellerShell title="Settings" description="Manage your seller account and store preferences.">
+    <SellerShell title={t('settings.title')} description={t('settings.subtitle')}>
       <section className="seller-panel seller-settings-panel">
-        <div className="seller-panel-heading"><div><h2>Store configuration</h2><p>Update your public information and business contact details.</p></div></div>
+        <div className="seller-panel-heading"><div><h2>{t('settings.storeConfig')}</h2><p>{t('settings.storeConfigHint')}</p></div></div>
         <Link className="seller-settings-link" href="/seller/store">
           <span className="seller-category-glyph">⌂</span>
-          <span><strong>My Store Profile</strong><small>Store name, logo, banner, contact, and address</small></span>
+          <span><strong>{t('seller.nav.storeProfile')}</strong><small>{t('settings.storeProfileHint')}</small></span>
           <b aria-hidden="true">→</b>
         </Link>
-        <p className="seller-settings-note">Payment processing and seller payouts are not configured in this application yet.</p>
+        <p className="seller-settings-note">{t('settings.paymentsNote')}</p>
       </section>
     </SellerShell>
   );

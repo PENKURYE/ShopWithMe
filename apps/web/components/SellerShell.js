@@ -5,43 +5,45 @@ import { useAuth } from '../lib/AuthContext';
 import { useState } from 'react';
 import { api } from '../lib/api';
 import { loginHref } from '../lib/useRequireAuth';
+import { usePreferences } from '../lib/PreferencesContext';
 
 const sections = [
   {
-    label: 'Overview',
-    links: [{ href: '/seller/dashboard', label: 'Dashboard', icon: '▦' }],
+    labelKey: 'seller.nav.overview',
+    links: [{ href: '/seller/dashboard', labelKey: 'seller.nav.dashboard', icon: '▦' }],
   },
   {
-    label: 'Catalog',
+    labelKey: 'seller.nav.catalog',
     links: [
-      { href: '/seller/products', label: 'All Products', icon: '□' },
-      { href: '/seller/add-product', label: 'Add New Product', icon: '+' },
-      { href: '/seller/categories', label: 'Categories', icon: '◈' },
-      { href: '/seller/inventory', label: 'Inventory', icon: '▤' },
+      { href: '/seller/products', labelKey: 'seller.nav.products', icon: '□' },
+      { href: '/seller/add-product', labelKey: 'seller.nav.addProduct', icon: '+' },
+      { href: '/seller/categories', labelKey: 'seller.nav.categories', icon: '◈' },
+      { href: '/seller/inventory', labelKey: 'seller.nav.inventory', icon: '▤' },
     ],
   },
   {
-    label: 'Business',
+    labelKey: 'seller.nav.business',
     links: [
-      { href: '/seller/sales', label: 'Sales', icon: '↗' },
-      { href: '/seller/orders', label: 'Orders', icon: '▣' },
-      { href: '/seller/customers', label: 'Customers', icon: '◎' },
-      { href: '/seller/warranties', label: 'Warranties', icon: '◇' },
-      { href: '/seller/refunds', label: 'Refunds', icon: '↩' },
-      { href: '/seller/support', label: 'Customer service', icon: '✉' },
+      { href: '/seller/sales', labelKey: 'seller.nav.sales', icon: '↗' },
+      { href: '/seller/orders', labelKey: 'seller.nav.orders', icon: '▣' },
+      { href: '/seller/customers', labelKey: 'seller.nav.customers', icon: '◎' },
+      { href: '/seller/warranties', labelKey: 'seller.nav.warranties', icon: '◇' },
+      { href: '/seller/refunds', labelKey: 'seller.nav.refunds', icon: '↩' },
+      { href: '/seller/support', labelKey: 'seller.nav.support', icon: '✉' },
     ],
   },
   {
-    label: 'Store',
+    labelKey: 'seller.nav.store',
     links: [
-      { href: '/seller/store', label: 'My Store Profile', icon: '⌂' },
-      { href: '/seller/settings', label: 'Settings', icon: '⚙' },
+      { href: '/seller/store', labelKey: 'seller.nav.storeProfile', icon: '⌂' },
+      { href: '/seller/settings', labelKey: 'seller.nav.settings', icon: '⚙' },
     ],
   },
 ];
 
 export default function SellerShell({ children, title, description, action }) {
   const { user, loading } = useAuth();
+  const { t } = usePreferences();
   const router = useRouter();
   const [supportAccess, setSupportAccess] = useState(false);
 
@@ -61,7 +63,7 @@ export default function SellerShell({ children, title, description, action }) {
   const canAccessSellerCenter = user?.isSeller || supportAccess;
   if (loading || !canAccessSellerCenter) {
     return (
-      <div className="seller-loading" role="status" aria-label="Loading Seller Center">
+      <div className="seller-loading" role="status" aria-label={t('seller.loading')}>
         <span /><span /><span />
       </div>
     );
@@ -69,17 +71,17 @@ export default function SellerShell({ children, title, description, action }) {
 
   return (
     <div className="seller-layout">
-      <aside className="seller-sidebar" aria-label="Seller Center navigation">
+      <aside className="seller-sidebar" aria-label={t('seller.navLabel')}>
         <div className="seller-sidebar-brand">
           <span className="seller-brand-mark">S</span>
-          <div><strong>Seller Center</strong><small>Manage your business</small></div>
+          <div><strong>{t('nav.sellerCenter')}</strong><small>{t('seller.manageBusiness')}</small></div>
         </div>
         {(user.isSeller ? sections : sections.filter((section) => section.links.some((link) => link.href === '/seller/support')).map((section) => ({
           ...section,
           links: section.links.filter((link) => link.href === '/seller/support'),
         }))).map((section) => (
-          <div className="seller-nav-section" key={section.label}>
-            <p>{section.label}</p>
+          <div className="seller-nav-section" key={section.labelKey}>
+            <p>{t(section.labelKey)}</p>
             {section.links.map((link) => {
               const active = router.pathname === link.href
                 || (link.href === '/seller/products' && router.pathname.startsWith('/seller/products/'));
@@ -91,7 +93,7 @@ export default function SellerShell({ children, title, description, action }) {
                   aria-current={active ? 'page' : undefined}
                 >
                   <span className="seller-side-icon" aria-hidden="true">{link.icon}</span>
-                  {link.label}
+                  {t(link.labelKey)}
                 </Link>
               );
             })}
