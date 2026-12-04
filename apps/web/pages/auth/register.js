@@ -4,8 +4,10 @@ import Link from 'next/link';
 import AuthField from '../../components/AuthField';
 import { useAuth } from '../../lib/AuthContext';
 import { safeNextPath } from '../../lib/useRequireAuth';
+import { usePreferences } from '../../lib/PreferencesContext';
 
 export default function RegisterPage() {
+  const { t } = usePreferences();
   const { register } = useAuth();
   const router = useRouter();
   const [fullName, setFullName] = useState('');
@@ -22,7 +24,7 @@ export default function RegisterPage() {
       await register({ fullName, email, password });
       router.push(safeNextPath(router.query.next));
     } catch (err) {
-      setError(err?.response?.data?.error || 'Registration failed');
+      setError(err?.response?.data?.error || t('auth.registerFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -44,23 +46,23 @@ export default function RegisterPage() {
             <path d="M12 18v10" stroke="white" strokeOpacity=".38" strokeWidth="2" strokeLinecap="round" />
           </svg>
         </div>
-        <h1 id="create-account-title">Create your account</h1>
-        <p className="auth-subtitle">Join ShopWithMe and start shopping today.</p>
+        <h1 id="create-account-title">{t('auth.registerTitle')}</h1>
+        <p className="auth-subtitle">{t('auth.registerSubtitle')}</p>
 
         <form className="auth-form" onSubmit={handleSubmit}>
           <AuthField
-            label="Full name"
+            label={t('auth.fullName')}
             icon="name"
             type="text"
             name="fullName"
             autoComplete="name"
-            placeholder="Your full name"
+            placeholder={t('auth.fullNamePlaceholder')}
             value={fullName}
             onChange={(e) => setFullName(e.target.value)}
             required
           />
           <AuthField
-            label="Email"
+            label={t('auth.email')}
             icon="email"
             type="email"
             name="email"
@@ -71,12 +73,12 @@ export default function RegisterPage() {
             required
           />
           <AuthField
-            label="Password"
+            label={t('auth.password')}
             icon="password"
             type="password"
             name="password"
             autoComplete="new-password"
-            placeholder="Create a password"
+            placeholder={t('auth.newPasswordPlaceholder')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
@@ -86,14 +88,14 @@ export default function RegisterPage() {
             {submitting ? (
               <>
                 <span className="auth-spinner" aria-hidden="true" />
-                Creating account...
+                {t('auth.creatingAccount')}
               </>
-            ) : 'Create account'}
+            ) : t('auth.createAccount')}
           </button>
         </form>
 
         <p className="auth-switch">
-          Already have an account? <Link href="/auth/login">Log in</Link>
+          {t('auth.haveAccount')} <Link href="/auth/login">{t('auth.loginTitle')}</Link>
         </p>
         <div className="seller-note">
           <span className="seller-note-icon" aria-hidden="true">
@@ -102,7 +104,7 @@ export default function RegisterPage() {
               <path d="M8 21v-7h8v7M3.5 10 12 15l8.5-5" />
             </svg>
           </span>
-          <p>One account works for both buying and selling — turn on Seller mode anytime from your profile.</p>
+          <p>{t('auth.oneAccount')}</p>
         </div>
       </section>
     </div>

@@ -4,6 +4,7 @@ import StartupSkeleton from './StartupSkeleton';
 import { useRouter } from 'next/router';
 import { useAuth } from '../lib/AuthContext';
 import { api } from '../lib/api';
+import { usePreferences } from '../lib/PreferencesContext';
 
 const icons = {
   marketplace: (
@@ -114,17 +115,18 @@ function NavIcon({ name }) {
 export default function Layout({ children }) {
   const router = useRouter();
   const { user, loading, setMode } = useAuth();
+  const { t } = usePreferences();
   const [moreOpen, setMoreOpen] = useState(false);
   const moreMenuRef = useRef(null);
   const links = [
-    { href: '/', label: 'Marketplace', icon: 'marketplace' },
-    { href: '/cart', label: 'Cart', icon: 'cart' },
-    { href: '/orders', label: 'Orders', icon: 'orders' },
+    { href: '/', label: t('nav.marketplace'), icon: 'marketplace' },
+    { href: '/cart', label: t('nav.cart'), icon: 'cart' },
+    { href: '/orders', label: t('nav.orders'), icon: 'orders' },
   ];
   const moreLinks = user ? [
-    { href: '/refunds', label: 'Refunds', icon: 'refund' },
-    { href: '/warranties', label: 'Warranties', icon: 'warranty' },
-    { href: '/support', label: 'Support', icon: 'support' },
+    { href: '/refunds', label: t('nav.refunds'), icon: 'refund' },
+    { href: '/warranties', label: t('nav.warranties'), icon: 'warranty' },
+    { href: '/support', label: t('nav.support'), icon: 'support' },
   ] : [];
   const moreIsActive = moreLinks.some(({ href }) => router.pathname === href);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -176,7 +178,7 @@ export default function Layout({ children }) {
         </Link>
         {/* Brand only until the saved login is checked, so logged-out links don't flash. */}
         {!loading && (
-        <nav className="top-nav" aria-label="Primary navigation">
+        <nav className="top-nav" aria-label={t('nav.primary')}>
           {links.map(({ href, label, icon }) => (
             <Link
               key={href}
@@ -192,19 +194,19 @@ export default function Layout({ children }) {
               <button
                 className={`nav-link nav-more-button${moreIsActive ? ' is-active' : ''}`}
                 type="button"
-                aria-label="More navigation options"
+                aria-label={t('nav.moreOptions')}
                 aria-expanded={moreOpen}
                 aria-controls="primary-more-links"
                 onClick={() => setMoreOpen((open) => !open)}
               >
                 <NavIcon name="menu" />
-                <span>More</span>
+                <span>{t('nav.more')}</span>
                 <svg className="nav-more-chevron" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                   <path d="m4 6 4 4 4-4" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               </button>
               {moreOpen && (
-                <div className="nav-more-dropdown" id="primary-more-links" aria-label="More navigation">
+                <div className="nav-more-dropdown" id="primary-more-links" aria-label={t('nav.moreMenu')}>
                   {moreLinks.map(({ href, label, icon }) => (
                     <Link
                       key={href}
@@ -227,7 +229,7 @@ export default function Layout({ children }) {
               {user.isSeller && (
                 <Link href="/seller/dashboard" className={`nav-link${router.pathname.startsWith('/seller') ? ' is-active' : ''}`}>
                   <NavIcon name="dashboard" />
-                  <span>Seller Center</span>
+                  <span>{t('nav.sellerCenter')}</span>
                 </Link>
               )}
               {user.isSeller && (
@@ -237,32 +239,32 @@ export default function Layout({ children }) {
                   router.push(nextMode === 'seller' ? '/seller/dashboard' : '/');
                 }}>
                   <NavIcon name="switch" />
-                  <span>Switch to {router.pathname.startsWith('/seller') ? 'Buyer' : 'Seller'}</span>
+                  <span>{t(router.pathname.startsWith('/seller') ? 'nav.switchToBuyer' : 'nav.switchToSeller')}</span>
                 </button>
               )}
               <Link
                 href="/notifications"
                 className={`nav-link nav-bell nav-account-start${router.pathname === '/notifications' ? ' is-active' : ''}`}
                 aria-current={router.pathname === '/notifications' ? 'page' : undefined}
-                aria-label={`Notifications, ${unreadCount} unread`}
+                aria-label={t('nav.notificationsUnread', { count: unreadCount })}
               >
                 <NavIcon name="bell" />
                 {unreadCount > 0 && <span className="nav-badge" aria-hidden="true">{unreadCount > 9 ? '9+' : unreadCount}</span>}
               </Link>
               <Link href="/profile" className={`nav-link${router.pathname === '/profile' ? ' is-active' : ''}`}>
                 <NavIcon name="profile" />
-                <span>Profile</span>
+                <span>{t('nav.profile')}</span>
               </Link>
             </>
           ) : (
             <>
               <Link href="/auth/login" className={`nav-link nav-account-start${router.pathname === '/auth/login' ? ' is-active' : ''}`}>
                 <NavIcon name="login" />
-                <span>Log in</span>
+                <span>{t('nav.login')}</span>
               </Link>
               <Link href="/auth/register" className="nav-link signup-link">
                 <NavIcon name="signup" />
-                <span>Sign up</span>
+                <span>{t('nav.signup')}</span>
               </Link>
             </>
           )}

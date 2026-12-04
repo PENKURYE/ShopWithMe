@@ -2,10 +2,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api, assetUrl } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
-
-function formatStatus(status) {
-  return status.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
+import { usePreferences } from '../lib/PreferencesContext';
 
 function getImages(value) {
   if (Array.isArray(value)) return value;
@@ -19,6 +16,7 @@ function getImages(value) {
 
 export default function WarrantiesPage() {
   const { user, loading: authLoading } = useAuth();
+  const { t, statusLabel } = usePreferences();
   const [warranties, setWarranties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -36,7 +34,7 @@ export default function WarrantiesPage() {
     }
     api.myWarranties()
       .then(({ data }) => setWarranties(data.warranties))
-      .catch((requestError) => setError(requestError?.response?.data?.error || 'Could not load warranties.'))
+      .catch((requestError) => setError(requestError?.response?.data?.error || t('warranties.loadError')))
       .finally(() => setLoading(false));
   }, [authLoading, user]);
 
@@ -60,20 +58,20 @@ export default function WarrantiesPage() {
         try {
           await api.uploadSupportAttachments(data.claim.supportTicketId, formData);
         } catch (uploadError) {
-          setError(`Claim submitted, but evidence upload failed: ${uploadError?.response?.data?.error || 'please try again in the conversation.'}`);
+          setError(t('warranties.uploadFailed', { reason: uploadError?.response?.data?.error || t('support.retryInConversation') }));
         }
       }
       setEvidenceFiles([]);
-      setSuccess('Your warranty claim was submitted.');
+      setSuccess(t('warranties.submitted'));
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not submit your claim.');
+      setError(requestError?.response?.data?.error || t('warranties.submitError'));
     } finally {
       setSaving(false);
     }
   }
 
   async function cancelClaim(claimId) {
-    if (!window.confirm('Cancel this warranty claim?')) return;
+    if (!window.confirm(t('warranties.cancelConfirm'))) return;
     setError('');
     try {
       const { data } = await api.cancelWarrantyClaim(claimId);
@@ -82,26 +80,26 @@ export default function WarrantiesPage() {
         claims: warranty.claims.map((claim) => claim.id === claimId ? data.claim : claim),
       })));
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not cancel this claim.');
+      setError(requestError?.response?.data?.error || t('warranties.cancelError'));
     }
   }
 
   if (authLoading || loading) {
-    return <div className="commerce-page"><div className="utility-empty-state" role="status">Loading your warranties…</div></div>;
+    return <div className="commerce-page"><div className="utility-empty-state" role="status">{t('warranties.loading')}</div></div>;
   }
 
   return (
     <div className="commerce-page warranty-page">
       <header className="commerce-page-heading">
         <span className="commerce-heading-icon" aria-hidden="true">◇</span>
-        <div><p className="commerce-eyebrow">AFTER-SALES CARE</p><h1>My Warranties</h1><p className="commerce-heading-copy">Coverage and claim updates for your purchases.</p></div>
+        <div><p className="commerce-eyebrow">{t('warranties.eyebrow')}</p><h1>{t('warranties.title')}</h1><p className="commerce-heading-copy">{t('warranties.subtitle')}</p></div>
       </header>
       {error && <p className="commerce-error" role="alert">{error}</p>}
       {success && <p className="order-success-message" role="status">{success}</p>}
       {!user ? (
-        <section className="commerce-panel utility-empty-state"><h2>Sign in to view your warranties</h2><Link className="utility-action-link" href="/auth/login">Log in</Link></section>
+        <section className="commerce-panel utility-empty-state"><h2>{t('warranties.signIn')}</h2><Link className="utility-action-link" href="/auth/login">{t('nav.login')}</Link></section>
       ) : warranties.length === 0 ? (
-        <section className="commerce-panel utility-empty-state"><h2>No warranties yet</h2><p>Eligible warranty coverage will appear here after purchase.</p><Link className="utility-action-link" href="/">Explore Marketplace</Link></section>
+        <section className="commerce-panel utility-empty-state"><h2>{t('warranties.none')}</h2><p>{t('warranties.noneHint')}</p><Link className="utility-action-link" href="/">{t('orders.explore')}</Link></section>
       ) : (
         <div className="warranty-list">
           {warranties.map((warranty) => {
@@ -112,29 +110,29 @@ export default function WarrantiesPage() {
               <article className="commerce-panel warranty-card" key={warranty.id}>
                 <div className="warranty-product">
                   {image ? <img src={assetUrl(image)} alt="" /> : <span aria-hidden="true">◇</span>}
-                  <div><p className="commerce-eyebrow">{warranty.type} WARRANTY</p><h2>{warranty.product.title}</h2><p>Order #{warranty.orderItem.order.id.slice(0, 8).toUpperCase()}</p></div>
-                  <span className={`warranty-badge ${expired ? 'is-expired' : 'is-active'}`}>{expired ? 'Expired' : 'Active'}</span>
+                  <div><p className="commerce-eyebrow">{t('warranties.typeHeading', { type: t(`warranty.type.${warranty.type.toLowerCase()}`) })}</p><h2>{warranty.product.title}</h2><p>{t('warranties.order', { id: warranty.orderItem.order.id.slice(0, 8).toUpperCase() })}</p></div>
+                  <span className={`warranty-badge ${expired ? 'is-expired' : 'is-active'}`}>{statusLabel(expired ? 'EXPIRED' : 'ACTIVE')}</span>
                 </div>
                 <div className="warranty-dates">
-                  <div><span>Purchased</span><strong>{new Date(warranty.orderItem.order.createdAt).toLocaleDateString()}</strong></div>
-                  <div><span>Coverage starts</span><strong>{new Date(warranty.startsAt).toLocaleDateString()}</strong></div>
-                  <div><span>Expires</span><strong>{new Date(warranty.expiresAt).toLocaleDateString()}</strong></div>
-                  <div><span>Duration</span><strong>{warranty.durationValue} {warranty.durationUnit.toLowerCase()}</strong></div>
+                  <div><span>{t('warranties.purchased')}</span><strong>{new Date(warranty.orderItem.order.createdAt).toLocaleDateString()}</strong></div>
+                  <div><span>{t('warranties.starts')}</span><strong>{new Date(warranty.startsAt).toLocaleDateString()}</strong></div>
+                  <div><span>{t('warranties.expires')}</span><strong>{new Date(warranty.expiresAt).toLocaleDateString()}</strong></div>
+                  <div><span>{t('warranties.duration')}</span><strong>{t('warranties.durationValue', { count: warranty.durationValue, unit: t(`warranty.unit.${warranty.durationUnit.toLowerCase()}`) })}</strong></div>
                 </div>
                 <details className="warranty-terms">
-                  <summary>View warranty terms</summary>
-                  <p><strong>Coverage:</strong> {warranty.coverage}</p>
-                  {warranty.exclusions && <p><strong>Exclusions:</strong> {warranty.exclusions}</p>}
+                  <summary>{t('warranties.viewTerms')}</summary>
+                  <p><strong>{t('warranties.coverage')}</strong> {warranty.coverage}</p>
+                  {warranty.exclusions && <p><strong>{t('warranties.exclusions')}</strong> {warranty.exclusions}</p>}
                 </details>
                 {warranty.claims?.length > 0 && (
                   <div className="warranty-claim-history">
-                    <h3>Claim history</h3>
+                    <h3>{t('warranties.claimHistory')}</h3>
                     {warranty.claims.map((claim) => (
                       <div className="warranty-claim-row" key={claim.id}>
-                        <span className={`warranty-status warranty-status--${claim.status.toLowerCase()}`}>{formatStatus(claim.status)}</span>
+                        <span className={`warranty-status warranty-status--${claim.status.toLowerCase()}`}>{statusLabel(claim.status)}</span>
                         <span>{new Date(claim.createdAt).toLocaleDateString()}</span>
-                        {claim.supportTicketId && <Link href={`/support?ticket=${claim.supportTicketId}`}>Open conversation</Link>}
-                        {claim.status === 'SUBMITTED' && <button className="warranty-cancel-button" type="button" onClick={() => cancelClaim(claim.id)}>Cancel</button>}
+                        {claim.supportTicketId && <Link href={`/support?ticket=${claim.supportTicketId}`}>{t('support.openConversation')}</Link>}
+                        {claim.status === 'SUBMITTED' && <button className="warranty-cancel-button" type="button" onClick={() => cancelClaim(claim.id)}>{t('common.cancel')}</button>}
                       </div>
                     ))}
                   </div>
@@ -142,19 +140,19 @@ export default function WarrantiesPage() {
                 {!expired && !activeClaim && (
                   claimingId === warranty.id ? (
                     <form className="warranty-claim-form" onSubmit={submitClaim}>
-                      <label className="seller-field">Describe the issue
+                      <label className="seller-field">{t('warranties.describe')}
                         <textarea value={problem} onChange={(event) => setProblem(event.target.value)} maxLength={5000} rows={4} required />
                       </label>
-                      <label className="support-file-picker">Attach images or PDF<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple onChange={(event) => setEvidenceFiles(Array.from(event.target.files || []))} /></label>
-                      {evidenceFiles.length > 0 && <span className="support-muted">{evidenceFiles.length} file(s) selected</span>}
+                      <label className="support-file-picker">{t('support.attach')}<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple onChange={(event) => setEvidenceFiles(Array.from(event.target.files || []))} /></label>
+                      {evidenceFiles.length > 0 && <span className="support-muted">{t('support.filesSelected', { count: evidenceFiles.length })}</span>}
                       <div className="warranty-form-actions">
-                        <button className="seller-button seller-button--primary" disabled={saving}>{saving ? 'Submitting…' : 'Submit claim'}</button>
-                        <button className="seller-button seller-button--quiet" type="button" onClick={() => { setClaimingId(''); setProblem(''); }}>Cancel</button>
+                        <button className="seller-button seller-button--primary" disabled={saving}>{saving ? t('common.submitting') : t('warranties.submitClaim')}</button>
+                        <button className="seller-button seller-button--quiet" type="button" onClick={() => { setClaimingId(''); setProblem(''); }}>{t('common.cancel')}</button>
                       </div>
                     </form>
-                  ) : <button className="seller-button seller-button--primary" type="button" onClick={() => setClaimingId(warranty.id)}>Submit a warranty claim</button>
+                  ) : <button className="seller-button seller-button--primary" type="button" onClick={() => setClaimingId(warranty.id)}>{t('warranties.startClaim')}</button>
                 )}
-                {activeClaim && <p className="warranty-note">You have an active claim for this warranty.</p>}
+                {activeClaim && <p className="warranty-note">{t('warranties.activeClaim')}</p>}
               </article>
             );
           })}

@@ -6022,3 +6022,32 @@ textarea:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .skeleton { animation: none; }
 }
+
+/* Khmer: stacked vowels and subscripts need a Khmer font and taller lines; uppercase/letter-spacing don't apply. */
+html:lang(km) body,
+html:lang(km) button,
+html:lang(km) input,
+html:lang(km) select,
+html:lang(km) textarea {
+  font-family: var(--font-khmer), "Khmer UI", "Khmer Sangam MN", Inter, "Segoe UI", Arial, sans-serif;
+}
+
+html:lang(km) body {
+  line-height: 1.6;
+}
+
+html:lang(km) h1,
+html:lang(km) h2,
+html:lang(km) h3 {
+  line-height: 1.5;
+}
+
+html:lang(km) .product-category,
+html:lang(km) .product-featured-pill {
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.pref-row + .pref-row {
+  margin-top: 14px;
+}

@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { usePreferences } from '../lib/PreferencesContext';
 
 const icons = {
   name: (
@@ -22,6 +23,7 @@ const icons = {
 };
 
 export default function AuthField({ label, icon, id, type, ...inputProps }) {
+  const { t } = usePreferences();
   const generatedId = useId();
   const inputId = id || generatedId;
   const isPassword = type === 'password';
@@ -39,7 +41,7 @@ export default function AuthField({ label, icon, id, type, ...inputProps }) {
           <button
             className="auth-password-toggle"
             type="button"
-            aria-label={passwordVisible ? 'Hide password' : 'Show password'}
+            aria-label={t(passwordVisible ? 'auth.hidePassword' : 'auth.showPassword')}
             aria-pressed={passwordVisible}
             aria-controls={inputId}
             disabled={inputProps.disabled}
