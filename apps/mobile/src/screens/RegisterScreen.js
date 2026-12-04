@@ -27,7 +27,7 @@ export default function RegisterScreen() {
   }
 
   return (
-    <Screen scroll contentContainerStyle={styles.center}>
+    <Screen scroll keepBottomVisible contentContainerStyle={styles.center}>
       <GlassCard style={styles.card} padding={24}>
         <View style={styles.mark}>
           <Icon name="bag" size={39} color={colors.blue} />

@@ -1,28 +1,54 @@
-import React from 'react';
-import { View, ScrollView, StyleSheet } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { View, ScrollView, StyleSheet, KeyboardAvoidingView, Keyboard, Platform } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Defs, RadialGradient, Stop, Ellipse } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors, gradients } from '../theme';
 
-export default function Screen({ children, scroll = false, padded = true, safeTop = false, style, contentContainerStyle, refreshControl }) {
+// keepBottomVisible: for short forms whose submit button sits at the bottom (Login). The scroll area shrinks to the
+// space above the keyboard and scrolls to the end, instead of only revealing the focused field.
+export default function Screen({ children, scroll = false, padded = true, safeTop = false, style, contentContainerStyle, refreshControl, keepBottomVisible = false }) {
   const insets = useSafeAreaInsets();
   const pad = [padded && styles.padded, safeTop && { paddingTop: insets.top + 12 }];
+  const scrollRef = useRef(null);
+  const rootRef = useRef(null);
+  // KeyboardAvoidingView measures itself relative to its parent; under a navigation header it needs that header's height.
+  const [windowTop, setWindowTop] = useState(0);
+
+  useEffect(() => {
+    if (!keepBottomVisible) return undefined;
+    const subscription = Keyboard.addListener('keyboardDidShow', () => scrollRef.current?.scrollToEnd({ animated: true }));
+    return () => subscription.remove();
+  }, [keepBottomVisible]);
+
+  const scrollView = scroll ? (
+    <ScrollView
+      ref={scrollRef}
+      style={styles.fill}
+      contentContainerStyle={[pad, contentContainerStyle]}
+      keyboardShouldPersistTaps="handled"
+      automaticallyAdjustKeyboardInsets={!keepBottomVisible}
+      refreshControl={refreshControl}
+    >
+      {children}
+    </ScrollView>
+  ) : null;
 
   return (
-    <View style={[styles.root, style]}>
+    <View
+      ref={rootRef}
+      style={[styles.root, style]}
+      onLayout={keepBottomVisible ? () => rootRef.current?.measureInWindow((x, y) => setWindowTop(y)) : undefined}
+    >
       <LinearGradient colors={gradients.background} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
       <Glows />
-      {scroll ? (
-        <ScrollView
-          style={styles.fill}
-          contentContainerStyle={[pad, contentContainerStyle]}
-          keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets
-          refreshControl={refreshControl}
-        >
-          {children}
-        </ScrollView>
+      {scroll && keepBottomVisible ? (
+        // shortcut: iOS only; Android relies on the window resizing for the keyboard. Add behavior there if it overlaps on a device.
+        <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={windowTop}>
+          {scrollView}
+        </KeyboardAvoidingView>
+      ) : scroll ? (
+        scrollView
       ) : (
         <View style={[styles.fill, pad, contentContainerStyle]}>{children}</View>
       )}

@@ -26,7 +26,7 @@ export default function LoginScreen({ navigation }) {
   }
 
   return (
-    <Screen scroll safeTop contentContainerStyle={styles.center}>
+    <Screen scroll safeTop keepBottomVisible contentContainerStyle={styles.center}>
       <GlassCard style={styles.card} padding={24}>
         <View style={styles.mark}>
           <Icon name="bag" size={39} color={colors.blue} />
