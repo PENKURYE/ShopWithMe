@@ -9,14 +9,13 @@ import Icon from '../components/Icon';
 import Chips from '../components/Chips';
 import Button from '../components/Button';
 import RangeSlider from '../components/RangeSlider';
-import * as SecureStore from 'expo-secure-store';
+import { usePreferences } from '../context/PreferencesContext';
 import { colors, radii, shadow, type } from '../theme';
 import {
-  CATEGORY_OPTIONS, PRICE_OPTIONS, SORT_OPTIONS, DEFAULT_FILTERS, PRICE_SLIDER_MAX, PRICE_SLIDER_STEP, VIEW_MODES,
+  CATEGORY_OPTIONS, PRICE_OPTIONS, SORT_OPTIONS, DEFAULT_FILTERS, PRICE_SLIDER_MAX, PRICE_SLIDER_STEP,
   formatBudget, filterProducts, sortProducts, activeFilterCount, splitFeatured,
 } from '@shopwithme/shared';
 
-const VIEW_STORAGE_KEY = 'swm_view';
 const VIEW_OPTIONS = [
   { value: 'grid', icon: 'marketplace', label: 'Grid view' },
   { value: 'featured', icon: 'featured', label: 'Featured view' },
@@ -144,18 +143,7 @@ export default function MarketplaceScreen({ navigation }) {
   const [sort, setSort] = useState('newest');
   const [filterOpen, setFilterOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
-  const [view, setView] = useState('grid');
-
-  useEffect(() => {
-    SecureStore.getItemAsync(VIEW_STORAGE_KEY)
-      .then((saved) => { if (VIEW_MODES.includes(saved)) setView(saved); })
-      .catch(() => {}); // Unreadable storage: keep the default view.
-  }, []);
-
-  function changeView(next) {
-    setView(next);
-    SecureStore.setItemAsync(VIEW_STORAGE_KEY, next).catch(() => {}); // The choice still applies this session.
-  }
+  const { viewMode: view, setViewMode: changeView } = usePreferences();
 
   const load = useCallback(async (q = '') => {
     setError('');

@@ -27,8 +27,43 @@ const colors = {
   glowPink: 'rgba(242,222,234,0.38)',
   tabBar: 'rgba(255,255,255,0.92)',
   skeleton: 'rgba(104,114,143,0.12)',
-  white: '#ffffff',
+  white: '#ffffff', // text/icons on blue fills; stays white in dark mode
+  surface: '#ffffff', // solid boxes (slider thumb, value pills); navy in dark mode
   shadow: 'rgb(61,75,125)',
+};
+
+// Dark values follow apps/web's generated dark theme (scripts/dark-palette.js) so both apps look alike.
+const darkColors = {
+  ink: '#e6eaf7',
+  heading: '#e8ecf8',
+  muted: '#a3acc6',
+  label: '#c9d0e4',
+  iconMuted: '#8a93ad',
+  blue: '#7096ff',
+  blueSoft: 'rgba(112,150,255,0.16)',
+  category: '#8fa6ef',
+  quietText: '#c3cae0',
+  quietFill: 'rgba(255,255,255,0.06)',
+  quietBorder: 'rgba(255,255,255,0.1)',
+  error: '#f08a9b',
+  errorFill: 'rgba(240,138,155,0.12)',
+  errorBorder: 'rgba(240,138,155,0.24)',
+  success: '#6fd3a6',
+  successFill: 'rgba(111,211,166,0.12)',
+  successBorder: 'rgba(111,211,166,0.24)',
+  glassFill: 'rgba(24,31,54,0.72)',
+  glassBorder: 'rgba(255,255,255,0.09)',
+  inputFill: 'rgba(13,18,34,0.6)',
+  inputBorder: 'rgba(255,255,255,0.12)',
+  placeholderIcon: 'rgba(140,165,240,0.55)',
+  glowBlue: 'rgba(60,80,170,0.35)',
+  glowBlueSoft: 'rgba(70,90,180,0.28)',
+  glowPink: 'rgba(150,80,120,0.16)',
+  tabBar: 'rgba(16,21,38,0.96)',
+  skeleton: 'rgba(255,255,255,0.08)',
+  white: '#ffffff',
+  surface: '#1a2140',
+  shadow: 'rgb(0,0,0)',
 };
 
 const gradients = {
@@ -36,6 +71,15 @@ const gradients = {
   primary: ['#5686ff', '#3262f4'],
   imageArea: ['rgba(226,232,255,0.74)', 'rgba(255,245,239,0.74)'],
 };
+
+const darkGradients = {
+  background: ['#0b1020', '#0e1428', '#0b1020'],
+  primary: ['#5686ff', '#3262f4'],
+  imageArea: ['rgba(40,52,95,0.6)', 'rgba(62,46,64,0.5)'],
+};
+
+const palettes = { light: colors, dark: darkColors };
+const gradientSets = { light: gradients, dark: darkGradients };
 
 const radii = { pill: 999, button: 13, input: 14, card: 19, panel: 24 };
 
@@ -70,4 +114,4 @@ function statusTone(status) {
   return STATUS_TONES[String(status || '').toUpperCase()] || NEUTRAL_TONE;
 }
 
-module.exports = { colors, gradients, radii, shadow, type, statusTone };
+module.exports = { colors, gradients, palettes, gradientSets, radii, shadow, type, statusTone };

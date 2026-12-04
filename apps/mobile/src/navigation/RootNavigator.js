@@ -1,5 +1,5 @@
-import React from 'react';
-import { NavigationContainer, DefaultTheme } from '@react-navigation/native';
+import React, { useMemo } from 'react';
+import { NavigationContainer, DefaultTheme, DarkTheme } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
 import LoginScreen from '../screens/LoginScreen';
@@ -8,19 +8,22 @@ import BuyerTabs from './BuyerTabs';
 import StartupSkeleton from '../components/StartupSkeleton';
 import SellerTabs from './SellerTabs';
 import { headerOptions } from './navStyles';
-import { colors } from '../theme';
-
-const NAV_THEME = { ...DefaultTheme, colors: { ...DefaultTheme.colors, background: 'transparent', primary: colors.blue, text: colors.ink } };
+import { usePreferences } from '../context/PreferencesContext';
 
 const Stack = createNativeStackNavigator();
 
 export default function RootNavigator() {
   const { user, mode, loading } = useAuth();
+  const { theme, colors } = usePreferences();
+  const navTheme = useMemo(() => {
+    const base = theme === 'dark' ? DarkTheme : DefaultTheme;
+    return { ...base, colors: { ...base.colors, background: 'transparent', primary: colors.blue, text: colors.ink } };
+  }, [theme, colors]);
 
   if (loading) return <StartupSkeleton />;
 
   return (
-    <NavigationContainer theme={NAV_THEME}>
+    <NavigationContainer theme={navTheme}>
       {!user ? (
         <Stack.Navigator screenOptions={headerOptions}>
           <Stack.Screen name="Login" component={LoginScreen} options={{ title: 'Log in', headerShown: false }} />

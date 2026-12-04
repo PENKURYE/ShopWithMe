@@ -17,3 +17,9 @@ test('statusTone is case-insensitive and neutral for unknown values', () => {
   assert.deepEqual(statusTone(undefined), neutral);
   assert.deepEqual(statusTone(''), neutral);
 });
+
+test('dark palette and gradients define exactly the same names as light', () => {
+  const { palettes, gradientSets } = require('../src/theme');
+  assert.deepEqual(Object.keys(palettes.dark).sort(), Object.keys(palettes.light).sort());
+  assert.deepEqual(Object.keys(gradientSets.dark).sort(), Object.keys(gradientSets.light).sort());
+});

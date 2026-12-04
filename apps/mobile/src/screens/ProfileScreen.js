@@ -9,6 +9,8 @@ import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
+import Chips from '../components/Chips';
+import { usePreferences } from '../context/PreferencesContext';
 import { colors, radii, type } from '../theme';
 
 const emptyAddress = { label: 'Home', line1: '', line2: '', city: '', state: '', country: '', zip: '' };
@@ -250,6 +252,23 @@ function OrderSupport({ navigation }) {
   );
 }
 
+const appearanceOptions = [
+  { value: 'system', label: 'Device' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
+function Preferences() {
+  const { themeMode, setThemeMode } = usePreferences();
+  return (
+    <GlassCard style={styles.section} padding={16}>
+      <Text style={styles.sectionTitle}>Preferences</Text>
+      <Text style={[type.small, styles.preferencesHint]}>Saved on this phone.</Text>
+      <Chips label="Appearance" options={appearanceOptions} value={themeMode} onChange={setThemeMode} />
+    </GlassCard>
+  );
+}
+
 export default function ProfileScreen({ navigation }) {
   const { user, mode, setMode, logout, refreshAfterBecomingSeller } = useAuth();
   const [showStoreSetup, setShowStoreSetup] = useState(false);
@@ -277,6 +296,7 @@ export default function ProfileScreen({ navigation }) {
       {/* Support screens live in the buyer Profile stack only; mirrors RootNavigator's SellerTabs check. */}
       {!(mode === 'seller' && user?.isSeller) && <OrderSupport navigation={navigation} />}
       <AddressBook />
+      <Preferences />
 
       <Button title="Log out" icon="logout" variant="danger" style={styles.logout} onPress={() => Alert.alert('Log out', 'Log out of ShopWithMe?', [
         { text: 'Cancel', style: 'cancel' },
@@ -298,6 +318,7 @@ const styles = StyleSheet.create({
   email: { ...type.small, marginTop: 2 },
   section: { marginBottom: 24 },
   sectionTitle: { ...type.cardTitle, fontSize: 18, marginBottom: 4 },
+  preferencesHint: { marginBottom: 12 },
   sectionHint: { ...type.small, fontSize: 13, marginBottom: 12 },
   supportRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10 },
   supportRowBorder: { borderTopWidth: 1, borderTopColor: colors.inputBorder },
