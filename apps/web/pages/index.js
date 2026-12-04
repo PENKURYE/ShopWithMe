@@ -3,8 +3,10 @@ import Link from 'next/link';
 import GlassSelect from '../components/GlassSelect';
 import { api, assetUrl } from '../lib/api';
 import {
-  PRICE_OPTIONS, PRICE_SLIDER_MAX, PRICE_SLIDER_STEP, formatBudget, filterProducts, sortProducts,
+  PRICE_OPTIONS, PRICE_SLIDER_MAX, PRICE_SLIDER_STEP, VIEW_MODES, formatBudget, filterProducts, sortProducts, splitFeatured,
 } from '@shopwithme/shared';
+
+const VIEW_STORAGE_KEY = 'swm.view';
 
 const categoryFilters = [
   { value: 'all', label: 'All Products', icon: 'all' },
@@ -103,6 +105,84 @@ function EmptyCartIllustration() {
   );
 }
 
+const viewOptions = [
+  { value: 'grid', label: 'Grid view' },
+  { value: 'featured', label: 'Featured view' },
+  { value: 'list', label: 'List view' },
+];
+
+function ViewIcon({ name }) {
+  if (name === 'featured') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="11" height="16" rx="2" />
+        <rect x="16.5" y="4" width="4.5" height="7" rx="1.5" />
+        <rect x="16.5" y="13" width="4.5" height="7" rx="1.5" />
+      </svg>
+    );
+  }
+  if (name === 'list') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="4.5" width="5" height="5" rx="1.2" />
+        <rect x="3" y="14.5" width="5" height="5" rx="1.2" />
+        <path d="M11 7h10M11 17h10" />
+      </svg>
+    );
+  }
+  return <CategoryIcon name="all" />;
+}
+
+// variant: 'grid' (vertical card), 'hero' (Featured find), 'row' (image left), 'list' (compact row, price right).
+function ProductCard({ product, variant }) {
+  return (
+    <Link href={`/products/${product.id}`} className={`product-card product-card--${variant}`}>
+      <div className="product-image">
+        {variant === 'hero' && <span className="product-featured-pill">Featured find</span>}
+        {product.images?.[0] ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={assetUrl(product.images[0])} alt={product.title} />
+        ) : (
+          <span className="product-image-placeholder" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <rect x="3" y="4" width="18" height="16" rx="3" />
+              <circle cx="9" cy="10" r="1.5" />
+              <path d="m21 15-5-5L5 20" />
+            </svg>
+          </span>
+        )}
+      </div>
+      <div className="product-copy">
+        {product.category?.name && <span className="product-category">{product.category.name}</span>}
+        <h2>{product.title}</h2>
+        <p className="product-seller">{product.seller?.sellerProfile?.storeName || product.seller?.fullName}</p>
+        <p className="product-price">${Number(product.price).toFixed(2)}</p>
+      </div>
+    </Link>
+  );
+}
+
+function FeaturedProducts({ products }) {
+  const { hero, side, rest } = splitFeatured(products);
+  return (
+    <div className="product-featured">
+      <div className={`product-featured-top${side.length ? '' : ' is-single'}`}>
+        <ProductCard product={hero} variant="hero" />
+        {side.length > 0 && (
+          <div className="product-featured-side">
+            {side.map((product) => <ProductCard key={product.id} product={product} variant="row" />)}
+          </div>
+        )}
+      </div>
+      {rest.length > 0 && (
+        <div className="product-featured-rest">
+          {rest.map((product) => <ProductCard key={product.id} product={product} variant="row" />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Home() {
   const [products, setProducts] = useState([]);
   const [query, setQuery] = useState('');
@@ -113,6 +193,26 @@ export default function Home() {
   const [customRange, setCustomRange] = useState({ min: 0, max: PRICE_SLIDER_MAX });
   const [draftRange, setDraftRange] = useState({ min: 0, max: PRICE_SLIDER_MAX });
   const [budgetOpen, setBudgetOpen] = useState(false);
+  const [view, setView] = useState('grid');
+
+  // Saved view loads after the first render so server and browser HTML match (no hydration warning).
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(VIEW_STORAGE_KEY);
+      if (VIEW_MODES.includes(saved)) setView(saved);
+    } catch {
+      // Storage blocked (private mode): keep the default view.
+    }
+  }, []);
+
+  function changeView(next) {
+    setView(next);
+    try {
+      window.localStorage.setItem(VIEW_STORAGE_KEY, next);
+    } catch {
+      // Storage blocked: the choice still applies for this visit.
+    }
+  }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
@@ -374,6 +474,26 @@ export default function Home() {
               { value: 'price-high', label: 'Price: High to Low' },
             ]}
           />
+          <div className="view-switcher" role="radiogroup" aria-label="Product view">
+            {viewOptions.map((option) => (
+              <label
+                key={option.value}
+                className={`view-switcher-option${view === option.value ? ' is-selected' : ''}`}
+                title={option.label}
+              >
+                <input
+                  className="sr-only"
+                  type="radio"
+                  name="marketplace-view"
+                  value={option.value}
+                  checked={view === option.value}
+                  onChange={() => changeView(option.value)}
+                />
+                <ViewIcon name={option.value} />
+                <span className="sr-only">{option.label}</span>
+              </label>
+            ))}
+          </div>
         </div>
 
         <dialog
@@ -443,32 +563,15 @@ export default function Home() {
         ) : loading ? (
           <div className="marketplace-message" role="status">Finding your next favorite thing...</div>
         ) : visibleProducts.length ? (
-          <div className="product-grid">
-            {visibleProducts.map((product) => (
-              <Link key={product.id} href={`/products/${product.id}`} className="product-card">
-                <div className="product-image">
-                  {product.images?.[0] ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={assetUrl(product.images[0])} alt={product.title} />
-                  ) : (
-                    <span className="product-image-placeholder" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                        <rect x="3" y="4" width="18" height="16" rx="3" />
-                        <circle cx="9" cy="10" r="1.5" />
-                        <path d="m21 15-5-5L5 20" />
-                      </svg>
-                    </span>
-                  )}
-                </div>
-                <div className="product-copy">
-                  {product.category?.name && <span className="product-category">{product.category.name}</span>}
-                  <h2>{product.title}</h2>
-                  <p className="product-seller">{product.seller?.sellerProfile?.storeName || product.seller?.fullName}</p>
-                  <p className="product-price">${Number(product.price).toFixed(2)}</p>
-                </div>
-              </Link>
-            ))}
-          </div>
+          view === 'featured' ? (
+            <FeaturedProducts products={visibleProducts} />
+          ) : (
+            <div className={view === 'list' ? 'product-list' : 'product-grid'}>
+              {visibleProducts.map((product) => (
+                <ProductCard key={product.id} product={product} variant={view === 'list' ? 'list' : 'grid'} />
+              ))}
+            </div>
+          )
         ) : (
           <div className="empty-state" role="status">
             <EmptyCartIllustration />
