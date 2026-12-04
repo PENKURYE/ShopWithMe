@@ -10,6 +10,28 @@ const categoryFilters = [
   { value: 'Home & Living', label: 'Home & Living', icon: 'home' },
 ];
 
+const priceRanges = [
+  { value: 'any', label: 'Any price', min: 0, max: Infinity },
+  { value: 'under-25', label: 'Under $25', min: 0, max: 25 },
+  { value: '25-100', label: '$25 – $100', min: 25, max: 100 },
+  { value: '100-500', label: '$100 – $500', min: 100, max: 500 },
+  { value: 'over-500', label: '$500 & up', min: 500, max: Infinity },
+  { value: 'custom', label: 'Custom range' },
+];
+
+// The slider tops out at this value, which means "no upper limit" ($500+).
+const PRICE_SLIDER_MAX = 500;
+const PRICE_SLIDER_STEP = 5;
+const priceScale = [0, 125, 250, PRICE_SLIDER_MAX];
+
+function inCustomRange(price, { min, max }) {
+  return price >= min && (max >= PRICE_SLIDER_MAX || price <= max);
+}
+
+function formatBudget(value) {
+  return value >= PRICE_SLIDER_MAX ? `$${PRICE_SLIDER_MAX}+` : `$${value}`;
+}
+
 function SearchIcon() {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true">
@@ -103,6 +125,11 @@ export default function Home() {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState('all');
   const [sort, setSort] = useState('newest');
+  const [priceRange, setPriceRange] = useState('any');
+  // Applied range filters the grid; the draft follows the slider until "Show N products".
+  const [customRange, setCustomRange] = useState({ min: 0, max: PRICE_SLIDER_MAX });
+  const [draftRange, setDraftRange] = useState({ min: 0, max: PRICE_SLIDER_MAX });
+  const [budgetOpen, setBudgetOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
@@ -110,6 +137,15 @@ export default function Home() {
   const categoryFilterRef = useRef(null);
   const categoryTriggerRef = useRef(null);
   const categoryOptionRefs = useRef([]);
+  const budgetDialogRef = useRef(null);
+
+  // Native modal dialog gives us the backdrop, Esc-to-close, focus trap and focus return for free.
+  useEffect(() => {
+    const dialog = budgetDialogRef.current;
+    if (!dialog) return;
+    if (budgetOpen && !dialog.open) dialog.showModal();
+    if (!budgetOpen && dialog.open) dialog.close();
+  }, [budgetOpen]);
 
   const loadProducts = useCallback(async (searchTerm = '') => {
     setLoading(true);
@@ -151,16 +187,65 @@ export default function Home() {
   }, [categoryMenuOpen, activeCategoryIndex]);
 
   const visibleProducts = useMemo(() => {
-    const filtered = products.filter((product) => category === 'all' || product.category?.name === category);
+    const inPriceRange = (price) => {
+      if (priceRange === 'custom') return inCustomRange(price, customRange);
+      const { min, max } = priceRanges.find((range) => range.value === priceRange);
+      // Preset lower bound inclusive, upper exclusive, so $25 lands in exactly one bucket.
+      return price >= min && price < max;
+    };
+    const filtered = products.filter((product) => (
+      (category === 'all' || product.category?.name === category) && inPriceRange(Number(product.price))
+    ));
     if (sort === 'price-low') return [...filtered].sort((a, b) => Number(a.price) - Number(b.price));
     if (sort === 'price-high') return [...filtered].sort((a, b) => Number(b.price) - Number(a.price));
     if (sort === 'newest') return [...filtered].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
     return filtered;
-  }, [products, category, sort]);
+  }, [products, category, priceRange, customRange, sort]);
+
+  const draftCount = useMemo(() => products.filter((product) => (
+    (category === 'all' || product.category?.name === category)
+    && inCustomRange(Number(product.price), draftRange)
+  )).length, [products, category, draftRange]);
+
+  // Each handle is clamped against the other so min never passes max.
+  function setDraftMin(value) {
+    const min = Math.max(0, Number(value) || 0);
+    setDraftRange((range) => ({ ...range, min: Math.min(min, range.max) }));
+  }
+
+  function setDraftMax(value) {
+    const max = Math.min(PRICE_SLIDER_MAX, Number(value) || 0);
+    setDraftRange((range) => ({ ...range, max: Math.max(max, range.min) }));
+  }
+
+  // "Custom range" only becomes the active filter on OK; until then the previous range stays applied.
+  function handlePriceRangeChange(value) {
+    if (value === 'custom') {
+      setDraftRange(customRange);
+      setBudgetOpen(true);
+      return;
+    }
+    setPriceRange(value);
+    setBudgetOpen(false);
+  }
+
+  function applyBudget() {
+    setCustomRange(draftRange);
+    setPriceRange('custom');
+    setBudgetOpen(false);
+  }
+
+  const priceRangeOptions = priceRanges.map((range) => (
+    range.value === 'custom' && priceRange === 'custom'
+      ? { ...range, label: `${formatBudget(customRange.min)} – ${formatBudget(customRange.max)}` }
+      : range
+  ));
 
   function handleSearch(event) {
     event.preventDefault();
     setCategory('all');
+    setPriceRange('any');
+    setBudgetOpen(false);
     loadProducts(query.trim());
   }
 
@@ -262,7 +347,7 @@ export default function Home() {
               aria-controls="marketplace-category-menu"
               onClick={toggleCategoryMenu}
             >
-              <span className="category-filter-trigger-icon"><CategoryIcon name="all" /></span>
+              <span className="category-filter-trigger-icon"><CategoryIcon name={selectedCategory.icon} /></span>
               <span className="category-filter-trigger-label">{selectedCategory.label}</span>
               <ChevronIcon className={`category-filter-chevron${categoryMenuOpen ? ' is-open' : ''}`} />
             </button>
@@ -296,6 +381,14 @@ export default function Home() {
             </div>
           </div>
           <GlassSelect
+            className="marketplace-sort-select marketplace-price-select"
+            label="Filter by price"
+            icon="price"
+            value={priceRange}
+            onChange={handlePriceRangeChange}
+            options={priceRangeOptions}
+          />
+          <GlassSelect
             className="marketplace-sort-select"
             label="Sort products"
             icon="sort"
@@ -308,6 +401,68 @@ export default function Home() {
             ]}
           />
         </div>
+
+        <dialog
+          ref={budgetDialogRef}
+          className="budget-dialog"
+          aria-labelledby="budget-panel-title"
+          onClose={() => setBudgetOpen(false)}
+          // The dialog box has no padding, so a click whose target is the dialog itself landed on the backdrop.
+          onClick={(event) => { if (event.target === event.currentTarget) setBudgetOpen(false); }}
+        >
+          <div className="budget-panel">
+            <p className="budget-panel-title" id="budget-panel-title">Set your budget</p>
+            <div className="budget-values">
+              <span className="budget-value"><span>Min</span><strong>{formatBudget(draftRange.min)}</strong></span>
+              <span className="budget-value"><span>Max</span><strong>{formatBudget(draftRange.max)}</strong></span>
+            </div>
+            <div className="budget-slider">
+              <div
+                className="budget-slider-fill"
+                style={{
+                  left: `${(draftRange.min / PRICE_SLIDER_MAX) * 100}%`,
+                  right: `${100 - (draftRange.max / PRICE_SLIDER_MAX) * 100}%`,
+                }}
+              />
+              <input
+                type="range"
+                min="0"
+                max={PRICE_SLIDER_MAX}
+                step={PRICE_SLIDER_STEP}
+                aria-label="Minimum price"
+                aria-valuetext={formatBudget(draftRange.min)}
+                // When handles overlap near the top end, keep min on top so it can still be dragged left.
+                style={{ zIndex: draftRange.min > PRICE_SLIDER_MAX / 2 ? 3 : 2 }}
+                value={draftRange.min}
+                onChange={(event) => setDraftMin(event.target.value)}
+              />
+              <input
+                type="range"
+                min="0"
+                max={PRICE_SLIDER_MAX}
+                step={PRICE_SLIDER_STEP}
+                aria-label="Maximum price"
+                aria-valuetext={formatBudget(draftRange.max)}
+                value={draftRange.max}
+                onChange={(event) => setDraftMax(event.target.value)}
+              />
+            </div>
+            <div className="budget-scale" aria-hidden="true">
+              {priceScale.map((value) => {
+                const percent = (value / PRICE_SLIDER_MAX) * 100;
+                // Shift by the same percent so the ends stay inside the panel and the middle labels center on their tick.
+                return <span key={value} style={{ left: `${percent}%`, transform: `translateX(-${percent}%)` }}>{formatBudget(value)}</span>;
+              })}
+            </div>
+            <div className="budget-actions">
+              <span className="budget-count" role="status">
+                {draftCount} {draftCount === 1 ? 'product' : 'products'} match
+              </span>
+              <button className="budget-cancel" type="button" onClick={() => setBudgetOpen(false)}>Cancel</button>
+              <button className="auth-submit budget-apply" type="button" onClick={applyBudget}>OK</button>
+            </div>
+          </div>
+        </dialog>
 
         {error ? (
           <div className="marketplace-message error-message" role="alert">{error}</div>
@@ -343,7 +498,7 @@ export default function Home() {
         ) : (
           <div className="empty-state" role="status">
             <EmptyCartIllustration />
-            <h2>{products.length ? 'No products in this category.' : query.trim() ? 'No products found.' : 'No products yet.'}</h2>
+            <h2>{products.length ? 'No products match these filters.' : query.trim() ? 'No products found.' : 'No products yet.'}</h2>
             <p>{products.length || query.trim() ? 'Try another search or browse all products.' : 'Check back later for amazing products!'}</p>
           </div>
         )}
