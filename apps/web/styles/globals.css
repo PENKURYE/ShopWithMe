@@ -6068,5 +6068,5 @@ html:lang(km) .product-featured-pill {
 
 /* Even spacing between the stacked profile panels (account, preferences, addresses, forms). */
 .seller-profile-page > .seller-panel + .seller-panel {
-  margin-top: 28px;
+  margin-top: 12px;
 }
