@@ -326,8 +326,8 @@ export default function ProfilePage() {
       {!user.isSeller && showStoreSetup && (
         <StoreSetupForm user={user} onCreated={handleStoreCreated} onCancel={() => setShowStoreSetup(false)} />
       )}
-      <AddressBook />
       <PreferencesCard />
+      <AddressBook />
       <div className="seller-form-actions">
         <button type="button" className="seller-button" onClick={handleLogout}>{t('profile.logout')}</button>
       </div>

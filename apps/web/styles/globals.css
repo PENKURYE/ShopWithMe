@@ -41,6 +41,7 @@
   --border-6077c3-a30: rgba(96, 119, 195, 0.3);
   --border-6373a2-a12: rgba(99, 115, 162, 0.12);
   --border-6373a2-a14: rgba(99, 115, 162, 0.14);
+  --border-6475a3-a14: rgba(100, 117, 163, 0.14);
   --border-6475a3-a16: rgba(100, 117, 163, 0.16);
   --border-6475a3-a19: rgba(100, 117, 163, 0.19);
   --border-6475a3-a22: rgba(100, 117, 163, 0.22);
@@ -387,6 +388,7 @@
   --border-6077c3-a30: rgba(96, 119, 195, 0.3);
   --border-6373a2-a12: rgba(99, 115, 162, 0.17);
   --border-6373a2-a14: rgba(99, 115, 162, 0.2);
+  --border-6475a3-a14: rgba(100, 117, 163, 0.2);
   --border-6475a3-a16: rgba(100, 117, 163, 0.22);
   --border-6475a3-a19: rgba(100, 117, 163, 0.27);
   --border-6475a3-a22: rgba(100, 117, 163, 0.31);
@@ -6046,6 +6048,24 @@ html:lang(km) .product-featured-pill {
   text-transform: none;
 }
 
+.pref-row {
+  padding: 14px 0;
+}
+
+.pref-row:last-child {
+  padding-bottom: 0;
+}
+
+/* The heading already has bottom margin; keep the first row close to it. */
+.seller-panel-heading + .pref-row {
+  padding-top: 2px;
+}
+
 .pref-row + .pref-row {
-  margin-top: 14px;
+  border-top: 1px solid var(--border-6475a3-a14);
+}
+
+/* Even spacing between the stacked profile panels (account, preferences, addresses, forms). */
+.seller-profile-page > .seller-panel + .seller-panel {
+  margin-top: 18px;
 }
