@@ -694,9 +694,6 @@
   --text-ffffff: #ffffff;
 }
 /* dark-palette:end */
-
-
-
 * {
   box-sizing: border-box;
 }
@@ -6029,7 +6026,7 @@ html:lang(km) button,
 html:lang(km) input,
 html:lang(km) select,
 html:lang(km) textarea {
-  font-family: var(--font-khmer), "Khmer UI", "Khmer Sangam MN", Inter, "Segoe UI", Arial, sans-serif;
+  font-family: var(--font-khmer, "Khmer UI"), "Khmer UI", "Khmer Sangam MN", Inter, "Segoe UI", Arial, sans-serif;
 }
 
 html:lang(km) body {

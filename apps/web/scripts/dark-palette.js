@@ -123,7 +123,8 @@ function run() {
     for (const [, name, light] of lightPart.matchAll(/(--(?:text|surface|border)-[\w-]+):\s*([^;]+);/g)) {
       tokens.set(name, { light, dark: darkValue(parseColor(light), name.split('-')[2]) });
     }
-    css = css.slice(0, block) + css.slice(end).replace(/^\n+/, '');
+    // \r?\n: the file may have Windows line endings; trimming only \n would add blank lines on every run.
+    css = css.slice(0, block).replace(/(\r?\n)+$/, '') + css.slice(end).replace(/^(\r?\n)+/, '');
   }
 
   // The original :root block keeps its own values; skip it when replacing.
@@ -158,7 +159,7 @@ function run() {
   ].join('\n');
   const generated = `\n\n${START}\n:root {\n${light}\n}\n\n:root[data-theme='dark'] {\n${dark}\n}\n${END}\n`;
 
-  fs.writeFileSync(CSS_PATH, `${head}${generated}${body.replace(/^\n+/, '\n')}`);
+  fs.writeFileSync(CSS_PATH, `${head}${generated}${body.replace(/^(\r?\n)+/, '\n')}`);
   console.log(`tokens: ${tokens.size}${skipped.size ? `, unparsed literals left as-is: ${[...skipped].join(' ')}` : ''}`);
 }
 

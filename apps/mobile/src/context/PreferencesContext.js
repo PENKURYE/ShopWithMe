@@ -21,11 +21,6 @@ function deviceLanguages() {
   }
 }
 
-// Khmer stacks vowels above and below the line; give every text style room so nothing is clipped.
-function withKhmerLineHeight(type) {
-  return Object.fromEntries(Object.entries(type).map(([name, style]) => [name, { ...style, lineHeight: Math.round(style.fontSize * 1.6) }]));
-}
-
 const PreferencesContext = createContext(null);
 
 function save(key, value) {
@@ -51,7 +46,8 @@ export function PreferencesProvider({ children }) {
   const theme = resolveTheme(themeMode, deviceScheme === 'dark');
   const colors = palettes[theme];
   const gradients = gradientSets[theme];
-  const type = useMemo(() => (locale === 'km' ? withKhmerLineHeight(typeSets[theme]) : typeSets[theme]), [theme, locale]);
+  // No explicit lineHeight: React Native's natural line height fits Khmer's stacked vowels; a fixed one clips them.
+  const type = typeSets[theme];
 
   // Root view colour behind screens, so screen transitions don't flash the other theme.
   useEffect(() => {
