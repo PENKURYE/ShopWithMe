@@ -7,9 +7,12 @@ import ProductImage from '../components/ProductImage';
 import Button from '../components/Button';
 import QuantityStepper from '../components/QuantityStepper';
 import { maxQuantity, quantityError } from '../services/quantity';
-import { colors, radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 export default function ProductDetailScreen({ route }) {
+  const { type, t, locale, categoryLabel } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const { id } = route.params;
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -22,49 +25,49 @@ export default function ProductDetailScreen({ route }) {
     setError('');
     api.getProduct(id)
       .then(({ data }) => setProduct(data.product))
-      .catch((requestError) => setError(requestError?.response?.data?.error || 'Product is unavailable.'))
+      .catch((requestError) => setError(requestError?.response?.data?.error || t('product.unavailable')))
       .finally(() => setLoading(false));
   }, [id]);
 
   async function addToCart() {
-    const invalid = quantityError(quantity, product);
+    const invalid = quantityError(quantity, product, locale);
     if (invalid) {
-      Alert.alert('Could not add to cart', invalid);
+      Alert.alert(t('product.addFailed'), invalid);
       return;
     }
     setAdding(true);
     try {
       await api.addToCart({ productId: id, quantity });
-      Alert.alert('Added to cart', `${quantity} ${quantity === 1 ? 'item' : 'items'} added to cart.`);
+      Alert.alert(t('product.addedTitle'), t('product.added', { count: quantity }));
     } catch (err) {
-      Alert.alert('Could not add to cart', err?.response?.data?.error || 'Please try again');
+      Alert.alert(t('product.addFailed'), err?.response?.data?.error || t('auth.tryAgain'));
     } finally {
       setAdding(false);
     }
   }
 
-  if (loading) return <Screen><Text style={styles.status}>Loading product…</Text></Screen>;
-  if (error || !product) return <Screen><Text style={[styles.status, styles.error]}>{error || 'Product is unavailable.'}</Text></Screen>;
+  if (loading) return <Screen><Text style={styles.status}>{t('product.loading')}</Text></Screen>;
+  if (error || !product) return <Screen><Text style={[styles.status, styles.error]}>{error || t('product.unavailable')}</Text></Screen>;
 
   return (
     <Screen scroll>
       <ProductImage uri={product.images?.[0]} height={260} style={styles.image} />
       <GlassCard style={styles.panel} padding={20}>
-        {product.category?.name ? <Text style={type.category}>{product.category.name}</Text> : null}
+        {product.category?.name ? <Text style={type.category}>{categoryLabel(product.category.name)}</Text> : null}
         <Text style={[type.pageTitle, styles.title]}>{product.title}</Text>
-        <Text style={styles.seller}>Sold by {product.seller?.sellerProfile?.storeName || product.seller?.fullName}</Text>
+        <Text style={styles.seller}>{t('product.soldBy', { name: product.seller?.sellerProfile?.storeName || product.seller?.fullName })}</Text>
         <Text style={[type.price, styles.price]}>${Number(product.price).toFixed(2)}</Text>
         <Text style={styles.description}>{product.description}</Text>
-        <Text style={styles.reviewNote}>Product reviews are not available yet.</Text>
+        <Text style={styles.reviewNote}>{t('product.reviewsUnavailable')}</Text>
         {maxQuantity(product) < 1 ? (
-          <Button title="Out of stock" disabled style={styles.button} />
+          <Button title={t('product.outOfStockShort')} disabled style={styles.button} />
         ) : (
           <>
             <View style={styles.quantityRow}>
-              <Text style={type.label}>Quantity</Text>
+              <Text style={type.label}>{t('product.quantity')}</Text>
               <QuantityStepper value={quantity} onChange={setQuantity} max={maxQuantity(product)} disabled={adding} label={product.title} />
             </View>
-            <Button title="Add to Cart" icon="cart" onPress={addToCart} loading={adding} style={styles.button} />
+            <Button title={t('product.addToCart')} icon="cart" onPress={addToCart} loading={adding} style={styles.button} />
           </>
         )}
       </GlassCard>
@@ -72,7 +75,7 @@ export default function ProductDetailScreen({ route }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   image: { borderRadius: radii.card },
   panel: { marginTop: 16, marginBottom: 24, borderRadius: radii.panel },
   title: { fontSize: 22, marginTop: 4 },

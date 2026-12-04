@@ -9,45 +9,51 @@ import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
-import { colors, radii, type } from '../theme';
+import Chips from '../components/Chips';
+import { radii } from '../theme';
+import { LOCALES } from '@shopwithme/shared';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 const emptyAddress = { label: 'Home', line1: '', line2: '', city: '', state: '', country: '', zip: '' };
 const addressFields = [
-  { name: 'label', label: 'Label (Home, Work…)', max: 160 },
-  { name: 'line1', label: 'Street address', max: 160, required: true },
-  { name: 'line2', label: 'Apartment, suite (optional)', max: 160 },
-  { name: 'city', label: 'City', max: 160, required: true },
-  { name: 'state', label: 'State / province (optional)', max: 160 },
-  { name: 'country', label: 'Country', max: 160, required: true },
-  { name: 'zip', label: 'Postal code', max: 160, required: true },
+  { name: 'label', labelKey: 'address.labelHint', max: 160 },
+  { name: 'line1', labelKey: 'address.line1', max: 160, required: true },
+  { name: 'line2', labelKey: 'address.line2Placeholder', max: 160 },
+  { name: 'city', labelKey: 'address.city', max: 160, required: true },
+  { name: 'state', labelKey: 'address.statePlaceholder', max: 160 },
+  { name: 'country', labelKey: 'address.country', max: 160, required: true },
+  { name: 'zip', labelKey: 'address.zip', max: 160, required: true },
 ];
 // Same limits as backend/src/utils/storeValidation.js; phone format is checked by the server only.
 const storeSections = [
-  { title: 'Store details', fields: [
-    { name: 'storeName', label: 'Store name', max: 120, required: true },
-    { name: 'description', label: 'Description (optional)', max: 3000, multiline: true },
+  { titleKey: 'store.details', fields: [
+    { name: 'storeName', labelKey: 'store.name', max: 120, required: true },
+    { name: 'description', labelKey: 'store.descriptionOptional', max: 3000, multiline: true },
   ] },
-  { title: 'Contact', fields: [
-    { name: 'contactEmail', label: 'Contact email', max: 254, keyboardType: 'email-address' },
-    { name: 'contactPhone', label: 'Contact phone (optional)', max: 50, keyboardType: 'phone-pad' },
+  { titleKey: 'store.contact', fields: [
+    { name: 'contactEmail', labelKey: 'store.contactEmail', max: 254, keyboardType: 'email-address' },
+    { name: 'contactPhone', labelKey: 'store.contactPhoneOptional', max: 50, keyboardType: 'phone-pad' },
   ] },
-  { title: 'Store address', fields: [
-    { name: 'addressLine1', label: 'Address line 1', max: 200, required: true },
-    { name: 'addressLine2', label: 'Address line 2 (optional)', max: 200 },
-    { name: 'city', label: 'City', max: 100, required: true },
-    { name: 'state', label: 'State / province (optional)', max: 100 },
-    { name: 'country', label: 'Country', max: 100, required: true },
-    { name: 'postalCode', label: 'Postal code (optional)', max: 30 },
+  { titleKey: 'store.address', fields: [
+    { name: 'addressLine1', labelKey: 'store.addressLine1', max: 200, required: true },
+    { name: 'addressLine2', labelKey: 'store.addressLine2Optional', max: 200 },
+    { name: 'city', labelKey: 'address.city', max: 100, required: true },
+    { name: 'state', labelKey: 'address.statePlaceholder', max: 100 },
+    { name: 'country', labelKey: 'address.country', max: 100, required: true },
+    { name: 'postalCode', labelKey: 'address.zipOptional', max: 30 },
   ] },
 ];
 
 function Field({ field, value, error, onChange }) {
+  const styles = useThemedStyles(createStyles);
+  const { t } = usePreferences();
+  const label = t(field.labelKey);
   return (
     <TextField
       inputStyle={!!error && styles.inputError}
       error={error}
-      placeholder={field.required ? `${field.label} *` : field.label}
-      accessibilityLabel={field.label}
+      placeholder={field.required ? `${label} *` : label}
+      accessibilityLabel={label}
       value={value}
       onChangeText={onChange}
       maxLength={field.max}
@@ -59,12 +65,14 @@ function Field({ field, value, error, onChange }) {
 }
 
 // Client-side required check; the server repeats it and returns { error, field } for everything else.
-function firstMissing(fields, values) {
+function firstMissing(fields, values, t) {
   const missing = fields.find((field) => field.required && !String(values[field.name] || '').trim());
-  return missing ? { [missing.name]: `${missing.label} is required` } : null;
+  return missing ? { [missing.name]: t('common.required', { label: t(missing.labelKey) }) } : null;
 }
 
 function AddressBook() {
+  const styles = useThemedStyles(createStyles);
+  const { t } = usePreferences();
   const [addresses, setAddresses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
@@ -80,7 +88,7 @@ function AddressBook() {
       const { data } = await api.listAddresses();
       setAddresses(data.addresses);
     } catch (error) {
-      setListError(error?.response?.data?.error || 'Could not load your addresses.');
+      setListError(error?.response?.data?.error || t('profile.addressesLoadError'));
     } finally {
       setLoading(false);
     }
@@ -94,7 +102,7 @@ function AddressBook() {
   }
 
   async function save() {
-    const missing = firstMissing(addressFields, values);
+    const missing = firstMissing(addressFields, values, t);
     if (missing) return setFieldErrors(missing);
     setBusy(true);
     setFieldErrors({});
@@ -106,7 +114,7 @@ function AddressBook() {
     } catch (error) {
       const data = error?.response?.data;
       if (data?.field) setFieldErrors({ [data.field]: data.error });
-      else Alert.alert('Could not save the address', data?.error || 'Please try again');
+      else Alert.alert(t('profile.addressSaveErrorTitle'), data?.error || t('auth.tryAgain'));
     } finally {
       setBusy(false);
     }
@@ -118,16 +126,16 @@ function AddressBook() {
       await action();
       await load();
     } catch (error) {
-      Alert.alert(fallback, error?.response?.data?.error || 'Please try again');
+      Alert.alert(fallback, error?.response?.data?.error || t('auth.tryAgain'));
     } finally {
       setBusy(false);
     }
   }
 
   function remove(address) {
-    Alert.alert('Remove address?', `${address.label}: ${address.line1}\nPast orders keep their delivery address.`, [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Remove', style: 'destructive', onPress: () => run(() => api.archiveAddress(address.id), 'Could not remove the address') },
+    Alert.alert(t('profile.removeAddressTitle'), t('profile.removeAddressBody', { label: address.label, line1: address.line1 }), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('cart.remove'), style: 'destructive', onPress: () => run(() => api.archiveAddress(address.id), t('profile.addressRemoveErrorTitle')) },
     ]);
   }
 
@@ -135,44 +143,44 @@ function AddressBook() {
     <>
       {/* Saved addresses */}
       <GlassCard style={styles.section} padding={16}>
-        <Text style={styles.sectionTitle}>Saved addresses</Text>
-        <Text style={styles.sectionHint}>Delivery addresses you can pick at checkout.</Text>
+        <Text style={styles.sectionTitle}>{t('profile.addresses')}</Text>
+        <Text style={styles.sectionHint}>{t('profile.addressesHint')}</Text>
         {!!listError && <View style={styles.errorBox}><Text style={styles.errorText} accessibilityRole="alert">{listError}</Text></View>}
-        {loading ? <Text style={styles.muted}>Loading addresses…</Text> : !addresses.length && (
-          <Text style={styles.muted}>You have no saved addresses yet.</Text>
+        {loading ? <Text style={styles.muted}>{t('profile.loadingAddresses')}</Text> : !addresses.length && (
+          <Text style={styles.muted}>{t('profile.noAddresses')}</Text>
         )}
         {addresses.map((address) => (
           <View key={address.id} style={[styles.addressCard, editingId === address.id && styles.addressCardEditing]}>
             <View style={styles.cardTitleRow}>
               <Text style={styles.cardTitle}>{address.label}</Text>
-              {address.isDefault && <Text style={styles.badge}>Default</Text>}
+              {address.isDefault && <Text style={styles.badge}>{t('profile.default')}</Text>}
             </View>
             <Text style={styles.addressLine}>{[address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')}</Text>
             <View style={styles.actions}>
-              <Button title="Edit" variant="quiet" onPress={() => openForm(address)} disabled={busy} style={styles.smallAction} />
+              <Button title={t('common.edit')} variant="quiet" onPress={() => openForm(address)} disabled={busy} style={styles.smallAction} />
               {!address.isDefault && (
-                <Button title="Set default" variant="quiet" onPress={() => run(() => api.setDefaultAddress(address.id), 'Could not change the default')} disabled={busy} style={styles.smallAction} />
+                <Button title={t('profile.setDefault')} variant="quiet" onPress={() => run(() => api.setDefaultAddress(address.id), t('profile.addressDefaultErrorTitle'))} disabled={busy} style={styles.smallAction} />
               )}
-              <Button title="Remove" icon="trash" variant="danger" onPress={() => remove(address)} disabled={busy} style={styles.smallAction} />
+              <Button title={t('cart.remove')} icon="trash" variant="danger" onPress={() => remove(address)} disabled={busy} style={styles.smallAction} />
             </View>
           </View>
         ))}
         {editingId === null && !loading && (
-          <Button title="Add address" icon="plus" onPress={() => openForm(null)} disabled={busy} style={styles.addButton} />
+          <Button title={t('profile.addAddress')} icon="plus" onPress={() => openForm(null)} disabled={busy} style={styles.addButton} />
         )}
       </GlassCard>
 
       {/* Add / edit address, in its own section below */}
       {editingId !== null && (
         <GlassCard style={styles.section} padding={16}>
-          <Text style={styles.sectionTitle}>{editingId === 'new' ? 'Add an address' : 'Edit address'}</Text>
+          <Text style={styles.sectionTitle}>{t(editingId === 'new' ? 'profile.addAnAddress' : 'profile.editAddress')}</Text>
           {addressFields.map((field) => (
             <Field key={field.name} field={field} value={values[field.name]} error={fieldErrors[field.name]}
               onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))} />
           ))}
           <View style={styles.actions}>
-            <Button title="Cancel" variant="quiet" onPress={() => setEditingId(null)} disabled={busy} style={styles.smallAction} />
-            <Button title="Save address" onPress={save} loading={busy} style={styles.smallAction} />
+            <Button title={t('common.cancel')} variant="quiet" onPress={() => setEditingId(null)} disabled={busy} style={styles.smallAction} />
+            <Button title={t('profile.saveAddress')} onPress={save} loading={busy} style={styles.smallAction} />
           </View>
         </GlassCard>
       )}
@@ -181,13 +189,15 @@ function AddressBook() {
 }
 
 function StoreSetupForm({ user, onCreated, onCancel }) {
+  const styles = useThemedStyles(createStyles);
+  const { t } = usePreferences();
   const allFields = storeSections.flatMap((section) => section.fields);
   const [values, setValues] = useState(() => Object.fromEntries(allFields.map((field) => [field.name, field.name === 'contactEmail' ? user?.email || '' : ''])));
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
 
   async function submit() {
-    const missing = firstMissing(allFields, values);
+    const missing = firstMissing(allFields, values, t);
     if (missing) return setFieldErrors(missing);
     setSubmitting(true);
     setFieldErrors({});
@@ -197,7 +207,7 @@ function StoreSetupForm({ user, onCreated, onCancel }) {
     } catch (error) {
       const data = error?.response?.data;
       if (data?.field) setFieldErrors({ [data.field]: data.error });
-      else Alert.alert('Could not create seller profile', data?.error || 'Please try again');
+      else Alert.alert(t('store.createErrorTitle'), data?.error || t('auth.tryAgain'));
     } finally {
       setSubmitting(false);
     }
@@ -205,43 +215,46 @@ function StoreSetupForm({ user, onCreated, onCancel }) {
 
   return (
     <GlassCard style={styles.section} padding={18}>
-      <Text style={styles.sectionTitle}>Start selling on ShopWithMe</Text>
+      <Text style={styles.sectionTitle}>{t('store.startSelling')}</Text>
       {storeSections.map((section) => (
-        <View key={section.title}>
-          <Text style={styles.groupTitle}>{section.title}</Text>
+        <View key={section.titleKey}>
+          <Text style={styles.groupTitle}>{t(section.titleKey)}</Text>
           {section.fields.map((field) => (
             <Field key={field.name} field={field} value={values[field.name]} error={fieldErrors[field.name]}
               onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))} />
           ))}
         </View>
       ))}
-      <Button title="Become a Seller" onPress={submit} loading={submitting} style={styles.submit} />
-      <Button title="Cancel" variant="quiet" onPress={onCancel} disabled={submitting} style={styles.cancel} />
+      <Button title={t('profile.becomeSeller')} onPress={submit} loading={submitting} style={styles.submit} />
+      <Button title={t('common.cancel')} variant="quiet" onPress={onCancel} disabled={submitting} style={styles.cancel} />
     </GlassCard>
   );
 }
 
 const supportPages = [
-  { screen: 'Refunds', hint: 'Request a refund and follow its progress' },
-  { screen: 'Warranties', hint: 'Coverage and warranty claims' },
-  { screen: 'Support', hint: 'Conversations with sellers' },];
+  { screen: 'Refunds', titleKey: 'nav.refunds', hintKey: 'profile.refundsHint' },
+  { screen: 'Warranties', titleKey: 'nav.warranties', hintKey: 'profile.warrantiesHint' },
+  { screen: 'Support', titleKey: 'nav.support', hintKey: 'profile.supportHint' },
+];
 
 function OrderSupport({ navigation }) {
+  const { type, t } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   return (
     <GlassCard style={styles.section} padding={16}>
-      <Text style={styles.sectionTitle}>Order support</Text>
+      <Text style={styles.sectionTitle}>{t('profile.orderSupport')}</Text>
       {supportPages.map((page, index) => (
         <Pressable
           key={page.screen}
           onPress={() => navigation.navigate(page.screen)}
           accessibilityRole="button"
-          accessibilityLabel={page.screen}
-          accessibilityHint={page.hint}
+          accessibilityLabel={t(page.titleKey)}
+          accessibilityHint={t(page.hintKey)}
           style={({ pressed }) => [styles.supportRow, index > 0 && styles.supportRowBorder, pressed && styles.pressed]}
         >
           <View style={styles.flex}>
-            <Text style={type.cardTitle}>{page.screen}</Text>
-            <Text style={type.small}>{page.hint}</Text>
+            <Text style={type.cardTitle}>{t(page.titleKey)}</Text>
+            <Text style={type.small}>{t(page.hintKey)}</Text>
           </View>
           <Text style={styles.chevron} aria-hidden>›</Text>
         </Pressable>
@@ -250,7 +263,29 @@ function OrderSupport({ navigation }) {
   );
 }
 
+function Preferences() {
+  const { type, themeMode, setThemeMode, locale, setLocale, t } = usePreferences();
+  const styles = useThemedStyles(createStyles);
+  const appearanceOptions = [
+    { value: 'system', label: t('profile.appearance.device') },
+    { value: 'light', label: t('profile.appearance.light') },
+    { value: 'dark', label: t('profile.appearance.dark') },
+  ];
+  // Language names stay in their own script so people can always find theirs.
+  const languageOptions = LOCALES.map(({ code, label }) => ({ value: code, label }));
+  return (
+    <GlassCard style={styles.section} padding={16}>
+      <Text style={styles.sectionTitle}>{t('profile.preferences')}</Text>
+      <Text style={[type.small, styles.preferencesHint]}>{t('profile.preferences.hintPhone')}</Text>
+      <Chips label={t('profile.appearance')} options={appearanceOptions} value={themeMode} onChange={setThemeMode} />
+      <Chips label={t('profile.language')} options={languageOptions} value={locale} onChange={setLocale} />
+    </GlassCard>
+  );
+}
+
 export default function ProfileScreen({ navigation }) {
+  const styles = useThemedStyles(createStyles);
+  const { t } = usePreferences();
   const { user, mode, setMode, logout, refreshAfterBecomingSeller } = useAuth();
   const [showStoreSetup, setShowStoreSetup] = useState(false);
 
@@ -265,9 +300,9 @@ export default function ProfileScreen({ navigation }) {
           </View>
         </View>
         {user?.isSeller ? (
-          <Button title={mode === 'seller' ? 'Switch to Buyer' : 'Seller Center'} icon="switch" variant="quiet" onPress={() => setMode(mode === 'seller' ? 'buyer' : 'seller')} style={styles.accountAction} />
+          <Button title={t(mode === 'seller' ? 'nav.switchToBuyer' : 'nav.sellerCenter')} icon="switch" variant="quiet" onPress={() => setMode(mode === 'seller' ? 'buyer' : 'seller')} style={styles.accountAction} />
         ) : !showStoreSetup && (
-          <Button title="Become a Seller" onPress={() => setShowStoreSetup(true)} style={styles.accountAction} />
+          <Button title={t('profile.becomeSeller')} onPress={() => setShowStoreSetup(true)} style={styles.accountAction} />
         )}
       </GlassCard>
 
@@ -277,16 +312,17 @@ export default function ProfileScreen({ navigation }) {
       {/* Support screens live in the buyer Profile stack only; mirrors RootNavigator's SellerTabs check. */}
       {!(mode === 'seller' && user?.isSeller) && <OrderSupport navigation={navigation} />}
       <AddressBook />
+      <Preferences />
 
-      <Button title="Log out" icon="logout" variant="danger" style={styles.logout} onPress={() => Alert.alert('Log out', 'Log out of ShopWithMe?', [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Log out', style: 'destructive', onPress: logout },
+      <Button title={t('profile.logout')} icon="logout" variant="danger" style={styles.logout} onPress={() => Alert.alert(t('profile.logout'), t('profile.logoutConfirm'), [
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('profile.logout'), style: 'destructive', onPress: logout },
       ])} />
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   flex: { flex: 1 },
   container: { flexGrow: 1, paddingBottom: 32 },
   accountCard: { marginBottom: 24, gap: 14, borderRadius: radii.panel },
@@ -298,6 +334,7 @@ const styles = StyleSheet.create({
   email: { ...type.small, marginTop: 2 },
   section: { marginBottom: 24 },
   sectionTitle: { ...type.cardTitle, fontSize: 18, marginBottom: 4 },
+  preferencesHint: { marginBottom: 12 },
   sectionHint: { ...type.small, fontSize: 13, marginBottom: 12 },
   supportRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 56, paddingVertical: 10 },
   supportRowBorder: { borderTopWidth: 1, borderTopColor: colors.inputBorder },

@@ -1,9 +1,12 @@
 import React from 'react';
 import { View, Text, TextInput, StyleSheet } from 'react-native';
 import Icon from './Icon';
-import { colors, radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 export default function TextField({ label, icon, error, style, inputStyle, ...textInputProps }) {
+  const { colors, type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={[styles.field, style]}>
       {label ? <Text style={type.label}>{label}</Text> : null}
@@ -25,7 +28,7 @@ export default function TextField({ label, icon, error, style, inputStyle, ...te
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   field: { gap: 7, marginBottom: 12 },
   wrap: { justifyContent: 'center' },
   icon: { position: 'absolute', left: 15, zIndex: 1 },

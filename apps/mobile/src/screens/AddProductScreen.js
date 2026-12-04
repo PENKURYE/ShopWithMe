@@ -7,12 +7,15 @@ import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
 import Icon from '../components/Icon';
-import { colors, radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 const acceptedImageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const maxImageSize = 5 * 1024 * 1024;
 
 export default function AddProductScreen({ navigation }) {
+  const { colors, type, t } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
@@ -34,7 +37,7 @@ export default function AddProductScreen({ navigation }) {
       const valid = selected.filter((asset) => acceptedImageTypes.includes(asset.mimeType)
         && (asset.fileSize == null || asset.fileSize <= maxImageSize));
       if (valid.length !== selected.length) {
-        setError('Images must be JPG, PNG, WebP or GIF files no larger than 5 MB each.');
+        setError(t('productForm.badImages'));
       } else {
         setError('');
       }
@@ -44,13 +47,13 @@ export default function AddProductScreen({ navigation }) {
         type: asset.mimeType,
       }))].slice(0, 10));
     } catch (requestError) {
-      setError(requestError.message || 'Could not open your image library.');
+      setError(requestError.message || t('sellerApp.imageLibraryError'));
     }
   }
 
   async function handleSubmit() {
     if (!title || !description || !price) {
-      setError('Title, description and price are required.');
+      setError(t('sellerApp.requiredFields'));
       return;
     }
     setSubmitting(true);
@@ -70,12 +73,12 @@ export default function AddProductScreen({ navigation }) {
         stock: Number(stock) || 0,
         images: imageUrls,
       });
-      Alert.alert('Product listed!');
+      Alert.alert(t('sellerApp.listed'));
       setTitle(''); setDescription(''); setPrice(''); setStock('');
       setImages([]);
       navigation.navigate('Dashboard');
     } catch (err) {
-      setError(err?.response?.data?.error || err.message || 'Could not create product. Please try again.');
+      setError(err?.response?.data?.error || err.message || t('sellerApp.createError'));
     } finally {
       setSubmitting(false);
     }
@@ -84,18 +87,18 @@ export default function AddProductScreen({ navigation }) {
   return (
     <Screen scroll contentContainerStyle={styles.container}>
       <GlassCard style={styles.panel} padding={18}>
-        <Text style={styles.heading}>List a new product</Text>
-        <TextField placeholder="Product title" accessibilityLabel="Product title" value={title} onChangeText={setTitle} />
-        <TextField placeholder="Description" accessibilityLabel="Description" multiline value={description} onChangeText={setDescription} />
-        <TextField placeholder="Price (USD)" accessibilityLabel="Price" keyboardType="decimal-pad" value={price} onChangeText={setPrice} />
-        <TextField placeholder="Stock quantity" accessibilityLabel="Stock quantity" keyboardType="number-pad" value={stock} onChangeText={setStock} />
+        <Text style={styles.heading}>{t('sellerApp.listNew')}</Text>
+        <TextField placeholder={t('sellerApp.productTitle')} accessibilityLabel={t('sellerApp.productTitle')} value={title} onChangeText={setTitle} />
+        <TextField placeholder={t('common.description')} accessibilityLabel={t('common.description')} multiline value={description} onChangeText={setDescription} />
+        <TextField placeholder={t('sellerApp.price')} accessibilityLabel={t('sellerApp.priceLabel')} keyboardType="decimal-pad" value={price} onChangeText={setPrice} />
+        <TextField placeholder={t('productForm.stock')} accessibilityLabel={t('productForm.stock')} keyboardType="number-pad" value={stock} onChangeText={setStock} />
         <Text style={styles.subheading}>Product images ({images.length}/10)</Text>
         {!!images.length && (
           <View style={styles.imageGrid}>
             {images.map((image, index) => (
               <View style={styles.imageTile} key={`${image.uri}-${index}`}>
                 <Image source={{ uri: image.uri }} style={styles.image} />
-                <TouchableOpacity style={styles.removeChip} hitSlop={10} onPress={() => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))} accessibilityRole="button" accessibilityLabel="Remove image">
+                <TouchableOpacity style={styles.removeChip} hitSlop={10} onPress={() => setImages((current) => current.filter((_, itemIndex) => itemIndex !== index))} accessibilityRole="button" accessibilityLabel={t('sellerApp.removeImage')}>
                   <Icon name="trash" size={14} color={colors.error} />
                 </TouchableOpacity>
               </View>
@@ -105,18 +108,18 @@ export default function AddProductScreen({ navigation }) {
         {images.length < 10 && (
           <TouchableOpacity style={styles.dropArea} onPress={pickImages} accessibilityRole="button">
             <Icon name="image" size={30} color={colors.placeholderIcon} />
-            <Text style={styles.dropText}>Add images</Text>
-            <Text style={type.small}>JPG, PNG, WebP or GIF · up to 5 MB</Text>
+            <Text style={styles.dropText}>{t('productForm.addImages')}</Text>
+            <Text style={type.small}>{t('sellerApp.formats')}</Text>
           </TouchableOpacity>
         )}
         {!!error && <View style={styles.errorBox}><Text style={styles.errorText} accessibilityRole="alert">{error}</Text></View>}
-        <Button title="Publish Product" onPress={handleSubmit} loading={submitting} style={styles.submit} />
+        <Button title={t('sellerApp.publish')} onPress={handleSubmit} loading={submitting} style={styles.submit} />
       </GlassCard>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   container: { paddingBottom: 32 },
   panel: { borderRadius: radii.panel },
   heading: { ...type.cardTitle, fontSize: 20, marginBottom: 16 },
@@ -126,7 +129,7 @@ const styles = StyleSheet.create({
   image: { width: 84, height: 84, borderRadius: 12, backgroundColor: colors.inputFill },
   removeChip: {
     position: 'absolute', top: -6, right: -6, width: 26, height: 26, borderRadius: 13,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, borderWidth: 1, borderColor: colors.errorBorder,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.errorBorder,
   },
   dropArea: {
     alignItems: 'center', gap: 6, paddingVertical: 20, marginBottom: 12,

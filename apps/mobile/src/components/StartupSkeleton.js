@@ -5,15 +5,18 @@ import Screen from './Screen';
 import GlassCard from './GlassCard';
 import Icon from './Icon';
 import Skeleton, { usePulse } from './Skeleton';
-import { colors, radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 // Shown while the app checks the saved login: the Marketplace shell with placeholders, never a blank screen.
 export default function StartupSkeleton() {
+  const { colors, type, t } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const opacity = usePulse();
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={styles.root} accessible accessibilityLabel="Loading ShopWithMe…" accessibilityState={{ busy: true }}>
+    <View style={styles.root} accessible accessibilityLabel={t('common.loading')} accessibilityState={{ busy: true }}>
       <Screen safeTop padded={false}>
         <View style={styles.header}>
           <Icon name="bag" size={30} color={colors.blue} />
@@ -51,7 +54,7 @@ export default function StartupSkeleton() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   root: { flex: 1 },
   header: { alignItems: 'center', paddingHorizontal: 16, marginBottom: 18 },
   brand: { marginTop: 6 },

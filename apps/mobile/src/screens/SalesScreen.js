@@ -5,9 +5,11 @@ import { api } from '../services/api';
 import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
 import StatusPill from '../components/StatusPill';
-import { type } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 export default function SalesScreen() {
+  const { type, t } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const [items, setItems] = useState([]);
 
   useFocusEffect(
@@ -25,17 +27,17 @@ export default function SalesScreen() {
         renderItem={({ item }) => (
           <GlassCard style={styles.card} padding={14}>
             <Text style={type.cardTitle} numberOfLines={2}>{item.product.title} × {item.quantity}</Text>
-            <Text style={styles.buyer}>Buyer: {item.order.buyer.fullName}</Text>
+            <Text style={styles.buyer}>{t('sellerApp.buyer', { name: item.order.buyer.fullName })}</Text>
             <StatusPill status={item.order.status} />
           </GlassCard>
         )}
-        ListEmptyComponent={<Text style={styles.empty}>No sales yet.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{t('sellerApp.noSales')}</Text>}
       />
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   list: { padding: 16, paddingBottom: 24 },
   card: { marginBottom: 12, gap: 6 },
   buyer: { ...type.small, fontSize: 13 },

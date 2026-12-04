@@ -1,6 +1,7 @@
 import React from 'react';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
-import { colors } from '../theme';
+import { usePreferences } from '../context/PreferencesContext';
+
 
 // Paths copied from apps/web (components/Layout.js icons, components/AuthField.js, pages/index.js).
 const ICONS = {
@@ -81,6 +82,17 @@ const ICONS = {
     ['circle', { cx: 17, cy: 18, r: 2 }],
   ],
   check: [['path', { d: 'm5 12 4 4L19 6' }]],
+  // Same paths as web pages/index.js ViewIcon.
+  featured: [
+    ['rect', { x: 3, y: 4, width: 11, height: 16, rx: 2 }],
+    ['rect', { x: 16.5, y: 4, width: 4.5, height: 7, rx: 1.5 }],
+    ['rect', { x: 16.5, y: 13, width: 4.5, height: 7, rx: 1.5 }],
+  ],
+  list: [
+    ['rect', { x: 3, y: 4.5, width: 5, height: 5, rx: 1.2 }],
+    ['rect', { x: 3, y: 14.5, width: 5, height: 5, rx: 1.2 }],
+    ['path', { d: 'M11 7h10M11 17h10' }],
+  ],
   close: [['path', { d: 'M6 6l12 12M18 6 6 18' }]],
   plus: [['path', { d: 'M12 5v14M5 12h14' }]],
   minus: [['path', { d: 'M5 12h14' }]],
@@ -93,11 +105,12 @@ const ICONS = {
 
 const SHAPES = { path: Path, rect: Rect, circle: Circle };
 
-export default function Icon({ name, size = 22, color = colors.ink, strokeWidth = 1.8 }) {
+export default function Icon({ name, size = 22, color, strokeWidth = 1.8 }) {
+  const { colors } = usePreferences();
   const parts = ICONS[name];
   if (!parts) return null;
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color || colors.ink} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
       {parts.map(([shape, props], index) => {
         const Shape = SHAPES[shape];
         return <Shape key={index} {...props} />;

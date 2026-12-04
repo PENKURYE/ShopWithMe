@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, AccessibilityInfo } from 'react-native';
-import { colors } from '../theme';
+import { usePreferences } from '../context/PreferencesContext';
 
 // One looping opacity value (1 -> 0.5 -> 1) shared by every block; static when Reduce Motion is on.
 export function usePulse() {
@@ -34,6 +34,7 @@ export function usePulse() {
 }
 
 export default function Skeleton({ width, height, radius = 6, style, opacity = 1 }) {
+  const { colors } = usePreferences();
   return (
     <Animated.View
       importantForAccessibility="no-hide-descendants"

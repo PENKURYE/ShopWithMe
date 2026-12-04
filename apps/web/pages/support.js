@@ -4,13 +4,10 @@ import Link from 'next/link';
 import GlassSelect from '../components/GlassSelect';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
+import { usePreferences } from '../lib/PreferencesContext';
 
-function displayStatus(status) {
-  return status.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-function ticketTitle(ticket) {
-  return ticket.seller?.sellerProfile?.storeName || ticket.seller?.fullName || 'Seller';
+function ticketTitle(ticket, t) {
+  return ticket.seller?.sellerProfile?.storeName || ticket.seller?.fullName || t('support.seller');
 }
 
 async function downloadAttachment(ticketId, attachment) {
@@ -26,6 +23,7 @@ async function downloadAttachment(ticketId, attachment) {
 export default function SupportPage() {
   const router = useRouter();
   const { user, loading: authLoading } = useAuth();
+  const { t, statusLabel: displayStatus } = usePreferences();
   const [tickets, setTickets] = useState([]);
   const [orders, setOrders] = useState([]);
   const [sellerChoices, setSellerChoices] = useState([]);
@@ -71,7 +69,7 @@ export default function SupportPage() {
         const requested = typeof router.query.ticket === 'string' ? router.query.ticket : '';
         setSelectedId(requested || ticketResponse.data.tickets[0]?.id || '');
       })
-      .catch((requestError) => setError(requestError?.response?.data?.error || 'Could not load support tickets.'))
+      .catch((requestError) => setError(requestError?.response?.data?.error || t('support.loadError')))
       .finally(() => setLoading(false));
   }, [authLoading, user, router.query.ticket]);
 
@@ -87,18 +85,18 @@ export default function SupportPage() {
       })
       .catch((requestError) => {
         setTicket(null);
-        setError(requestError?.response?.data?.error || 'Could not load this conversation.');
+        setError(requestError?.response?.data?.error || t('support.loadTicketError'));
       });
   }, [selectedId, isComposing]);
 
   const selectedSummary = useMemo(() => tickets.find((item) => item.id === selectedId), [tickets, selectedId]);
   const orderOptions = [
-    { value: '', label: 'No order' },
+    { value: '', label: t('support.noOrder') },
     ...orders
       .filter((order) => order.items.some((item) => item.sellerId === compose.sellerId))
       .map((order) => ({ value: order.id, label: `#${order.id.slice(0, 8).toUpperCase()} · ${new Date(order.createdAt).toLocaleDateString()}` })),
     ...(!orders.some((order) => order.id === compose.orderId) && compose.orderId
-      ? [{ value: compose.orderId, label: 'Selected order' }]
+      ? [{ value: compose.orderId, label: t('support.selectedOrder') }]
       : []),
   ];
   const relatedProducts = new Map();
@@ -106,17 +104,17 @@ export default function SupportPage() {
     .filter((item) => item.sellerId === compose.sellerId && (!compose.orderId || order.id === compose.orderId))
     .forEach((item) => relatedProducts.set(item.productId, item.product.title)));
   const productOptions = [
-    { value: '', label: 'No product' },
+    { value: '', label: t('support.noProduct') },
     ...Array.from(relatedProducts, ([value, label]) => ({ value, label })),
     ...(!relatedProducts.has(compose.productId) && compose.productId
-      ? [{ value: compose.productId, label: 'Selected product' }]
+      ? [{ value: compose.productId, label: t('support.selectedProduct') }]
       : []),
   ];
 
   async function createTicket(event) {
     event.preventDefault();
     if (!compose.sellerId) {
-      setError('Choose a seller before creating the ticket.');
+      setError(t('support.chooseSellerFirst'));
       return;
     }
     setCreating(true);
@@ -129,7 +127,7 @@ export default function SupportPage() {
       setMessage('');
       await router.replace('/support', undefined, { shallow: true });
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not create your support ticket.');
+      setError(requestError?.response?.data?.error || t('support.createError'));
     } finally {
       setCreating(false);
     }
@@ -150,38 +148,38 @@ export default function SupportPage() {
           await api.uploadSupportAttachments(ticket.id, formData);
           setFiles([]);
         } catch (uploadError) {
-          setError(`Message sent, but the attachment upload failed: ${uploadError?.response?.data?.error || 'please try uploading again.'}`);
+          setError(t('support.uploadFailed', { reason: uploadError?.response?.data?.error || t('support.retryUpload') }));
         }
       }
       const { data } = await api.getSupportTicket(ticket.id);
       setTicket(data.ticket);
       setTickets((current) => current.map((item) => item.id === ticket.id ? { ...item, lastActivityAt: data.ticket.lastActivityAt, unreadCount: 0 } : item));
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not send your message.');
+      setError(requestError?.response?.data?.error || t('support.sendError'));
     } finally {
       setSending(false);
     }
   }
 
-  if (authLoading || loading) return <div className="commerce-page"><div className="utility-empty-state" role="status">Loading customer service…</div></div>;
+  if (authLoading || loading) return <div className="commerce-page"><div className="utility-empty-state" role="status">{t('support.loading')}</div></div>;
 
   return (
     <div className="commerce-page support-page">
       <header className="commerce-page-heading">
         <span className="commerce-heading-icon" aria-hidden="true">✉</span>
-        <div><p className="commerce-eyebrow">HERE TO HELP</p><h1>Customer service</h1><p className="commerce-heading-copy">Contact sellers and keep every conversation in one place.</p></div>
-        {user && <button className="seller-button seller-button--primary" type="button" onClick={() => { setIsComposing(true); setSelectedId(''); }}>New ticket</button>}
+        <div><p className="commerce-eyebrow">{t('support.heroEyebrow')}</p><h1>{t('support.title')}</h1><p className="commerce-heading-copy">{t('support.subtitle')}</p></div>
+        {user && <button className="seller-button seller-button--primary" type="button" onClick={() => { setIsComposing(true); setSelectedId(''); }}>{t('support.newTicket')}</button>}
       </header>
       {error && <p className="seller-alert seller-alert--error" role="alert">{error}</p>}
       {!user ? (
-        <section className="commerce-panel utility-empty-state"><h2>Sign in to contact a seller</h2><Link className="utility-action-link" href="/auth/login">Log in</Link></section>
+        <section className="commerce-panel utility-empty-state"><h2>{t('support.signIn')}</h2><Link className="utility-action-link" href="/auth/login">{t('nav.login')}</Link></section>
       ) : (
         <div className="support-buyer-layout">
           <aside className="support-inbox commerce-panel">
-            <div className="support-inbox-heading"><h2>Your tickets</h2><span>{tickets.length}</span></div>
-            {tickets.length === 0 ? <p className="support-muted">No conversations yet.</p> : tickets.map((item) => (
+            <div className="support-inbox-heading"><h2>{t('support.yourTickets')}</h2><span>{tickets.length}</span></div>
+            {tickets.length === 0 ? <p className="support-muted">{t('support.noConversations')}</p> : tickets.map((item) => (
               <button className={`support-ticket-link${selectedId === item.id && !isComposing ? ' is-selected' : ''}`} key={item.id} type="button" onClick={() => { setSelectedId(item.id); setIsComposing(false); }}>
-                <span className="support-ticket-link-top"><strong>{ticketTitle(item)}</strong>{item.unreadCount > 0 && <b>{item.unreadCount}</b>}</span>
+                <span className="support-ticket-link-top"><strong>{ticketTitle(item, t)}</strong>{item.unreadCount > 0 && <b>{item.unreadCount}</b>}</span>
                 <span>{item.subject}</span><small>{displayStatus(item.status)} · {new Date(item.lastActivityAt).toLocaleDateString()}</small>
               </button>
             ))}
@@ -189,54 +187,54 @@ export default function SupportPage() {
           <section className="support-conversation commerce-panel">
             {isComposing ? (
               <form className="support-compose-form" onSubmit={createTicket}>
-                <div><p className="commerce-eyebrow">NEW CONVERSATION</p><h2>Contact a seller</h2></div>
-                <label className="seller-field">{sellerChoices.length ? 'Seller' : 'Seller account ID'}
+                <div><p className="commerce-eyebrow">{t('support.newConversation')}</p><h2>{t('support.contactSeller')}</h2></div>
+                <label className="seller-field">{t(sellerChoices.length ? 'support.seller' : 'support.sellerAccountId')}
                   {sellerChoices.length ? (
                     <GlassSelect
-                      label="Seller account"
+                      label={t('support.sellerAccount')}
                       icon="category"
                       value={compose.sellerId}
                       options={[
-                        { value: '', label: 'Choose a seller' },
+                        { value: '', label: t('support.chooseSeller') },
                         ...sellerChoices.map((seller) => ({ value: seller.id, label: seller.name })),
                         ...(!sellerChoices.some((seller) => seller.id === compose.sellerId) && compose.sellerId
-                          ? [{ value: compose.sellerId, label: 'Selected seller' }]
+                          ? [{ value: compose.sellerId, label: t('support.selectedSeller') }]
                           : []),
                       ]}
                       onChange={(sellerId) => setCompose((current) => ({ ...current, sellerId, productId: '', orderId: '' }))}
                     />
                   ) : <input value={compose.sellerId} onChange={(event) => setCompose((current) => ({ ...current, sellerId: event.target.value }))} required />}
-                  <small>Product and order links fill this in automatically.</small>
+                  <small>{t('support.autoFillHint')}</small>
                 </label>
-                <label className="seller-field">Related order (optional)
+                <label className="seller-field">{t('support.relatedOrder')} {t('common.optional')}
                   <GlassSelect
-                    label="Related order"
+                    label={t('support.relatedOrder')}
                     value={compose.orderId}
                     options={orderOptions}
                     onChange={(orderId) => setCompose((current) => ({ ...current, orderId, productId: '' }))}
                   />
                 </label>
-                <label className="seller-field">Related product (optional)
+                <label className="seller-field">{t('support.relatedProduct')} {t('common.optional')}
                   <GlassSelect
-                    label="Related product"
+                    label={t('support.relatedProduct')}
                     icon="category"
                     value={compose.productId}
                     options={productOptions}
                     onChange={(productId) => setCompose((current) => ({ ...current, productId }))}
                   />
                 </label>
-                <label className="seller-field">Subject
+                <label className="seller-field">{t('support.subject')}
                   <input maxLength={160} value={compose.subject} onChange={(event) => setCompose((current) => ({ ...current, subject: event.target.value }))} required />
                 </label>
-                <label className="seller-field">Message
+                <label className="seller-field">{t('support.message')}
                   <textarea rows={5} maxLength={5000} value={compose.body} onChange={(event) => setCompose((current) => ({ ...current, body: event.target.value }))} required />
                 </label>
-                <button className="seller-button seller-button--primary" disabled={creating}>{creating ? 'Creating…' : 'Create support ticket'}</button>
+                <button className="seller-button seller-button--primary" disabled={creating}>{creating ? t('support.creating') : t('support.create')}</button>
               </form>
             ) : ticket ? (
               <>
                 <div className="support-conversation-heading">
-                  <div><p className="commerce-eyebrow">#{ticket.id.slice(0, 8).toUpperCase()} · {ticketTitle(ticket)}</p><h2>{ticket.subject}</h2></div>
+                  <div><p className="commerce-eyebrow">#{ticket.id.slice(0, 8).toUpperCase()} · {ticketTitle(ticket, t)}</p><h2>{ticket.subject}</h2></div>
                   <span className={`warranty-status warranty-status--${ticket.status.toLowerCase()}`}>{displayStatus(ticket.status)}</span>
                 </div>
                 <div className="support-message-list">
@@ -244,39 +242,39 @@ export default function SupportPage() {
                     <article className={`support-message${item.senderId === user.id ? ' is-own' : ''}`} key={item.id}>
                       <div><strong>{item.sender.fullName}</strong><time>{new Date(item.createdAt).toLocaleString()}</time></div>
                       <p>{item.body}</p>
-                      {item.attachments.map((attachment) => <button className="support-attachment" type="button" key={attachment.id} onClick={() => downloadAttachment(ticket.id, attachment).catch(() => setError('Could not download this attachment.'))}>↧ {attachment.fileName}</button>)}
+                      {item.attachments.map((attachment) => <button className="support-attachment" type="button" key={attachment.id} onClick={() => downloadAttachment(ticket.id, attachment).catch(() => setError(t('support.downloadError')))}>↧ {attachment.fileName}</button>)}
                     </article>
                   ))}
-                  {ticket.attachments.map((attachment) => <button className="support-attachment" type="button" key={attachment.id} onClick={() => downloadAttachment(ticket.id, attachment).catch(() => setError('Could not download this attachment.'))}>↧ {attachment.fileName}</button>)}
+                  {ticket.attachments.map((attachment) => <button className="support-attachment" type="button" key={attachment.id} onClick={() => downloadAttachment(ticket.id, attachment).catch(() => setError(t('support.downloadError')))}>↧ {attachment.fileName}</button>)}
                 </div>
-                {ticket.status === 'CLOSED' ? <p className="support-muted">This ticket is closed. Contact the seller to open a new conversation.</p> : (
+                {ticket.status === 'CLOSED' ? <p className="support-muted">{t('support.closedNote')}</p> : (
                   <>
-                    {ticket.status === 'RESOLVED' && <p className="support-muted">Sending a message will reopen this resolved ticket. Closed tickets cannot be reopened; start a new conversation with the seller instead.</p>}
+                    {ticket.status === 'RESOLVED' && <p className="support-muted">{t('support.resolvedNote')}</p>}
                     <form className="support-message-form" onSubmit={sendMessage}>
-                    <label className="seller-field"><span className="visually-hidden">Your message</span>
-                      <textarea rows={3} maxLength={5000} placeholder="Write a message…" value={message} onChange={(event) => setMessage(event.target.value)} required />
+                    <label className="seller-field"><span className="visually-hidden">{t('support.yourMessage')}</span>
+                      <textarea rows={3} maxLength={5000} placeholder={t('support.writeMessage')} value={message} onChange={(event) => setMessage(event.target.value)} required />
                     </label>
                     <div className="support-message-actions">
-                      <label className="support-file-picker">Attach images or PDF<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple onChange={(event) => setFiles(Array.from(event.target.files || []))} /></label>
-                      {files.length > 0 && <span>{files.length} file(s) selected</span>}
-                      <button className="seller-button seller-button--primary" disabled={sending}>{sending ? 'Sending…' : 'Send message'}</button>
+                      <label className="support-file-picker">{t('support.attach')}<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple onChange={(event) => setFiles(Array.from(event.target.files || []))} /></label>
+                      {files.length > 0 && <span>{t('support.filesSelected', { count: files.length })}</span>}
+                      <button className="seller-button seller-button--primary" disabled={sending}>{sending ? t('support.sending') : t('support.send')}</button>
                     </div>
                     </form>
                   </>
                 )}
               </>
             ) : (
-              <div className="utility-empty-state"><h2>Select a conversation</h2><p>{selectedSummary?.subject || 'Create a ticket to contact a seller.'}</p></div>
+              <div className="utility-empty-state"><h2>{t('support.selectConversation')}</h2><p>{selectedSummary?.subject || t('support.createToContact')}</p></div>
             )}
           </section>
           {ticket && (
             <aside className="support-customer-panel commerce-panel">
-              <p className="commerce-eyebrow">ORDER & PRODUCT</p>
+              <p className="commerce-eyebrow">{t('support.orderAndProduct')}</p>
               <h2>{ticket.buyer.fullName}</h2>
-              {ticket.order && <p>Order #{ticket.order.id.slice(0, 8).toUpperCase()} · {displayStatus(ticket.order.status)}</p>}
+              {ticket.order && <p>{t('support.orderStatus', { id: ticket.order.id.slice(0, 8).toUpperCase(), status: displayStatus(ticket.order.status) })}</p>}
               {ticket.product && <p>{ticket.product.title}</p>}
-              {ticket.warrantyClaim && <p>Warranty claim · {displayStatus(ticket.warrantyClaim.status)}</p>}
-              {ticket.refundRequest && <p>Refund request · {displayStatus(ticket.refundRequest.status)}</p>}
+              {ticket.warrantyClaim && <p>{t('support.warrantyClaim', { status: displayStatus(ticket.warrantyClaim.status) })}</p>}
+              {ticket.refundRequest && <p>{t('support.refundRequest', { status: displayStatus(ticket.refundRequest.status) })}</p>}
             </aside>
           )}
         </div>

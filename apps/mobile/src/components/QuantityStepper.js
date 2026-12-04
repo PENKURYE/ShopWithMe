@@ -1,21 +1,24 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Icon from './Icon';
-import { colors, radii } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 // Web .cart-quantity-control: − value +, as a pill.
 export default function QuantityStepper({ value, onChange, min = 1, max = Infinity, disabled, label }) {
+  const { colors, t } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const canDecrease = !disabled && value > min;
   const canIncrease = !disabled && value < max;
 
   return (
-    <View style={styles.pill} accessibilityLabel={label ? `Quantity for ${label}` : 'Quantity'}>
+    <View style={styles.pill} accessibilityLabel={label ? t('quantity.for', { label }) : t('quantity.label')}>
       <Pressable
         onPress={canDecrease ? () => onChange(value - 1) : undefined}
         disabled={!canDecrease}
         hitSlop={6}
         accessibilityRole="button"
-        accessibilityLabel={label ? `Decrease ${label} quantity` : 'Decrease quantity'}
+        accessibilityLabel={label ? t('quantity.decreaseFor', { label }) : t('quantity.decrease')}
         style={[styles.step, !canDecrease && styles.off]}
       >
         <Icon name="minus" size={16} color={colors.ink} />
@@ -26,7 +29,7 @@ export default function QuantityStepper({ value, onChange, min = 1, max = Infini
         disabled={!canIncrease}
         hitSlop={6}
         accessibilityRole="button"
-        accessibilityLabel={label ? `Increase ${label} quantity` : 'Increase quantity'}
+        accessibilityLabel={label ? t('quantity.increaseFor', { label }) : t('quantity.increase')}
         style={[styles.step, !canIncrease && styles.off]}
       >
         <Icon name="plus" size={16} color={colors.ink} />
@@ -35,7 +38,7 @@ export default function QuantityStepper({ value, onChange, min = 1, max = Infini
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',

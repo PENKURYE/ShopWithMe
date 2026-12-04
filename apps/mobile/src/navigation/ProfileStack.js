@@ -5,18 +5,21 @@ import RefundsScreen from '../screens/RefundsScreen';
 import WarrantiesScreen from '../screens/WarrantiesScreen';
 import SupportScreen from '../screens/SupportScreen';
 import SupportTicketScreen from '../screens/SupportTicketScreen';
-import { headerOptions } from './navStyles';
+import { useHeaderOptions } from './navStyles';
+import { usePreferences } from '../context/PreferencesContext';
 
 const Stack = createNativeStackNavigator();
 
 export default function ProfileStack() {
+  const headerOptions = useHeaderOptions();
+  const { t } = usePreferences();
   return (
     <Stack.Navigator screenOptions={headerOptions}>
-      <Stack.Screen name="ProfileHome" component={ProfileScreen} options={{ title: 'Profile' }} />
-      <Stack.Screen name="Refunds" component={RefundsScreen} />
-      <Stack.Screen name="Warranties" component={WarrantiesScreen} />
-      <Stack.Screen name="Support" component={SupportScreen} />
-      <Stack.Screen name="SupportTicket" component={SupportTicketScreen} options={{ title: 'Conversation' }} />
+      <Stack.Screen name="ProfileHome" component={ProfileScreen} options={{ title: t('nav.profile') }} />
+      <Stack.Screen name="Refunds" component={RefundsScreen} options={{ title: t('nav.refunds') }} />
+      <Stack.Screen name="Warranties" component={WarrantiesScreen} options={{ title: t('nav.warranties') }} />
+      <Stack.Screen name="Support" component={SupportScreen} options={{ title: t('nav.support') }} />
+      <Stack.Screen name="SupportTicket" component={SupportTicketScreen} options={{ title: t('nav.conversation') }} />
     </Stack.Navigator>
   );
 }

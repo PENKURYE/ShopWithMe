@@ -4,8 +4,10 @@ import Link from 'next/link';
 import AuthField from '../../components/AuthField';
 import { useAuth } from '../../lib/AuthContext';
 import { safeNextPath } from '../../lib/useRequireAuth';
+import { usePreferences } from '../../lib/PreferencesContext';
 
 export default function LoginPage() {
+  const { t } = usePreferences();
   const { login } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -21,7 +23,7 @@ export default function LoginPage() {
       await login(email, password);
       router.push(safeNextPath(router.query.next));
     } catch (err) {
-      setError(err?.response?.data?.error || 'Login failed');
+      setError(err?.response?.data?.error || t('auth.loginFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -43,11 +45,11 @@ export default function LoginPage() {
             <path d="M12 18v10" stroke="white" strokeOpacity=".38" strokeWidth="2" strokeLinecap="round" />
           </svg>
         </div>
-        <h1 id="login-title">Log in</h1>
-        <p className="auth-subtitle">Welcome back to ShopWithMe.</p>
+        <h1 id="login-title">{t('auth.loginTitle')}</h1>
+        <p className="auth-subtitle">{t('auth.loginSubtitle')}</p>
         <form className="auth-form" onSubmit={handleSubmit}>
           <AuthField
-            label="Email"
+            label={t('auth.email')}
             icon="email"
             type="email"
             name="email"
@@ -58,12 +60,12 @@ export default function LoginPage() {
             required
           />
           <AuthField
-            label="Password"
+            label={t('auth.password')}
             icon="password"
             type="password"
             name="password"
             autoComplete="current-password"
-            placeholder="Your password"
+            placeholder={t('auth.passwordPlaceholder')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             required
@@ -73,13 +75,13 @@ export default function LoginPage() {
             {submitting ? (
               <>
                 <span className="auth-spinner" aria-hidden="true" />
-                Logging in...
+                {t('auth.loggingIn')}
               </>
-            ) : 'Log in'}
+            ) : t('auth.loginTitle')}
           </button>
         </form>
         <p className="auth-switch">
-          New to ShopWithMe? <Link href={router.query.next ? `/auth/register?next=${encodeURIComponent(safeNextPath(router.query.next))}` : '/auth/register'}>Create an account</Link>
+          {t('auth.newHere')} <Link href={router.query.next ? `/auth/register?next=${encodeURIComponent(safeNextPath(router.query.next))}` : '/auth/register'}>{t('auth.createAccountLink')}</Link>
         </p>
       </section>
     </div>

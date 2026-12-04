@@ -7,9 +7,12 @@ import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
 import Notice from '../components/Notice';
-import { colors, radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 export default function NotificationsScreen({ navigation }) {
+  const { type, t } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -23,7 +26,7 @@ export default function NotificationsScreen({ navigation }) {
 
   useFocusEffect(useCallback(() => {
     load()
-      .catch((requestError) => setError(requestError?.response?.data?.error || 'Could not load notifications.'))
+      .catch((requestError) => setError(requestError?.response?.data?.error || t('notifications.loadError')))
       .finally(() => setLoading(false));
   }, [load]));
 
@@ -33,7 +36,7 @@ export default function NotificationsScreen({ navigation }) {
       await api.markAllNotificationsRead();
       await load();
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not mark notifications as read.');
+      setError(requestError?.response?.data?.error || t('notifications.markAllError'));
     }
   }
 
@@ -44,26 +47,26 @@ export default function NotificationsScreen({ navigation }) {
         setNotifications((current) => current.map((item) => item.id === notification.id ? { ...item, readAt: new Date().toISOString() } : item));
         setUnreadCount((current) => Math.max(0, current - 1));
       } catch (requestError) {
-        setError(requestError?.response?.data?.error || 'Could not mark this notification as read.');
+        setError(requestError?.response?.data?.error || t('notifications.markOneError'));
       }
     }
     const target = notificationTarget(notification);
     if (target) navigation.navigate(target.screen, target.params);
   }
 
-  if (loading) return <Screen><Text style={type.small}>Loading notifications…</Text></Screen>;
+  if (loading) return <Screen><Text style={type.small}>{t('notifications.loading')}</Text></Screen>;
 
   return (
     <Screen scroll contentContainerStyle={styles.container}>
       <View style={styles.header}>
-        <Text style={[type.small, styles.flex]}>{unreadCount} unread notification{unreadCount === 1 ? '' : 's'}</Text>
-        {unreadCount > 0 && <Button title="Mark all read" variant="quiet" onPress={markAllRead} style={styles.small} />}
+        <Text style={[type.small, styles.flex]}>{t('notifications.unreadLine', { count: unreadCount })}</Text>
+        {unreadCount > 0 && <Button title={t('notifications.markAll')} variant="quiet" onPress={markAllRead} style={styles.small} />}
       </View>
       <Notice text={error} />
       {notifications.length === 0 ? (
         <GlassCard style={styles.empty} padding={24}>
-          <Text style={styles.emptyTitle}>You're all caught up</Text>
-          <Text style={styles.muted}>Warranty, refund and support updates will appear here.</Text>
+          <Text style={styles.emptyTitle}>{t('notifications.caughtUp')}</Text>
+          <Text style={styles.muted}>{t('notifications.caughtUpHintShort')}</Text>
         </GlassCard>
       ) : (
         <GlassCard padding={8}>
@@ -72,7 +75,7 @@ export default function NotificationsScreen({ navigation }) {
               key={notification.id}
               onPress={() => open(notification)}
               accessibilityRole="button"
-              accessibilityLabel={`${notification.readAt ? '' : 'Unread. '}${notification.title}. ${notification.body}`}
+              accessibilityLabel={`${notification.readAt ? '' : t('notifications.unreadPrefix')}${notification.title}. ${notification.body}`}
               style={({ pressed }) => [styles.item, index > 0 && styles.itemBorder, pressed && styles.pressed]}
             >
               <View style={[styles.dot, !notification.readAt && styles.dotUnread]} />
@@ -89,7 +92,7 @@ export default function NotificationsScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   flex: { flex: 1 },
   container: { paddingBottom: 32 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12, minHeight: 36 },

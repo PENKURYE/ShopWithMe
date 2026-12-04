@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '../lib/AuthContext';
 import { api } from '../lib/api';
+import { usePreferences } from '../lib/PreferencesContext';
 
 function destination(notification) {
   if (notification.resourceType === 'supportTicket') return `/support?ticket=${notification.resourceId}`;
@@ -12,6 +13,7 @@ function destination(notification) {
 
 export default function NotificationsPage() {
   const { user, loading: authLoading } = useAuth();
+  const { t } = usePreferences();
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -30,7 +32,7 @@ export default function NotificationsPage() {
       return;
     }
     load()
-      .catch((requestError) => setError(requestError?.response?.data?.error || 'Could not load notifications.'))
+      .catch((requestError) => setError(requestError?.response?.data?.error || t('notifications.loadError')))
       .finally(() => setLoading(false));
   }, [authLoading, user]);
 
@@ -40,7 +42,7 @@ export default function NotificationsPage() {
       await api.markAllNotificationsRead();
       await load();
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not mark notifications as read.');
+      setError(requestError?.response?.data?.error || t('notifications.markAllError'));
     }
   }
 
@@ -51,31 +53,31 @@ export default function NotificationsPage() {
       setNotifications((current) => current.map((item) => item.id === notification.id ? { ...item, readAt: new Date().toISOString() } : item));
       setUnreadCount((current) => Math.max(0, current - 1));
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not mark this notification as read.');
+      setError(requestError?.response?.data?.error || t('notifications.markOneError'));
     }
   }
 
-  if (authLoading || loading) return <div className="commerce-page"><div className="utility-empty-state" role="status">Loading notifications…</div></div>;
+  if (authLoading || loading) return <div className="commerce-page"><div className="utility-empty-state" role="status">{t('notifications.loading')}</div></div>;
 
   return (
     <div className="commerce-page notification-page">
       <header className="commerce-page-heading">
         <span className="commerce-heading-icon" aria-hidden="true">♧</span>
-        <div><p className="commerce-eyebrow">YOUR UPDATES</p><h1>Notifications</h1><p className="commerce-heading-copy">{unreadCount} unread notification{unreadCount === 1 ? '' : 's'}.</p></div>
-        {user && unreadCount > 0 && <button className="seller-button seller-button--quiet" type="button" onClick={markAllRead}>Mark all read</button>}
+        <div><p className="commerce-eyebrow">{t('notifications.eyebrow')}</p><h1>{t('notifications.title')}</h1><p className="commerce-heading-copy">{t('notifications.unread', { count: unreadCount })}</p></div>
+        {user && unreadCount > 0 && <button className="seller-button seller-button--quiet" type="button" onClick={markAllRead}>{t('notifications.markAll')}</button>}
       </header>
       {error && <p className="commerce-error" role="alert">{error}</p>}
       {!user ? (
-        <section className="commerce-panel utility-empty-state"><h2>Sign in to view notifications</h2><Link className="utility-action-link" href="/auth/login">Log in</Link></section>
+        <section className="commerce-panel utility-empty-state"><h2>{t('notifications.signIn')}</h2><Link className="utility-action-link" href="/auth/login">{t('nav.login')}</Link></section>
       ) : notifications.length === 0 ? (
-        <section className="commerce-panel utility-empty-state"><h2>You’re all caught up</h2><p>Warranty, refund, and support updates will appear here.</p></section>
+        <section className="commerce-panel utility-empty-state"><h2>{t('notifications.caughtUp')}</h2><p>{t('notifications.caughtUpHint')}</p></section>
       ) : (
         <section className="commerce-panel notification-list">
           {notifications.map((notification) => (
             <article className={`notification-item${notification.readAt ? '' : ' is-unread'}`} key={notification.id}>
               <span className="notification-dot" aria-hidden="true" />
               <div><h2>{notification.title}</h2><p>{notification.body}</p><time>{new Date(notification.createdAt).toLocaleString()}</time></div>
-              <Link href={destination(notification)} onClick={() => markRead(notification)}>Open</Link>
+              <Link href={destination(notification)} onClick={() => markRead(notification)}>{t('notifications.open')}</Link>
             </article>
           ))}
         </section>

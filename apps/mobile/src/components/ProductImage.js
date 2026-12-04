@@ -5,10 +5,12 @@ import { SvgXml } from 'react-native-svg';
 import Icon from './Icon';
 import { API_URL } from '../services/api';
 import { resolveImageUri, svgXmlFromDataUri } from '../services/apiConfig';
-import { colors, gradients } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 // Web .product-image: pale gradient area; image-icon placeholder when there's no image or it fails to load.
 export default function ProductImage({ uri, height, style }) {
+  const { colors, gradients } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const [failed, setFailed] = useState(false);
   const resolved = useMemo(() => resolveImageUri(uri, API_URL), [uri]);
   const svgXml = useMemo(() => svgXmlFromDataUri(resolved), [resolved]);
@@ -30,6 +32,6 @@ export default function ProductImage({ uri, height, style }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   area: { width: '100%', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
 });

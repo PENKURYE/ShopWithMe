@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { api } from '../lib/api';
 import { useRequireAuth } from '../lib/useRequireAuth';
+import { usePreferences } from '../lib/PreferencesContext';
 
 function CartIcon() {
   return (
@@ -27,6 +28,7 @@ const emptyAddress = {
 export default function CartPage() {
   const router = useRouter();
   const { user, ready } = useRequireAuth();
+  const { t } = usePreferences();
   const [items, setItems] = useState([]);
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -69,7 +71,7 @@ export default function CartPage() {
         if (err.response && err.response.status === 401) {
           setItems([]);
         } else {
-          setCartError(err?.response?.data?.error || 'Could not load your cart. Please try again.');
+          setCartError(err?.response?.data?.error || t('cart.loadError'));
           console.error('Failed to load cart:', err);
         }
         setSavedAddresses([]);
@@ -100,7 +102,7 @@ export default function CartPage() {
       .catch((err) => {
         setSavedAddresses([]);
         setSelectedAddressId('');
-        setAddressError(err?.response?.data?.error || 'Could not load saved addresses.');
+        setAddressError(err?.response?.data?.error || t('cart.addressesError'));
       })
       .finally(() => setAddressesLoading(false));
   }
@@ -124,7 +126,7 @@ export default function CartPage() {
         cartItem.id === item.id ? { ...cartItem, quantity } : cartItem
       )));
     } catch (err) {
-      setCartError(err?.response?.data?.error || 'Could not update the item quantity.');
+      setCartError(err?.response?.data?.error || t('cart.updateError'));
     } finally {
       setUpdatingItems((current) => ({ ...current, [item.id]: false }));
     }
@@ -136,7 +138,7 @@ export default function CartPage() {
       await api.removeCartItem(id);
       setItems((current) => current.filter((item) => item.id !== id));
     } catch (err) {
-      setCartError(err?.response?.data?.error || 'Could not remove the item.');
+      setCartError(err?.response?.data?.error || t('cart.removeError'));
     }
   }
 
@@ -157,14 +159,14 @@ export default function CartPage() {
       if (!data.order?.id) throw new Error('Checkout completed without an order confirmation.');
       await router.push(`/orders?placed=${encodeURIComponent(data.order.id)}`);
     } catch (err) {
-      setCheckoutError(err?.response?.data?.error || 'Checkout failed. Please try again.');
+      setCheckoutError(err?.response?.data?.error || t('cart.checkoutError'));
     } finally {
       setCheckingOut(false);
     }
   }
 
   if (!ready) {
-    return <div className="commerce-page"><div className="utility-empty-state" role="status">Loading your cart…</div></div>;
+    return <div className="commerce-page"><div className="utility-empty-state" role="status">{t('cart.loading')}</div></div>;
   }
 
   return (
@@ -172,31 +174,31 @@ export default function CartPage() {
       <header className="commerce-page-heading">
         <span className="commerce-heading-icon"><CartIcon /></span>
         <div>
-          <p className="commerce-eyebrow">YOUR SHOPPING BAG</p>
-          <h1>Your Cart</h1>
-          <p className="commerce-heading-copy">Everything you picked, all in one place.</p>
+          <p className="commerce-eyebrow">{t('cart.eyebrow')}</p>
+          <h1>{t('cart.title')}</h1>
+          <p className="commerce-heading-copy">{t('cart.subtitle')}</p>
         </div>
       </header>
 
-      <section className="commerce-panel" aria-label="Your cart">
+      <section className="commerce-panel" aria-label={t('cart.label')}>
         {loading ? (
-          <div className="utility-empty-state" role="status">Loading your cart…</div>
+          <div className="utility-empty-state" role="status">{t('cart.loading')}</div>
         ) : items.length === 0 ? (
           <div className="utility-empty-state">
             <span className="utility-empty-icon"><CartIcon /></span>
             {cartError ? (
               <>
-                <h2>We couldn’t load your cart.</h2>
+                <h2>{t('cart.couldNotLoad')}</h2>
                 <p className="commerce-error" role="alert">{cartError}</p>
-                <button className="commerce-primary-button" type="button" onClick={load}>Try again</button>
+                <button className="commerce-primary-button" type="button" onClick={load}>{t('common.tryAgain')}</button>
               </>
             ) : (
               <>
-                <h2>Your cart is empty.</h2>
-                <p>Find something lovely to make it feel at home.</p>
+                <h2>{t('cart.empty')}</h2>
+                <p>{t('cart.emptyHint')}</p>
               </>
             )}
-            <Link href="/" className="utility-action-link">Browse Marketplace</Link>
+            <Link href="/" className="utility-action-link">{t('product.browseMarketplace')}</Link>
           </div>
         ) : (
           <div className="cart-content">
@@ -211,20 +213,20 @@ export default function CartPage() {
                     <div className="cart-item-details">
                       <div className="cart-item-copy">
                         <h2>{item.product.title}</h2>
-                        <p>${Number(item.product.price).toFixed(2)} each</p>
+                        <p>{t('cart.each', { price: Number(item.product.price).toFixed(2) })}</p>
                       </div>
                       <div className="cart-item-actions">
-                        <div className="cart-quantity-control" aria-label={`Quantity for ${item.product.title}`}>
+                        <div className="cart-quantity-control" aria-label={t('cart.quantityFor', { title: item.product.title })}>
                           <button
                             type="button"
-                            aria-label={`Decrease ${item.product.title} quantity`}
+                            aria-label={t('cart.decrease', { title: item.product.title })}
                             onClick={() => updateQuantity(item, item.quantity - 1)}
                             disabled={isUpdating || item.quantity <= 1}
                           >−</button>
                           <output aria-live="polite">{item.quantity}</output>
                           <button
                             type="button"
-                            aria-label={`Increase ${item.product.title} quantity`}
+                            aria-label={t('cart.increase', { title: item.product.title })}
                             onClick={() => updateQuantity(item, item.quantity + 1)}
                             disabled={isUpdating || atStockLimit}
                           >+</button>
@@ -234,35 +236,35 @@ export default function CartPage() {
                           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                             <path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3" />
                           </svg>
-                          Remove
+                          {t('cart.remove')}
                         </button>
                       </div>
                     </div>
                   </article>
                 );
               })}
-              <Link href="/" className="continue-shopping-link">Continue shopping</Link>
+              <Link href="/" className="continue-shopping-link">{t('cart.continue')}</Link>
             </div>
 
             <aside className="cart-summary">
-              <p className="commerce-eyebrow">SUMMARY</p>
-              <h2>Order summary</h2>
+              <p className="commerce-eyebrow">{t('cart.summaryEyebrow')}</p>
+              <h2>{t('cart.summary')}</h2>
               <div className="cart-summary-row">
-                <span>{totalQuantity} {totalQuantity === 1 ? 'item' : 'items'}</span>
+                <span>{t('orders.items', { count: totalQuantity })}</span>
                 <span>${total.toFixed(2)}</span>
               </div>
               <div className="cart-summary-total">
-                <span>Total</span>
+                <span>{t('cart.total')}</span>
                 <strong>${total.toFixed(2)}</strong>
               </div>
 
               <form className="checkout-form" onSubmit={placeOrder}>
-                <p className="commerce-eyebrow">DELIVERY ADDRESS</p>
-                {addressesLoading && <p role="status">Loading saved addresses…</p>}
+                <p className="commerce-eyebrow">{t('cart.deliveryAddress')}</p>
+                {addressesLoading && <p role="status">{t('cart.loadingAddresses')}</p>}
                 {addressError && <p className="commerce-error" role="alert">{addressError}</p>}
                 {savedAddresses.length > 0 && (
                   <fieldset className="checkout-address-options">
-                    <legend>Choose a delivery address</legend>
+                    <legend>{t('cart.chooseAddress')}</legend>
                     {savedAddresses.map((address) => (
                       <label className="checkout-address-option" key={address.id}>
                         <input
@@ -286,50 +288,50 @@ export default function CartPage() {
                         checked={!selectedAddressId}
                         onChange={() => setSelectedAddressId('')}
                       />
-                      <span className="checkout-address-copy"><strong>Enter a new address</strong></span>
+                      <span className="checkout-address-copy"><strong>{t('cart.newAddress')}</strong></span>
                     </label>
                   </fieldset>
                 )}
                 {!selectedAddressId && (
                   <>
                     <label>
-                      Address label
+                      {t('address.label')}
                       <input name="label" value={shippingAddress.label} onChange={updateAddress} maxLength="160" />
                     </label>
                     <label>
-                      Street address
+                      {t('address.line1')}
                       <input name="line1" value={shippingAddress.line1} onChange={updateAddress} required maxLength="160" autoComplete="address-line1" />
                     </label>
                     <label>
-                      Apartment, suite, etc. <span>(optional)</span>
+                      {t('address.line2')} <span>{t('common.optional')}</span>
                       <input name="line2" value={shippingAddress.line2} onChange={updateAddress} maxLength="160" autoComplete="address-line2" />
                     </label>
                     <div className="checkout-address-row">
                       <label>
-                        City
+                        {t('address.city')}
                         <input name="city" value={shippingAddress.city} onChange={updateAddress} required maxLength="160" autoComplete="address-level2" />
                       </label>
                       <label>
-                        Postal code
+                        {t('address.zip')}
                         <input name="zip" value={shippingAddress.zip} onChange={updateAddress} required maxLength="160" autoComplete="postal-code" />
                       </label>
                     </div>
                     {/* Optional field gets its own full-width row; its extra hint line would push a half-width input out of line. */}
                     <label>
-                      State / province <span>(optional)</span>
+                      {t('address.state')} <span>{t('common.optional')}</span>
                       <input name="state" value={shippingAddress.state} onChange={updateAddress} maxLength="160" autoComplete="address-level1" />
                     </label>
                     <label>
-                      Country
+                      {t('address.country')}
                       <input name="country" value={shippingAddress.country} onChange={updateAddress} required maxLength="160" autoComplete="country-name" />
                     </label>
                   </>
                 )}
                 {checkoutError && <p className="commerce-error" role="alert">{checkoutError}</p>}
                 <button className="commerce-primary-button checkout-button" type="submit" disabled={checkingOut || isUpdatingCart}>
-                  {checkingOut ? 'Placing order…' : isUpdatingCart ? 'Updating cart…' : 'Place order'}
+                  {checkingOut ? t('cart.placingOrder') : isUpdatingCart ? t('cart.updating') : t('cart.placeOrder')}
                 </button>
-                <p className="checkout-note">Your order will be saved to Your Orders. This delivery address will also be saved to your account for future orders.</p>
+                <p className="checkout-note">{t('cart.checkoutNote')}</p>
               </form>
             </aside>
           </div>

@@ -2,13 +2,14 @@ import React from 'react';
 import { Pressable, Text, View, ActivityIndicator, StyleSheet } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Icon from './Icon';
-import { colors, gradients, radii } from '../theme';
-
-const TEXT_COLOR = { primary: colors.white, quiet: colors.quietText, danger: colors.error };
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 export default function Button({ title, onPress, variant = 'primary', icon, disabled, loading, style, accessibilityLabel }) {
+  const { colors, gradients } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const inactive = Boolean(disabled || loading);
-  const textColor = TEXT_COLOR[variant] || TEXT_COLOR.primary;
+  const textColor = { quiet: colors.quietText, danger: colors.error }[variant] || colors.white;
 
   const content = (
     <View style={styles.inner}>
@@ -43,7 +44,7 @@ export default function Button({ title, onPress, variant = 'primary', icon, disa
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   base: { minHeight: 43, borderRadius: radii.pill, overflow: 'hidden', justifyContent: 'center' },
   gradient: { flexGrow: 1, justifyContent: 'center', paddingHorizontal: 18 },
   inner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingVertical: 11 },

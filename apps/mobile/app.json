@@ -1,0 +1,11 @@
+{
+  "expo": {
+    "name": "shopwithme-mobile",
+    "slug": "shopwithme-mobile",
+    "version": "1.0.0",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-localization"
+    ]
+  }
+}

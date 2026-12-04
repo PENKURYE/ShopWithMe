@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { DEFAULT_FILTERS, formatBudget, filterProducts, sortProducts, activeFilterCount } = require('../src/services/productFilters');
+const { DEFAULT_FILTERS, formatBudget, splitFeatured, filterProducts, sortProducts, activeFilterCount } = require('@shopwithme/shared');
 
 const products = [
   { id: 'a', price: '0.20', category: { name: 'Electronics' }, createdAt: '2026-01-01' },
@@ -34,4 +34,11 @@ test('sorting and active filter count', () => {
   assert.deepEqual(ids(sortProducts(products, 'price-high')), ['d', 'c', 'b', 'a']);
   assert.equal(activeFilterCount(DEFAULT_FILTERS), 0);
   assert.equal(activeFilterCount({ ...DEFAULT_FILTERS, category: 'Fashion', price: 'custom' }), 2);
+});
+
+test('splitFeatured: first product is the hero, next two are side cards, the rest follow', () => {
+  const shape = ({ hero, side, rest }) => ({ hero: hero && hero.id, side: ids(side), rest: ids(rest) });
+  assert.deepEqual(shape(splitFeatured([])), { hero: null, side: [], rest: [] });
+  assert.deepEqual(shape(splitFeatured(products.slice(0, 1))), { hero: 'a', side: [], rest: [] });
+  assert.deepEqual(shape(splitFeatured(products)), { hero: 'a', side: ['b', 'c'], rest: ['d'] });
 });

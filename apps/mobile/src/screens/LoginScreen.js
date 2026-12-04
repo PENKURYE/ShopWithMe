@@ -6,9 +6,12 @@ import GlassCard from '../components/GlassCard';
 import TextField from '../components/TextField';
 import Button from '../components/Button';
 import Icon from '../components/Icon';
-import { colors, radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 export default function LoginScreen({ navigation }) {
+  const { colors, type, t } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -19,7 +22,7 @@ export default function LoginScreen({ navigation }) {
     try {
       await login(email, password);
     } catch (err) {
-      Alert.alert('Login failed', err?.response?.data?.error || 'Please try again');
+      Alert.alert(t('auth.loginFailed'), err?.response?.data?.error || t('auth.tryAgain'));
     } finally {
       setSubmitting(false);
     }
@@ -31,10 +34,10 @@ export default function LoginScreen({ navigation }) {
         <View style={styles.mark}>
           <Icon name="bag" size={39} color={colors.blue} />
         </View>
-        <Text style={[type.pageTitle, styles.title]}>Log in</Text>
-        <Text style={styles.subtitle}>Welcome back to ShopWithMe</Text>
+        <Text style={[type.pageTitle, styles.title]}>{t('auth.loginTitle')}</Text>
+        <Text style={styles.subtitle}>{t('auth.loginSubtitleShort')}</Text>
         <TextField
-          label="Email"
+          label={t('auth.email')}
           icon="mail"
           placeholder="you@example.com"
           autoCapitalize="none"
@@ -42,17 +45,17 @@ export default function LoginScreen({ navigation }) {
           value={email}
           onChangeText={setEmail}
         />
-        <TextField label="Password" icon="lock" placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} />
-        <Button title="Log in" onPress={handleLogin} loading={submitting} style={styles.submit} />
+        <TextField label={t('auth.password')} icon="lock" placeholder={t('auth.password')} secureTextEntry value={password} onChangeText={setPassword} />
+        <Button title={t('auth.loginTitle')} onPress={handleLogin} loading={submitting} style={styles.submit} />
         <TouchableOpacity onPress={() => navigation.navigate('Register')} accessibilityRole="link">
-          <Text style={styles.link}>Don't have an account? <Text style={styles.linkStrong}>Sign up</Text></Text>
+          <Text style={styles.link}>{t('auth.noAccount')} <Text style={styles.linkStrong}>{t('nav.signup')}</Text></Text>
         </TouchableOpacity>
       </GlassCard>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   center: { flexGrow: 1, justifyContent: 'center' },
   card: { borderRadius: radii.panel },
   mark: { alignItems: 'center', marginBottom: 6 },

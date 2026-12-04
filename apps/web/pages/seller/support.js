@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import SellerShell from '../../components/SellerShell';
 import GlassSelect from '../../components/GlassSelect';
 import { api } from '../../lib/api';
+import { usePreferences } from '../../lib/PreferencesContext';
 import { useAuth } from '../../lib/AuthContext';
 
 const ticketStatuses = ['OPEN', 'IN_PROGRESS', 'WAITING_FOR_BUYER', 'RESOLVED', 'CLOSED'];
@@ -14,10 +15,6 @@ const ticketTransitions = {
   CLOSED: [],
 };
 
-function label(value) {
-  return value?.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (letter) => letter.toUpperCase()) || '';
-}
-
 async function downloadAttachment(ticketId, attachment) {
   const response = await api.raw.get(`/support/tickets/${ticketId}/attachments/${attachment.id}`, { responseType: 'blob' });
   const url = URL.createObjectURL(response.data);
@@ -29,6 +26,8 @@ async function downloadAttachment(ticketId, attachment) {
 }
 
 export default function SellerSupportPage() {
+  const { t, statusLabel } = usePreferences();
+  const label = (value) => (value ? statusLabel(value) : '');
   const { user } = useAuth();
   const [tickets, setTickets] = useState([]);
   const [counts, setCounts] = useState({});
@@ -61,7 +60,7 @@ export default function SellerSupportPage() {
 
   useEffect(() => {
     loadTickets()
-      .catch((requestError) => setError(requestError?.response?.data?.error || 'Could not load customer service tickets.'))
+      .catch((requestError) => setError(requestError?.response?.data?.error || t('sellerSupport.loadError')))
       .finally(() => setLoading(false));
   }, []);
 
@@ -78,7 +77,7 @@ export default function SellerSupportPage() {
       })
       .catch((requestError) => {
         setTicket(null);
-        setError(requestError?.response?.data?.error || 'Could not load this ticket.');
+        setError(requestError?.response?.data?.error || t('sellerSupport.loadTicketError'));
       });
   }, [selectedId]);
 
@@ -113,12 +112,12 @@ export default function SellerSupportPage() {
           await api.uploadSupportAttachments(ticket.id, formData);
           setFiles([]);
         } catch (uploadError) {
-          setError(`Reply sent, but attachment upload failed: ${uploadError?.response?.data?.error || 'please try uploading again.'}`);
+          setError(t('sellerSupport.replyUploadFailed', { reason: uploadError?.response?.data?.error || t('support.retryUpload') }));
         }
       }
       await reloadTicket();
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not send this reply.');
+      setError(requestError?.response?.data?.error || t('sellerSupport.replyError'));
     } finally {
       setSaving(false);
     }
@@ -131,9 +130,9 @@ export default function SellerSupportPage() {
     try {
       await api.updateSupportTicket(ticket.id, changes);
       await reloadTicket();
-      setSuccess('Ticket updated.');
+      setSuccess(t('sellerSupport.updated'));
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not update this ticket.');
+      setError(requestError?.response?.data?.error || t('sellerSupport.updateError'));
     } finally {
       setSaving(false);
     }
@@ -147,9 +146,9 @@ export default function SellerSupportPage() {
       await api.addSupportNote(ticket.id, { body: note });
       setNote('');
       await reloadTicket();
-      setSuccess('Internal note added.');
+      setSuccess(t('sellerSupport.noteAdded'));
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not add this internal note.');
+      setError(requestError?.response?.data?.error || t('sellerSupport.noteError'));
     } finally {
       setSaving(false);
     }
@@ -163,44 +162,44 @@ export default function SellerSupportPage() {
       await api.addSellerSupportStaff({ email: staffEmail });
       setStaffEmail('');
       await loadTickets();
-      setSuccess('Staff member added.');
+      setSuccess(t('sellerSupport.staffAdded'));
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not add this staff member.');
+      setError(requestError?.response?.data?.error || t('sellerSupport.staffError'));
     } finally {
       setSaving(false);
     }
   }
 
   async function removeStaffMember(staffId) {
-    if (!window.confirm('Remove this staff member from your store?')) return;
+    if (!window.confirm(t('sellerSupport.removeStaffConfirm'))) return;
     try {
       await api.removeSellerSupportStaff(staffId);
       setStaff((current) => current.filter((membership) => membership.staffId !== staffId));
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not remove this staff member.');
+      setError(requestError?.response?.data?.error || t('sellerSupport.removeStaffError'));
     }
   }
 
   const statusKey = (status) => status.toLowerCase();
 
   return (
-    <SellerShell title="Customer service" description="Manage buyer conversations, related orders, and after-sales requests.">
+    <SellerShell title={t('seller.nav.support')} description={t('sellerSupport.subtitle')}>
       {error && <p className="seller-alert seller-alert--error" role="alert">{error}</p>}
       {success && <p className="seller-alert seller-alert--success" role="status">{success}</p>}
       {loading ? <div className="seller-form-skeleton" role="status"><span /><span /><span /></div> : (
         <div className="support-dashboard-grid">
           <aside className="support-inbox seller-panel">
-            <div className="support-inbox-heading"><h2>{scope === 'assigned' ? 'Assigned tickets' : 'Store tickets'}</h2><span>{counts.all || 0}</span></div>
-            <p className="support-muted">{scope === 'assigned' ? 'You can access tickets assigned to you. Store owners can view all store tickets.' : 'Store owners can view all store tickets. Staff can access only tickets assigned to them.'}</p>
+            <div className="support-inbox-heading"><h2>{t(scope === 'assigned' ? 'sellerSupport.assigned' : 'sellerSupport.store')}</h2><span>{counts.all || 0}</span></div>
+            <p className="support-muted">{t(scope === 'assigned' ? 'sellerSupport.assignedHint' : 'sellerSupport.storeHint')}</p>
             <div className="support-filter-list">
-              <button type="button" className={filter === 'ALL' ? 'is-selected' : ''} onClick={() => setFilter('ALL')}>{scope === 'assigned' ? 'Assigned to me' : 'All accessible tickets'} <b>{counts.all || 0}</b></button>
+              <button type="button" className={filter === 'ALL' ? 'is-selected' : ''} onClick={() => setFilter('ALL')}>{t(scope === 'assigned' ? 'sellerSupport.assignedToMe' : 'sellerSupport.allAccessible')} <b>{counts.all || 0}</b></button>
               {ticketStatuses.map((status) => <button type="button" key={status} className={filter === status ? 'is-selected' : ''} onClick={() => setFilter(status)}>{label(status)} <b>{counts[statusKey(status)] || 0}</b></button>)}
             </div>
             <div className="support-ticket-list">
-              {visibleTickets.length === 0 ? <p className="support-muted">No tickets in this view.</p> : visibleTickets.map((item) => (
+              {visibleTickets.length === 0 ? <p className="support-muted">{t('sellerSupport.noTickets')}</p> : visibleTickets.map((item) => (
                 <button className={`support-ticket-link${selectedId === item.id ? ' is-selected' : ''}`} key={item.id} type="button" onClick={() => setSelectedId(item.id)}>
                   <span className="support-ticket-link-top"><strong>{item.buyer.fullName}</strong>{item.unreadCount > 0 && <b>{item.unreadCount}</b>}</span>
-                  <span>{item.subject}</span><small>{label(item.priority)} priority · {label(item.status)}</small>
+                  <span>{item.subject}</span><small>{t('sellerSupport.priorityLine', { priority: label(item.priority), status: label(item.status) })}</small>
                   {item.messages[0]?.body && <small className="support-last-message">{item.messages[0].body}</small>}
                 </button>
               ))}
@@ -219,44 +218,44 @@ export default function SellerSupportPage() {
                     <article className={`support-message${item.senderId === user?.id ? ' is-own' : ''}`} key={item.id}>
                       <div><strong>{item.sender.fullName}</strong><time>{new Date(item.createdAt).toLocaleString()}</time></div>
                       <p>{item.body}</p>
-                      {item.attachments.map((attachment) => <button className="support-attachment" type="button" key={attachment.id} onClick={() => downloadAttachment(ticket.id, attachment).catch(() => setError('Could not download this attachment.'))}>↧ {attachment.fileName}</button>)}
+                      {item.attachments.map((attachment) => <button className="support-attachment" type="button" key={attachment.id} onClick={() => downloadAttachment(ticket.id, attachment).catch(() => setError(t('support.downloadError')))}>↧ {attachment.fileName}</button>)}
                     </article>
                   ))}
-                  {ticket.attachments.map((attachment) => <button className="support-attachment" type="button" key={attachment.id} onClick={() => downloadAttachment(ticket.id, attachment).catch(() => setError('Could not download this attachment.'))}>↧ {attachment.fileName}</button>)}
+                  {ticket.attachments.map((attachment) => <button className="support-attachment" type="button" key={attachment.id} onClick={() => downloadAttachment(ticket.id, attachment).catch(() => setError(t('support.downloadError')))}>↧ {attachment.fileName}</button>)}
                 </div>
                 {ticket.status !== 'CLOSED' && (
                   <form className="support-message-form" onSubmit={sendMessage}>
-                    <label className="seller-field"><span className="visually-hidden">Reply to buyer</span><textarea rows={3} maxLength={5000} placeholder="Reply to the buyer…" value={message} onChange={(event) => setMessage(event.target.value)} required /></label>
+                    <label className="seller-field"><span className="visually-hidden">{t('sellerSupport.replyLabel')}</span><textarea rows={3} maxLength={5000} placeholder={t('sellerSupport.replyPlaceholder')} value={message} onChange={(event) => setMessage(event.target.value)} required /></label>
                     <div className="support-message-actions">
-                      <label className="support-file-picker">Attach images or PDF<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple onChange={(event) => setFiles(Array.from(event.target.files || []))} /></label>
-                      {files.length > 0 && <span>{files.length} file(s) selected</span>}
-                      <button className="seller-button seller-button--primary" disabled={saving}>{saving ? 'Sending…' : 'Send reply'}</button>
+                      <label className="support-file-picker">{t('support.attach')}<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple onChange={(event) => setFiles(Array.from(event.target.files || []))} /></label>
+                      {files.length > 0 && <span>{t('support.filesSelected', { count: files.length })}</span>}
+                      <button className="seller-button seller-button--primary" disabled={saving}>{saving ? t('support.sending') : t('sellerSupport.sendReply')}</button>
                     </div>
                   </form>
                 )}
               </>
-            ) : <div className="seller-empty-state"><h2>Select a ticket</h2><p>Choose a customer conversation from the inbox.</p></div>}
+            ) : <div className="seller-empty-state"><h2>{t('sellerSupport.selectTicket')}</h2><p>{t('sellerSupport.selectTicketHint')}</p></div>}
           </section>
 
           <aside className="support-customer-panel seller-panel">
             {ticket ? (
               <>
-                <p className="commerce-eyebrow">CUSTOMER</p>
+                <p className="commerce-eyebrow">{t('sellerSupport.customer')}</p>
                 <h2>{ticket.buyer.fullName}</h2>
                 <a href={`mailto:${ticket.buyer.email}`}>{ticket.buyer.email}</a>
                 {ticket.buyer.phone && <p>{ticket.buyer.phone}</p>}
                 <div className="support-detail-divider" />
-                <p className="commerce-eyebrow">RELATED ORDER</p>
+                <p className="commerce-eyebrow">{t('sellerSupport.relatedOrder')}</p>
                 {ticket.order ? (
                   <div><strong>#{ticket.order.id.slice(0, 8).toUpperCase()}</strong><p>{label(ticket.order.status)} · ${ticket.order.items.reduce((sum, item) => sum + Number(item.unitPrice) * item.quantity, 0).toFixed(2)}</p>{ticket.order.items.map((item) => <p key={item.id}>{item.product.title} × {item.quantity}</p>)}</div>
-                ) : <p className="support-muted">No order linked</p>}
-                {ticket.product && <p><strong>Product:</strong> {ticket.product.title}</p>}
-                {ticket.warrantyClaim && <p><strong>Warranty:</strong> {label(ticket.warrantyClaim.status)} — {ticket.warrantyClaim.problem}</p>}
-                {ticket.refundRequest && <p><strong>Refund:</strong> {label(ticket.refundRequest.status)} — ${(ticket.refundRequest.requestedAmountMinor / 100).toFixed(2)}</p>}
+                ) : <p className="support-muted">{t('sellerSupport.noOrder')}</p>}
+                {ticket.product && <p><strong>{t('sellerSupport.product')}</strong> {ticket.product.title}</p>}
+                {ticket.warrantyClaim && <p><strong>{t('sellerSupport.warranty')}</strong> {label(ticket.warrantyClaim.status)} — {ticket.warrantyClaim.problem}</p>}
+                {ticket.refundRequest && <p><strong>{t('sellerSupport.refund')}</strong> {label(ticket.refundRequest.status)} — ${(ticket.refundRequest.requestedAmountMinor / 100).toFixed(2)}</p>}
                 <div className="support-detail-divider" />
-                <label className="seller-field">Status
+                <label className="seller-field">{t('seller.col.statusFilter')}
                   <GlassSelect
-                    label={`Status for ticket ${ticket.id.slice(0, 8)}`}
+                    label={t('sellerSupport.statusFor', { id: ticket.id.slice(0, 8) })}
                     icon="status"
                     triggerClassName={`seller-status--${ticket.status.toLowerCase()}`}
                     value={ticket.status}
@@ -267,50 +266,50 @@ export default function SellerSupportPage() {
                     onChange={(status) => saveTicket({ status })}
                   />
                 </label>
-                <label className="seller-field">Priority
+                <label className="seller-field">{t('sellerSupport.priority')}
                   <GlassSelect
-                    label={`Priority for ticket ${ticket.id.slice(0, 8)}`}
+                    label={t('sellerSupport.priorityFor', { id: ticket.id.slice(0, 8) })}
                     icon="status"
                     value={ticket.priority}
                     options={priorities.map((priority) => ({ value: priority, label: label(priority) }))}
                     onChange={(priority) => saveTicket({ priority })}
                   />
                 </label>
-                {canAssign && <label className="seller-field">Assigned staff
+                {canAssign && <label className="seller-field">{t('sellerSupport.assignedStaff')}
                   <GlassSelect
-                    label={`Assigned staff for ticket ${ticket.id.slice(0, 8)}`}
+                    label={t('sellerSupport.assignedStaffFor', { id: ticket.id.slice(0, 8) })}
                     value={ticket.assignedToId || ''}
                     options={[
-                      { value: '', label: 'Unassigned' },
-                      { value: ticket.sellerId, label: 'Store owner' },
+                      { value: '', label: t('sellerSupport.unassigned') },
+                      { value: ticket.sellerId, label: t('sellerSupport.owner') },
                       ...staff.filter((member) => member.sellerId === ticket.sellerId).map((member) => ({ value: member.staffId, label: member.staff.fullName })),
                     ]}
                     onChange={(assignedToId) => saveTicket({ assignedToId: assignedToId || null })}
                   />
                 </label>}
                 {ticket.notes?.length > 0 && (
-                  <div className="support-internal-notes"><p className="commerce-eyebrow">INTERNAL NOTES</p>{ticket.notes.map((item) => <p key={item.id}><strong>{item.author.fullName}:</strong> {item.body}</p>)}</div>
+                  <div className="support-internal-notes"><p className="commerce-eyebrow">{t('sellerSupport.notes')}</p>{ticket.notes.map((item) => <p key={item.id}><strong>{item.author.fullName}:</strong> {item.body}</p>)}</div>
                 )}
                 <form className="support-note-form" onSubmit={addInternalNote}>
-                  <label className="seller-field">Add internal note<textarea rows={2} maxLength={5000} value={note} onChange={(event) => setNote(event.target.value)} required /></label>
-                  <button className="seller-button seller-button--quiet" disabled={saving}>Save note</button>
+                  <label className="seller-field">{t('sellerSupport.addNote')}<textarea rows={2} maxLength={5000} value={note} onChange={(event) => setNote(event.target.value)} required /></label>
+                  <button className="seller-button seller-button--quiet" disabled={saving}>{t('sellerSupport.saveNote')}</button>
                 </form>
               </>
-            ) : <p className="support-muted">Customer and order details appear here.</p>}
+            ) : <p className="support-muted">{t('sellerSupport.detailsHint')}</p>}
           </aside>
         </div>
       )}
 
       {user?.isSeller && (
         <section className="seller-panel support-staff-panel">
-          <div className="seller-panel-heading"><div><h2>Support staff</h2><p>Grant access to existing ShopWithMe accounts.</p></div></div>
+          <div className="seller-panel-heading"><div><h2>{t('sellerSupport.staff')}</h2><p>{t('sellerSupport.staffHint')}</p></div></div>
           <form className="support-staff-form" onSubmit={addStaffMember}>
-            <label className="seller-field">Staff account email<input type="email" value={staffEmail} onChange={(event) => setStaffEmail(event.target.value)} required /></label>
-            <button className="seller-button seller-button--primary" disabled={saving}>{saving ? 'Saving…' : 'Add staff member'}</button>
+            <label className="seller-field">{t('sellerSupport.staffEmail')}<input type="email" value={staffEmail} onChange={(event) => setStaffEmail(event.target.value)} required /></label>
+            <button className="seller-button seller-button--primary" disabled={saving}>{saving ? t('common.saving') : t('sellerSupport.addStaff')}</button>
           </form>
           <div className="support-staff-list">
             {staff.filter((member) => member.sellerId === user.id).map((member) => (
-              <div key={member.staffId}><span>{member.staff.fullName} · {member.staff.email}</span><button className="warranty-cancel-button" type="button" onClick={() => removeStaffMember(member.staffId)}>Remove access</button></div>
+              <div key={member.staffId}><span>{member.staff.fullName} · {member.staff.email}</span><button className="warranty-cancel-button" type="button" onClick={() => removeStaffMember(member.staffId)}>{t('sellerSupport.removeAccess')}</button></div>
             ))}
           </div>
         </section>

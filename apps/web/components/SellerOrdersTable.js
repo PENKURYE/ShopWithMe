@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { api } from '../lib/api';
 import GlassSelect from './GlassSelect';
+import { usePreferences } from '../lib/PreferencesContext';
 
 const orderStatuses = ['PENDING', 'PAID', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
 
 export default function SellerOrdersTable({ salesMode = false }) {
+  const { t, statusLabel } = usePreferences();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [savingId, setSavingId] = useState('');
@@ -14,7 +16,7 @@ export default function SellerOrdersTable({ salesMode = false }) {
   useEffect(() => {
     api.mySales()
       .then(({ data }) => setItems(data.items))
-      .catch((requestError) => setError(requestError?.response?.data?.error || 'Could not load your orders.'))
+      .catch((requestError) => setError(requestError?.response?.data?.error || t('seller.orders.loadError')))
       .finally(() => setLoading(false));
   }, []);
 
@@ -25,7 +27,7 @@ export default function SellerOrdersTable({ salesMode = false }) {
       await api.updateSaleStatus(item.id, status);
       setItems((current) => current.map((sale) => sale.id === item.id ? { ...sale, status } : sale));
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not update order status.');
+      setError(requestError?.response?.data?.error || t('seller.orders.updateError'));
     } finally {
       setSavingId('');
     }
@@ -41,17 +43,17 @@ export default function SellerOrdersTable({ salesMode = false }) {
     <>
       {salesMode && (
         <div className="seller-sales-summary">
-          <div className="seller-panel"><small>Total sales</small><strong>${revenue.toFixed(2)}</strong><span>Excluding cancelled items</span></div>
-          <div className="seller-panel"><small>Units sold</small><strong>{items.reduce((sum, item) => sum + (item.status === 'CANCELLED' ? 0 : item.quantity), 0)}</strong><span>Across all orders</span></div>
-          <div className="seller-panel"><small>Orders</small><strong>{new Set(items.map((item) => item.orderId)).size}</strong><span>Containing your products</span></div>
+          <div className="seller-panel"><small>{t('seller.sales.total')}</small><strong>${revenue.toFixed(2)}</strong><span>{t('seller.sales.totalHint')}</span></div>
+          <div className="seller-panel"><small>{t('seller.sales.units')}</small><strong>{items.reduce((sum, item) => sum + (item.status === 'CANCELLED' ? 0 : item.quantity), 0)}</strong><span>{t('seller.sales.unitsHint')}</span></div>
+          <div className="seller-panel"><small>{t('seller.sales.orders')}</small><strong>{new Set(items.map((item) => item.orderId)).size}</strong><span>{t('seller.sales.ordersHint')}</span></div>
         </div>
       )}
       <section className="seller-panel">
-        <div className="seller-panel-heading"><div><h2>{salesMode ? 'Sales activity' : 'Customer orders'}</h2><p>{salesMode ? 'Update the fulfillment status for each item you sold.' : 'Each row represents one of your products in a customer order.'}</p></div></div>
+        <div className="seller-panel-heading"><div><h2>{t(salesMode ? 'seller.sales.activity' : 'seller.orders.title')}</h2><p>{t(salesMode ? 'seller.sales.activityHint' : 'seller.orders.hint')}</p></div></div>
         {error && <p className="seller-alert seller-alert--error" role="alert">{error}</p>}
         <div className="seller-table-wrap">
           <table className="seller-table">
-            <thead><tr><th>Order</th><th>Date</th><th>Customer</th><th>Product</th><th>Qty</th><th>Amount</th><th>Status</th><th>After-sales</th></tr></thead>
+            <thead><tr>{['order', 'date', 'customer', 'product', 'qty', 'amount', 'status', 'afterSales'].map((key) => <th key={key}>{t(`seller.col.${key}`)}</th>)}</tr></thead>
             <tbody>
               {loading ? Array.from({ length: 5 }, (_, index) => <tr className="seller-skeleton-row" key={index}><td colSpan="8"><span /></td></tr>)
                 : items.map((item) => {
@@ -68,24 +70,24 @@ export default function SellerOrdersTable({ salesMode = false }) {
                         <GlassSelect
                           className="seller-order-status"
                           triggerClassName={`seller-status--${status.toLowerCase()}`}
-                          label={`Order status for ${item.product.title}`}
+                          label={t('seller.orders.statusFor', { title: item.product.title })}
                           icon="status"
                           value={status}
                           onChange={(nextStatus) => changeStatus(item, nextStatus)}
                           options={orderStatuses.map((value) => ({
                             value,
-                            label: `${value[0]}${value.slice(1).toLowerCase()}`,
+                            label: statusLabel(value),
                           }))}
                           disabled={savingId === item.id}
                         />
                       </td>
-                      <td><Link href="/seller/warranties">Warranty</Link> · <Link href="/seller/refunds">Refund</Link></td>
+                      <td><Link href="/seller/warranties">{t('seller.orders.warranty')}</Link> · <Link href="/seller/refunds">{t('seller.orders.refund')}</Link></td>
                     </tr>
                   );
                 })}
             </tbody>
           </table>
-          {!loading && items.length === 0 && <div className="seller-empty-state"><span className="seller-empty-icon">▣</span><h2>No orders yet</h2><p>Orders containing your products will appear here.</p></div>}
+          {!loading && items.length === 0 && <div className="seller-empty-state"><span className="seller-empty-icon">▣</span><h2>{t('seller.orders.empty')}</h2><p>{t('seller.orders.emptyHint')}</p></div>}
         </div>
       </section>
     </>

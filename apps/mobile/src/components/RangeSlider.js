@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { View, PanResponder, StyleSheet } from 'react-native';
-import { colors } from '../theme';
+import { useThemedStyles } from '../context/PreferencesContext';
 
 const THUMB = 26;
 const HEIGHT = 36;
@@ -11,6 +11,7 @@ function clamp(value, low, high) {
 
 // Two-handle slider over 0..limit. Handles are clamped against each other so min never passes max.
 export default function RangeSlider({ min, max, limit, step, onChange, formatValue = String, labels = ['Minimum', 'Maximum'] }) {
+  const styles = useThemedStyles(createStyles);
   const [width, setWidth] = useState(0);
   // Responders are created once, so they read the latest props through this ref.
   const latest = useRef(null);
@@ -71,7 +72,7 @@ export default function RangeSlider({ min, max, limit, step, onChange, formatVal
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   root: { height: HEIGHT, justifyContent: 'center' },
   track: { position: 'absolute', left: THUMB / 2, right: THUMB / 2, height: 6, borderRadius: 3, backgroundColor: 'rgba(100,117,163,0.16)' },
   fill: { position: 'absolute', height: 6, borderRadius: 3, backgroundColor: colors.blue },

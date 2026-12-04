@@ -20,3 +20,10 @@ test('maxQuantity caps tracked stock and leaves untracked products open', () => 
   assert.equal(maxQuantity(untracked), Infinity);
   assert.equal(maxQuantity(undefined), Infinity);
 });
+
+test('quantityError speaks Khmer when asked', () => {
+  const { translate } = require('@shopwithme/shared');
+  assert.equal(quantityError(0, tracked, 'km'), translate('km', 'quantity.min'));
+  assert.equal(quantityError(4, tracked, 'km'), translate('km', 'quantity.max', { count: 3 }));
+  assert.notEqual(quantityError(0, tracked, 'km'), quantityError(0, tracked));
+});

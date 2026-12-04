@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import SellerShell from '../../components/SellerShell';
 import { api } from '../../lib/api';
+import { usePreferences } from '../../lib/PreferencesContext';
 
 export default function SellerInventoryPage() {
+  const { t } = usePreferences();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -19,7 +21,7 @@ export default function SellerInventoryPage() {
       setProducts(data.items);
       setTotal(data.total);
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not load inventory.');
+      setError(requestError?.response?.data?.error || t('inventory.loadError'));
     } finally {
       setLoading(false);
     }
@@ -29,7 +31,7 @@ export default function SellerInventoryPage() {
 
   async function updateStock(product, stock, input) {
     if (!Number.isInteger(Number(stock)) || Number(stock) < 0) {
-      setError('Stock must be a non-negative whole number.');
+      setError(t('inventory.stockInvalid'));
       input.value = String(product.stock);
       return;
     }
@@ -39,7 +41,7 @@ export default function SellerInventoryPage() {
       await api.updateProduct(product.id, { stock: Number(stock) });
       setProducts((current) => current.map((item) => item.id === product.id ? { ...item, stock: Number(stock) } : item));
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not update stock.');
+      setError(requestError?.response?.data?.error || t('inventory.updateError'));
       input.value = String(product.stock);
     } finally {
       setSavingId('');
@@ -47,13 +49,13 @@ export default function SellerInventoryPage() {
   }
 
   return (
-    <SellerShell title="Inventory" description="Keep stock levels accurate and resolve low-stock alerts.">
+    <SellerShell title={t('inventory.title')} description={t('inventory.subtitle')}>
       <section className="seller-panel">
-        <div className="seller-panel-heading"><div><h2>Stock levels</h2><p>Update quantities for your products. Inventory alerts use each product’s threshold.</p></div><Link href="/seller/products">Manage products</Link></div>
+        <div className="seller-panel-heading"><div><h2>{t('inventory.levels')}</h2><p>{t('inventory.levelsHint')}</p></div><Link href="/seller/products">{t('categories.manageProducts')}</Link></div>
         {error && <p className="seller-alert seller-alert--error" role="alert">{error}</p>}
         <div className="seller-table-wrap">
           <table className="seller-table">
-            <thead><tr><th>Product</th><th>SKU</th><th>Stock quantity</th><th>Threshold</th><th>Inventory</th><th>State</th></tr></thead>
+            <thead><tr>{['product', 'sku', 'stockQuantity', 'threshold', 'inventory', 'state'].map((key) => <th key={key}>{t(`seller.col.${key}`)}</th>)}</tr></thead>
             <tbody>
               {loading ? Array.from({ length: 5 }, (_, index) => <tr className="seller-skeleton-row" key={index}><td colSpan="6"><span /></td></tr>)
                 : products.map((product) => (
@@ -62,30 +64,30 @@ export default function SellerInventoryPage() {
                     <td>{product.sku || <span className="seller-muted">—</span>}</td>
                     <td>
                       <div className="seller-stock-edit">
-                        <input aria-label={`Stock for ${product.title}`} type="number" min="0" step="1" defaultValue={product.stock} onBlur={(event) => {
+                        <input aria-label={t('inventory.stockFor', { title: product.title })} type="number" min="0" step="1" defaultValue={product.stock} onBlur={(event) => {
                           if (Number(event.target.value) !== product.stock) updateStock(product, event.target.value, event.target);
                         }} />
-                        {savingId === product.id && <small>Saving…</small>}
+                        {savingId === product.id && <small>{t('common.saving')}</small>}
                       </div>
                     </td>
                     <td>{product.lowStockThreshold}</td>
-                    <td>{product.trackInventory ? 'Tracked' : 'Not tracked'}</td>
+                    <td>{t(product.trackInventory ? 'inventory.tracked' : 'sellerProducts.notTracked')}</td>
                     <td>{product.trackInventory && product.stock <= product.lowStockThreshold
-                      ? <span className="seller-status-badge seller-status--draft">Low stock</span>
-                      : <span className="seller-status-badge seller-status--published">In stock</span>}</td>
+                      ? <span className="seller-status-badge seller-status--draft">{t('inventory.low')}</span>
+                      : <span className="seller-status-badge seller-status--published">{t('inventory.inStock')}</span>}</td>
                   </tr>
                 ))}
             </tbody>
           </table>
-          {!loading && products.length === 0 && <div className="seller-empty-state"><h2>No inventory yet</h2><p>Add products to start managing stock.</p><Link className="seller-button seller-button--primary" href="/seller/add-product">Add a product</Link></div>}
+          {!loading && products.length === 0 && <div className="seller-empty-state"><h2>{t('inventory.none')}</h2><p>{t('inventory.noneHint')}</p><Link className="seller-button seller-button--primary" href="/seller/add-product">{t('inventory.addProduct')}</Link></div>}
         </div>
         {!loading && total > 0 && (
           <div className="seller-pagination">
-            <span>Showing {(page - 1) * 10 + 1}–{Math.min(page * 10, total)} of {total}</span>
+            <span>{t('pagination.showing', { from: (page - 1) * 10 + 1, to: Math.min(page * 10, total), total })}</span>
             <div>
-              <button type="button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>Previous</button>
-              <span>Page {page} of {Math.ceil(total / 10)}</span>
-              <button type="button" disabled={page >= Math.ceil(total / 10)} onClick={() => setPage((current) => current + 1)}>Next</button>
+              <button type="button" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>{t('pagination.previous')}</button>
+              <span>{t('pagination.page', { page, pages: Math.ceil(total / 10) })}</span>
+              <button type="button" disabled={page >= Math.ceil(total / 10)} onClick={() => setPage((current) => current + 1)}>{t('pagination.next')}</button>
             </div>
           </div>
         )}

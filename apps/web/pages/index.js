@@ -2,35 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import GlassSelect from '../components/GlassSelect';
 import { api, assetUrl } from '../lib/api';
+import {
+  PRICE_OPTIONS, SORT_OPTIONS, PRICE_SLIDER_MAX, PRICE_SLIDER_STEP, formatBudget, filterProducts, sortProducts, splitFeatured,
+} from '@shopwithme/shared';
+import { usePreferences } from '../lib/PreferencesContext';
 
 const categoryFilters = [
-  { value: 'all', label: 'All Products', icon: 'all' },
-  { value: 'Electronics', label: 'Electronics', icon: 'electronics' },
-  { value: 'Fashion', label: 'Fashion', icon: 'fashion' },
-  { value: 'Home & Living', label: 'Home & Living', icon: 'home' },
+  { value: 'all', labelKey: 'category.all', icon: 'all' },
+  { value: 'Electronics', labelKey: 'category.electronics', icon: 'electronics' },
+  { value: 'Fashion', labelKey: 'category.fashion', icon: 'fashion' },
+  { value: 'Home & Living', labelKey: 'category.home', icon: 'home' },
 ];
 
-const priceRanges = [
-  { value: 'any', label: 'Any price', min: 0, max: Infinity },
-  { value: 'under-25', label: 'Under $25', min: 0, max: 25 },
-  { value: '25-100', label: '$25 – $100', min: 25, max: 100 },
-  { value: '100-500', label: '$100 – $500', min: 100, max: 500 },
-  { value: 'over-500', label: '$500 & up', min: 500, max: Infinity },
-  { value: 'custom', label: 'Custom range' },
-];
-
-// The slider tops out at this value, which means "no upper limit" ($500+).
-const PRICE_SLIDER_MAX = 500;
-const PRICE_SLIDER_STEP = 5;
 const priceScale = [0, 125, 250, PRICE_SLIDER_MAX];
-
-function inCustomRange(price, { min, max }) {
-  return price >= min && (max >= PRICE_SLIDER_MAX || price <= max);
-}
-
-function formatBudget(value) {
-  return value >= PRICE_SLIDER_MAX ? `$${PRICE_SLIDER_MAX}+` : `$${value}`;
-}
 
 function SearchIcon() {
   return (
@@ -95,8 +79,9 @@ function CheckIcon() {
 }
 
 function EmptyCartIllustration() {
+  const { t } = usePreferences();
   return (
-    <svg className="empty-cart-art" viewBox="0 0 240 150" fill="none" role="img" aria-label="An empty shopping cart">
+    <svg className="empty-cart-art" viewBox="0 0 240 150" fill="none" role="img" aria-label={t('marketplace.emptyCartArt')}>
       <defs>
         <linearGradient id="cart-body-gradient" x1="77" y1="43" x2="160" y2="108" gradientUnits="userSpaceOnUse">
           <stop stopColor="#A8B9FF" />
@@ -120,6 +105,85 @@ function EmptyCartIllustration() {
   );
 }
 
+const viewOptions = [
+  { value: 'grid', labelKey: 'marketplace.view.grid' },
+  { value: 'featured', labelKey: 'marketplace.view.featured' },
+  { value: 'list', labelKey: 'marketplace.view.list' },
+];
+
+function ViewIcon({ name }) {
+  if (name === 'featured') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="4" width="11" height="16" rx="2" />
+        <rect x="16.5" y="4" width="4.5" height="7" rx="1.5" />
+        <rect x="16.5" y="13" width="4.5" height="7" rx="1.5" />
+      </svg>
+    );
+  }
+  if (name === 'list') {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <rect x="3" y="4.5" width="5" height="5" rx="1.2" />
+        <rect x="3" y="14.5" width="5" height="5" rx="1.2" />
+        <path d="M11 7h10M11 17h10" />
+      </svg>
+    );
+  }
+  return <CategoryIcon name="all" />;
+}
+
+// variant: 'grid' (vertical card), 'hero' (Featured find), 'row' (image left), 'list' (compact row, price right).
+function ProductCard({ product, variant }) {
+  const { t, categoryLabel } = usePreferences();
+  return (
+    <Link href={`/products/${product.id}`} className={`product-card product-card--${variant}`}>
+      <div className="product-image">
+        {variant === 'hero' && <span className="product-featured-pill">{t('marketplace.featuredFind')}</span>}
+        {product.images?.[0] ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={assetUrl(product.images[0])} alt={product.title} />
+        ) : (
+          <span className="product-image-placeholder" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
+              <rect x="3" y="4" width="18" height="16" rx="3" />
+              <circle cx="9" cy="10" r="1.5" />
+              <path d="m21 15-5-5L5 20" />
+            </svg>
+          </span>
+        )}
+      </div>
+      <div className="product-copy">
+        {product.category?.name && <span className="product-category">{categoryLabel(product.category.name)}</span>}
+        <h2>{product.title}</h2>
+        <p className="product-seller">{product.seller?.sellerProfile?.storeName || product.seller?.fullName}</p>
+        <p className="product-price">${Number(product.price).toFixed(2)}</p>
+      </div>
+    </Link>
+  );
+}
+
+function FeaturedProducts({ products }) {
+  const { hero, side, rest } = splitFeatured(products);
+  return (
+    <div className="product-featured">
+      <div className={`product-featured-top${side.length ? '' : ' is-single'}`}>
+        <ProductCard product={hero} variant="hero" />
+        {side.length > 0 && (
+          <div className="product-featured-side">
+            {side.map((product) => <ProductCard key={product.id} product={product} variant="row" />)}
+          </div>
+        )}
+      </div>
+      {rest.length > 0 && (
+        <div className="product-featured-rest">
+          {rest.map((product) => <ProductCard key={product.id} product={product} variant="row" />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function Home() {
   const [products, setProducts] = useState([]);
   const [query, setQuery] = useState('');
@@ -130,6 +194,7 @@ export default function Home() {
   const [customRange, setCustomRange] = useState({ min: 0, max: PRICE_SLIDER_MAX });
   const [draftRange, setDraftRange] = useState({ min: 0, max: PRICE_SLIDER_MAX });
   const [budgetOpen, setBudgetOpen] = useState(false);
+  const { viewMode: view, setViewMode: changeView, t } = usePreferences();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
@@ -154,7 +219,7 @@ export default function Home() {
       const { data } = await api.listProducts(searchTerm ? { q: searchTerm } : {});
       setProducts(data.items || []);
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'We could not load products. Please try again.');
+      setError(requestError?.response?.data?.error || t('marketplace.loadError'));
     } finally {
       setLoading(false);
     }
@@ -166,10 +231,11 @@ export default function Home() {
 
   const categoryOptions = useMemo(() => categoryFilters.map((option) => ({
     ...option,
+    label: t(option.labelKey),
     count: option.value === 'all'
       ? products.length
       : products.filter((product) => product.category?.name === option.value).length,
-  })), [products]);
+  })), [products, t]);
   const selectedCategoryIndex = Math.max(0, categoryOptions.findIndex((option) => option.value === category));
   const selectedCategory = categoryOptions[selectedCategoryIndex];
 
@@ -186,26 +252,15 @@ export default function Home() {
     if (categoryMenuOpen) categoryOptionRefs.current[activeCategoryIndex]?.focus();
   }, [categoryMenuOpen, activeCategoryIndex]);
 
-  const visibleProducts = useMemo(() => {
-    const inPriceRange = (price) => {
-      if (priceRange === 'custom') return inCustomRange(price, customRange);
-      const { min, max } = priceRanges.find((range) => range.value === priceRange);
-      // Preset lower bound inclusive, upper exclusive, so $25 lands in exactly one bucket.
-      return price >= min && price < max;
-    };
-    const filtered = products.filter((product) => (
-      (category === 'all' || product.category?.name === category) && inPriceRange(Number(product.price))
-    ));
-    if (sort === 'price-low') return [...filtered].sort((a, b) => Number(a.price) - Number(b.price));
-    if (sort === 'price-high') return [...filtered].sort((a, b) => Number(b.price) - Number(a.price));
-    if (sort === 'newest') return [...filtered].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    return filtered;
-  }, [products, category, priceRange, customRange, sort]);
+  const visibleProducts = useMemo(() => sortProducts(
+    filterProducts(products, { category, price: priceRange, ...customRange }),
+    sort,
+  ), [products, category, priceRange, customRange, sort]);
 
-  const draftCount = useMemo(() => products.filter((product) => (
-    (category === 'all' || product.category?.name === category)
-    && inCustomRange(Number(product.price), draftRange)
-  )).length, [products, category, draftRange]);
+  const draftCount = useMemo(
+    () => filterProducts(products, { category, price: 'custom', ...draftRange }).length,
+    [products, category, draftRange],
+  );
 
   // Each handle is clamped against the other so min never passes max.
   function setDraftMin(value) {
@@ -235,11 +290,12 @@ export default function Home() {
     setBudgetOpen(false);
   }
 
-  const priceRangeOptions = priceRanges.map((range) => (
-    range.value === 'custom' && priceRange === 'custom'
-      ? { ...range, label: `${formatBudget(customRange.min)} – ${formatBudget(customRange.max)}` }
-      : range
-  ));
+  const priceRangeOptions = PRICE_OPTIONS.map((range) => ({
+    ...range,
+    label: range.value === 'custom' && priceRange === 'custom'
+      ? `${formatBudget(customRange.min)} – ${formatBudget(customRange.max)}`
+      : t(`price.${range.value}`),
+  }));
 
   function handleSearch(event) {
     event.preventDefault();
@@ -313,24 +369,24 @@ export default function Home() {
             <path d="M12 18v10" stroke="white" strokeOpacity=".38" strokeWidth="2" strokeLinecap="round" />
           </svg>
         </div>
-        <h1 id="marketplace-title">Marketplace</h1>
-        <p className="hero-subtitle">Discover amazing products at great prices</p>
+        <h1 id="marketplace-title">{t('marketplace.title')}</h1>
+        <p className="hero-subtitle">{t('marketplace.subtitle')}</p>
         <form className="search-bar" role="search" onSubmit={handleSearch}>
           <span className="search-leading-icon"><SearchIcon /></span>
           <input
-            aria-label="Search products"
+            aria-label={t('marketplace.searchLabel')}
             className="search-input"
-            placeholder="Search products..."
+            placeholder={t('marketplace.searchPlaceholder')}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
-          <button className="search-submit" type="submit" aria-label="Search">
+          <button className="search-submit" type="submit" aria-label={t('marketplace.searchButton')}>
             <SearchIcon />
           </button>
         </form>
       </section>
 
-      <section className="marketplace-panel" aria-label="Marketplace products">
+      <section className="marketplace-panel" aria-label={t('marketplace.products')}>
         <div className="marketplace-toolbar">
           <div
             className="category-filter"
@@ -341,7 +397,7 @@ export default function Home() {
               ref={categoryTriggerRef}
               className="category-filter-trigger"
               type="button"
-              aria-label={`Category filter: ${selectedCategory.label}`}
+              aria-label={t('marketplace.categoryFilter', { name: selectedCategory.label })}
               aria-haspopup="menu"
               aria-expanded={categoryMenuOpen}
               aria-controls="marketplace-category-menu"
@@ -355,7 +411,7 @@ export default function Home() {
               className={`category-filter-menu${categoryMenuOpen ? ' is-open' : ''}`}
               id="marketplace-category-menu"
               role="menu"
-              aria-label="Filter by category"
+              aria-label={t('marketplace.filterByCategory')}
               aria-hidden={!categoryMenuOpen}
             >
               {categoryOptions.map((option, index) => {
@@ -382,7 +438,7 @@ export default function Home() {
           </div>
           <GlassSelect
             className="marketplace-sort-select marketplace-price-select"
-            label="Filter by price"
+            label={t('marketplace.filterByPrice')}
             icon="price"
             value={priceRange}
             onChange={handlePriceRangeChange}
@@ -390,16 +446,32 @@ export default function Home() {
           />
           <GlassSelect
             className="marketplace-sort-select"
-            label="Sort products"
+            label={t('marketplace.sortProducts')}
             icon="sort"
             value={sort}
             onChange={setSort}
-            options={[
-              { value: 'newest', label: 'Sort by: Newest' },
-              { value: 'price-low', label: 'Price: Low to High' },
-              { value: 'price-high', label: 'Price: High to Low' },
-            ]}
+            options={SORT_OPTIONS.map(({ value }) => ({ value, label: t(`sort.${value}`) }))}
           />
+          <div className="view-switcher" role="radiogroup" aria-label={t('marketplace.productView')}>
+            {viewOptions.map((option) => (
+              <label
+                key={option.value}
+                className={`view-switcher-option${view === option.value ? ' is-selected' : ''}`}
+                title={t(option.labelKey)}
+              >
+                <input
+                  className="sr-only"
+                  type="radio"
+                  name="marketplace-view"
+                  value={option.value}
+                  checked={view === option.value}
+                  onChange={() => changeView(option.value)}
+                />
+                <ViewIcon name={option.value} />
+                <span className="sr-only">{t(option.labelKey)}</span>
+              </label>
+            ))}
+          </div>
         </div>
 
         <dialog
@@ -411,10 +483,10 @@ export default function Home() {
           onClick={(event) => { if (event.target === event.currentTarget) setBudgetOpen(false); }}
         >
           <div className="budget-panel">
-            <p className="budget-panel-title" id="budget-panel-title">Set your budget</p>
+            <p className="budget-panel-title" id="budget-panel-title">{t('budget.title')}</p>
             <div className="budget-values">
-              <span className="budget-value"><span>Min</span><strong>{formatBudget(draftRange.min)}</strong></span>
-              <span className="budget-value"><span>Max</span><strong>{formatBudget(draftRange.max)}</strong></span>
+              <span className="budget-value"><span>{t('budget.min')}</span><strong>{formatBudget(draftRange.min)}</strong></span>
+              <span className="budget-value"><span>{t('budget.max')}</span><strong>{formatBudget(draftRange.max)}</strong></span>
             </div>
             <div className="budget-slider">
               <div
@@ -429,7 +501,7 @@ export default function Home() {
                 min="0"
                 max={PRICE_SLIDER_MAX}
                 step={PRICE_SLIDER_STEP}
-                aria-label="Minimum price"
+                aria-label={t('budget.minPrice')}
                 aria-valuetext={formatBudget(draftRange.min)}
                 // When handles overlap near the top end, keep min on top so it can still be dragged left.
                 style={{ zIndex: draftRange.min > PRICE_SLIDER_MAX / 2 ? 3 : 2 }}
@@ -441,7 +513,7 @@ export default function Home() {
                 min="0"
                 max={PRICE_SLIDER_MAX}
                 step={PRICE_SLIDER_STEP}
-                aria-label="Maximum price"
+                aria-label={t('budget.maxPrice')}
                 aria-valuetext={formatBudget(draftRange.max)}
                 value={draftRange.max}
                 onChange={(event) => setDraftMax(event.target.value)}
@@ -456,10 +528,10 @@ export default function Home() {
             </div>
             <div className="budget-actions">
               <span className="budget-count" role="status">
-                {draftCount} {draftCount === 1 ? 'product' : 'products'} match
+                {t('budget.match', { count: draftCount })}
               </span>
-              <button className="budget-cancel" type="button" onClick={() => setBudgetOpen(false)}>Cancel</button>
-              <button className="auth-submit budget-apply" type="button" onClick={applyBudget}>OK</button>
+              <button className="budget-cancel" type="button" onClick={() => setBudgetOpen(false)}>{t('common.cancel')}</button>
+              <button className="auth-submit budget-apply" type="button" onClick={applyBudget}>{t('common.ok')}</button>
             </div>
           </div>
         </dialog>
@@ -467,39 +539,22 @@ export default function Home() {
         {error ? (
           <div className="marketplace-message error-message" role="alert">{error}</div>
         ) : loading ? (
-          <div className="marketplace-message" role="status">Finding your next favorite thing...</div>
+          <div className="marketplace-message" role="status">{t('marketplace.loading')}</div>
         ) : visibleProducts.length ? (
-          <div className="product-grid">
-            {visibleProducts.map((product) => (
-              <Link key={product.id} href={`/products/${product.id}`} className="product-card">
-                <div className="product-image">
-                  {product.images?.[0] ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={assetUrl(product.images[0])} alt={product.title} />
-                  ) : (
-                    <span className="product-image-placeholder" aria-hidden="true">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5">
-                        <rect x="3" y="4" width="18" height="16" rx="3" />
-                        <circle cx="9" cy="10" r="1.5" />
-                        <path d="m21 15-5-5L5 20" />
-                      </svg>
-                    </span>
-                  )}
-                </div>
-                <div className="product-copy">
-                  {product.category?.name && <span className="product-category">{product.category.name}</span>}
-                  <h2>{product.title}</h2>
-                  <p className="product-seller">{product.seller?.sellerProfile?.storeName || product.seller?.fullName}</p>
-                  <p className="product-price">${Number(product.price).toFixed(2)}</p>
-                </div>
-              </Link>
-            ))}
-          </div>
+          view === 'featured' ? (
+            <FeaturedProducts products={visibleProducts} />
+          ) : (
+            <div className={view === 'list' ? 'product-list' : 'product-grid'}>
+              {visibleProducts.map((product) => (
+                <ProductCard key={product.id} product={product} variant={view === 'list' ? 'list' : 'grid'} />
+              ))}
+            </div>
+          )
         ) : (
           <div className="empty-state" role="status">
             <EmptyCartIllustration />
-            <h2>{products.length ? 'No products match these filters.' : query.trim() ? 'No products found.' : 'No products yet.'}</h2>
-            <p>{products.length || query.trim() ? 'Try another search or browse all products.' : 'Check back later for amazing products!'}</p>
+            <h2>{t(products.length ? 'marketplace.noMatch' : query.trim() ? 'marketplace.noResults' : 'marketplace.noProducts')}</h2>
+            <p>{t(products.length || query.trim() ? 'marketplace.tryAnother' : 'marketplace.checkBack')}</p>
           </div>
         )}
       </section>
