@@ -5986,6 +5986,7 @@ textarea:focus-visible {
   margin: 0 0 14px;
   color: var(--text-111a3d);
   font-size: 20px;
+}
 
 /* Startup skeleton: shown while the saved login is checked. */
 .startup-skeleton {
