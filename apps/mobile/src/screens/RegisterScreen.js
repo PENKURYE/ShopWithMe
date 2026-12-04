@@ -10,7 +10,7 @@ import { radii } from '../theme';
 import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 export default function RegisterScreen() {
-  const { colors, type } = usePreferences();
+  const { colors, type, t } = usePreferences();
   const styles = useThemedStyles(createStyles);
   const { register } = useAuth();
   const [fullName, setFullName] = useState('');
@@ -23,7 +23,7 @@ export default function RegisterScreen() {
     try {
       await register({ fullName, email, password });
     } catch (err) {
-      Alert.alert('Registration failed', err?.response?.data?.error || 'Please try again');
+      Alert.alert(t('auth.registerFailed'), err?.response?.data?.error || t('auth.tryAgain'));
     } finally {
       setSubmitting(false);
     }
@@ -35,11 +35,11 @@ export default function RegisterScreen() {
         <View style={styles.mark}>
           <Icon name="bag" size={39} color={colors.blue} />
         </View>
-        <Text style={[type.pageTitle, styles.title]}>Create account</Text>
-        <Text style={styles.subtitle}>Buy and sell with one account</Text>
-        <TextField label="Full name" icon="user" placeholder="Full name" value={fullName} onChangeText={setFullName} />
+        <Text style={[type.pageTitle, styles.title]}>{t('auth.createAccount')}</Text>
+        <Text style={styles.subtitle}>{t('auth.oneAccountShort')}</Text>
+        <TextField label={t('auth.fullName')} icon="user" placeholder={t('auth.fullName')} value={fullName} onChangeText={setFullName} />
         <TextField
-          label="Email"
+          label={t('auth.email')}
           icon="mail"
           placeholder="you@example.com"
           autoCapitalize="none"
@@ -47,10 +47,10 @@ export default function RegisterScreen() {
           value={email}
           onChangeText={setEmail}
         />
-        <TextField label="Password" icon="lock" placeholder="Password" secureTextEntry value={password} onChangeText={setPassword} />
-        <Button title="Create account" onPress={handleRegister} loading={submitting} style={styles.submit} />
+        <TextField label={t('auth.password')} icon="lock" placeholder={t('auth.password')} secureTextEntry value={password} onChangeText={setPassword} />
+        <Button title={t('auth.createAccount')} onPress={handleRegister} loading={submitting} style={styles.submit} />
         <Text style={styles.hint}>
-          One account works for both buying and selling — you can turn on Seller mode anytime from your Profile.
+          {t('auth.hint')}
         </Text>
       </GlassCard>
     </Screen>

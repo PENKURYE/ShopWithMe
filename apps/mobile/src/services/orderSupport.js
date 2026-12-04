@@ -28,8 +28,9 @@ function notificationTarget(notification) {
   return null;
 }
 
-function sellerName(seller) {
-  return seller?.sellerProfile?.storeName || seller?.fullName || 'Seller';
+// fallback: shown when the seller has no store or full name (callers pass it translated).
+function sellerName(seller, fallback = 'Seller') {
+  return seller?.sellerProfile?.storeName || seller?.fullName || fallback;
 }
 
 module.exports = { formatStatus, refundableItems, notificationTarget, sellerName };

@@ -10,13 +10,13 @@ import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 // Shown while the app checks the saved login: the Marketplace shell with placeholders, never a blank screen.
 export default function StartupSkeleton() {
-  const { colors, type } = usePreferences();
+  const { colors, type, t } = usePreferences();
   const styles = useThemedStyles(createStyles);
   const opacity = usePulse();
   const insets = useSafeAreaInsets();
 
   return (
-    <View style={styles.root} accessible accessibilityLabel="Loading ShopWithMe…" accessibilityState={{ busy: true }}>
+    <View style={styles.root} accessible accessibilityLabel={t('common.loading')} accessibilityState={{ busy: true }}>
       <Screen safeTop padded={false}>
         <View style={styles.header}>
           <Icon name="bag" size={30} color={colors.blue} />

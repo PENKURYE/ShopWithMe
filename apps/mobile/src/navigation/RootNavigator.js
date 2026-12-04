@@ -14,7 +14,7 @@ const Stack = createNativeStackNavigator();
 
 export default function RootNavigator() {
   const { user, mode, loading } = useAuth();
-  const { theme, colors } = usePreferences();
+  const { theme, colors, t } = usePreferences();
   const headerOptions = useHeaderOptions();
   const navTheme = useMemo(() => {
     const base = theme === 'dark' ? DarkTheme : DefaultTheme;
@@ -27,7 +27,7 @@ export default function RootNavigator() {
     <NavigationContainer theme={navTheme}>
       {!user ? (
         <Stack.Navigator screenOptions={headerOptions}>
-          <Stack.Screen name="Login" component={LoginScreen} options={{ title: 'Log in', headerShown: false }} />
+          <Stack.Screen name="Login" component={LoginScreen} options={{ title: t('nav.login'), headerShown: false }} />
           <Stack.Screen name="Register" component={RegisterScreen} options={{ title: '' }} />
         </Stack.Navigator>
       ) : mode === 'seller' && user.isSeller ? (

@@ -17,9 +17,9 @@ import {
 } from '@shopwithme/shared';
 
 const VIEW_OPTIONS = [
-  { value: 'grid', icon: 'marketplace', label: 'Grid view' },
-  { value: 'featured', icon: 'featured', label: 'Featured view' },
-  { value: 'list', icon: 'list', label: 'List view' },
+  { value: 'grid', icon: 'marketplace', labelKey: 'marketplace.view.grid' },
+  { value: 'featured', icon: 'featured', labelKey: 'marketplace.view.featured' },
+  { value: 'list', icon: 'list', labelKey: 'marketplace.view.list' },
 ];
 
 function storeName(product) {
@@ -27,10 +27,10 @@ function storeName(product) {
 }
 
 function ViewSwitcher({ value, onChange }) {
-  const { colors } = usePreferences();
+  const { colors, t } = usePreferences();
   const styles = useThemedStyles(createStyles);
   return (
-    <View style={styles.viewSwitcher} accessibilityRole="radiogroup" accessibilityLabel="Product view">
+    <View style={styles.viewSwitcher} accessibilityRole="radiogroup" accessibilityLabel={t('marketplace.productView')}>
       {VIEW_OPTIONS.map((option) => {
         const selected = option.value === value;
         return (
@@ -38,7 +38,7 @@ function ViewSwitcher({ value, onChange }) {
             key={option.value}
             onPress={() => onChange(option.value)}
             accessibilityRole="radio"
-            accessibilityLabel={option.label}
+            accessibilityLabel={t(option.labelKey)}
             accessibilityState={{ selected, checked: selected }}
             hitSlop={4}
             style={[styles.viewOption, selected && styles.viewOptionSelected]}
@@ -53,19 +53,19 @@ function ViewSwitcher({ value, onChange }) {
 
 // Featured find: big image with the info bar laid over its bottom edge.
 function HeroCard({ product, onPress }) {
-  const { type } = usePreferences();
+  const { type, t, categoryLabel } = usePreferences();
   const styles = useThemedStyles(createStyles);
   return (
-    <TouchableOpacity style={styles.heroCell} onPress={onPress} accessibilityRole="button" accessibilityLabel={`Featured: ${product.title}`}>
+    <TouchableOpacity style={styles.heroCell} onPress={onPress} accessibilityRole="button" accessibilityLabel={t('marketplace.featuredLabel', { title: product.title })}>
       <GlassCard padding={0}>
         <View style={styles.clip}>
           <ProductImage uri={product.images?.[0]} height={260} />
-          <View style={styles.heroPill}><Text style={styles.heroPillText}>Featured find</Text></View>
+          <View style={styles.heroPill}><Text style={styles.heroPillText}>{t('marketplace.featuredFind')}</Text></View>
           <View style={styles.heroInfo}>
             <View style={styles.flexText}>
               <Text style={type.cardTitle} numberOfLines={1}>{product.title}</Text>
               <Text style={type.small} numberOfLines={1}>
-                {[storeName(product), product.category?.name].filter(Boolean).join(' · ')}
+                {[storeName(product), product.category?.name && categoryLabel(product.category.name)].filter(Boolean).join(' · ')}
               </Text>
             </View>
             <Text style={type.price}>${Number(product.price).toFixed(2)}</Text>
@@ -78,7 +78,7 @@ function HeroCard({ product, onPress }) {
 
 // Side card (Featured) and compact row (List): image left, text right.
 function RowCard({ product, compact, onPress }) {
-  const { type } = usePreferences();
+  const { type, categoryLabel } = usePreferences();
   const styles = useThemedStyles(createStyles);
   const size = compact ? 72 : 110;
   return (
@@ -89,7 +89,7 @@ function RowCard({ product, compact, onPress }) {
             <ProductImage uri={product.images?.[0]} height={size} />
           </View>
           <View style={[styles.flexText, styles.rowCopy, compact && styles.rowCopyCompact]}>
-            {product.category?.name ? <Text style={type.category} numberOfLines={1}>{product.category.name}</Text> : null}
+            {product.category?.name ? <Text style={type.category} numberOfLines={1}>{categoryLabel(product.category.name)}</Text> : null}
             <Text style={type.cardTitle} numberOfLines={compact ? 1 : 2}>{product.title}</Text>
             <Text style={type.small} numberOfLines={1}>{storeName(product)}</Text>
             {compact ? null : <Text style={[type.price, styles.price]}>${Number(product.price).toFixed(2)}</Text>}
@@ -102,18 +102,18 @@ function RowCard({ product, compact, onPress }) {
 }
 
 function Sheet({ visible, title, onClose, children }) {
-  const { colors } = usePreferences();
+  const { colors, t } = usePreferences();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.sheetRoot}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityRole="button" accessibilityLabel={t('common.close')} />
         <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}>
           <View style={styles.sheetHandle} />
           <View style={styles.sheetHeader}>
             <Text style={styles.sheetTitle} accessibilityRole="header">{title}</Text>
-            <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel="Close" style={styles.sheetClose}>
+            <Pressable onPress={onClose} hitSlop={10} accessibilityRole="button" accessibilityLabel={t('common.close')} style={styles.sheetClose}>
               <Icon name="close" size={18} color={colors.quietText} />
             </Pressable>
           </View>
@@ -142,7 +142,7 @@ function ToolbarButton({ icon, label, badge, onPress, accessibilityLabel }) {
 }
 
 export default function MarketplaceScreen({ navigation }) {
-  const { colors, type } = usePreferences();
+  const { colors, type, t, categoryLabel } = usePreferences();
   const styles = useThemedStyles(createStyles);
   const [products, setProducts] = useState([]);
   const [query, setQuery] = useState('');
@@ -163,7 +163,7 @@ export default function MarketplaceScreen({ navigation }) {
       const { data } = await api.listProducts({ q });
       setProducts(data.items);
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || requestError.message || 'Could not load products.');
+      setError(requestError?.response?.data?.error || requestError.message || t('sellerProducts.loadError'));
     } finally {
       setLoading(false);
     }
@@ -185,7 +185,7 @@ export default function MarketplaceScreen({ navigation }) {
   const visibleProducts = useMemo(() => sortProducts(filterProducts(products, filters), sort), [products, filters, sort]);
   const draftCount = useMemo(() => filterProducts(products, draft).length, [products, draft]);
   const filterCount = activeFilterCount(filters);
-  const sortLabel = SORT_OPTIONS.find((option) => option.value === sort)?.label;
+  const sortLabel = t(`sortShort.${sort}`);
   const featured = useMemo(
     () => (view === 'featured' ? splitFeatured(visibleProducts) : { hero: null, side: [], rest: [] }),
     [view, visibleProducts],
@@ -208,13 +208,13 @@ export default function MarketplaceScreen({ navigation }) {
   const header = (
     <View style={styles.header}>
       <Icon name="bag" size={30} color={colors.blue} />
-      <Text style={[type.pageTitle, styles.heading]}>Marketplace</Text>
-      <Text style={styles.subtitle}>Discover amazing products at great prices</Text>
+      <Text style={[type.pageTitle, styles.heading]}>{t('marketplace.title')}</Text>
+      <Text style={styles.subtitle}>{t('marketplace.subtitle')}</Text>
       <View style={styles.search}>
         <Icon name="search" size={18} color={colors.iconMuted} />
         <TextInput
           style={styles.searchInput}
-          placeholder="Search products…"
+          placeholder={t('marketplace.searchPlaceholder')}
           placeholderTextColor={colors.iconMuted}
           value={query}
           onChangeText={setQuery}
@@ -225,12 +225,12 @@ export default function MarketplaceScreen({ navigation }) {
       <View style={styles.toolbar}>
         <ToolbarButton
           icon="filter"
-          label="Filter"
+          label={t('marketplace.filter')}
           badge={filterCount}
           onPress={openFilters}
-          accessibilityLabel={filterCount ? `Filter, ${filterCount} active` : 'Filter'}
+          accessibilityLabel={filterCount ? t('marketplace.filterActive', { count: filterCount }) : t('marketplace.filter')}
         />
-        <ToolbarButton icon="sort" label={sortLabel} onPress={() => setSortOpen(true)} accessibilityLabel={`Sort by ${sortLabel}`} />
+        <ToolbarButton icon="sort" label={sortLabel} onPress={() => setSortOpen(true)} accessibilityLabel={t('marketplace.sortBy', { label: sortLabel })} />
         <ViewSwitcher value={view} onChange={changeView} />
       </View>
       {featured.hero ? <HeroCard product={featured.hero} onPress={() => openProduct(featured.hero)} /> : null}
@@ -255,7 +255,7 @@ export default function MarketplaceScreen({ navigation }) {
               <View style={styles.clip}>
                 <ProductImage uri={item.images?.[0]} height={150} />
                 <View style={styles.copy}>
-                  {item.category?.name ? <Text style={type.category} numberOfLines={1}>{item.category.name}</Text> : null}
+                  {item.category?.name ? <Text style={type.category} numberOfLines={1}>{categoryLabel(item.category.name)}</Text> : null}
                   <Text style={type.cardTitle} numberOfLines={2}>{item.title}</Text>
                   <Text style={type.small} numberOfLines={1}>{storeName(item)}</Text>
                   <Text style={[type.price, styles.price]}>${Number(item.price).toFixed(2)}</Text>
@@ -272,35 +272,35 @@ export default function MarketplaceScreen({ navigation }) {
             <View style={styles.errorBox}><Text style={styles.errorText}>{error}</Text></View>
           ) : (
             <Text style={styles.empty}>
-              {loading ? 'Loading products…' : products.length ? 'No products match these filters.' : 'No products yet.'}
+              {t(loading ? 'marketplace.loadingProducts' : products.length ? 'marketplace.noMatch' : 'marketplace.noProducts')}
             </Text>
           )
         )}
       />
 
-      <Sheet visible={filterOpen} title="Filters" onClose={() => setFilterOpen(false)}>
+      <Sheet visible={filterOpen} title={t('marketplace.filters')} onClose={() => setFilterOpen(false)}>
         <Chips
-          label="Category"
-          options={CATEGORY_OPTIONS}
+          label={t('marketplace.category')}
+          options={CATEGORY_OPTIONS.map(({ value }) => ({ value, label: value === 'all' ? t('category.allShort') : categoryLabel(value) }))}
           value={draft.category}
           onChange={(category) => setDraft((current) => ({ ...current, category }))}
         />
         <Chips
-          label="Price range"
-          options={PRICE_OPTIONS}
+          label={t('marketplace.priceRange')}
+          options={PRICE_OPTIONS.map(({ value }) => ({ value, label: t(value === 'custom' ? 'priceShort.custom' : `price.${value}`) }))}
           value={draft.price}
           onChange={(price) => setDraft((current) => ({ ...current, price }))}
         />
         {draft.price === 'custom' ? (
           <View style={styles.budget}>
-            <Text style={type.label}>Set your budget</Text>
+            <Text style={type.label}>{t('budget.title')}</Text>
             <View style={styles.budgetValues}>
               <View style={styles.budgetValue}>
-                <Text style={styles.budgetValueLabel}>Min</Text>
+                <Text style={styles.budgetValueLabel}>{t('budget.min')}</Text>
                 <Text style={styles.budgetValueText}>{formatBudget(draft.min)}</Text>
               </View>
               <View style={styles.budgetValue}>
-                <Text style={styles.budgetValueLabel}>Max</Text>
+                <Text style={styles.budgetValueLabel}>{t('budget.max')}</Text>
                 <Text style={styles.budgetValueText}>{formatBudget(draft.max)}</Text>
               </View>
             </View>
@@ -310,7 +310,7 @@ export default function MarketplaceScreen({ navigation }) {
               limit={PRICE_SLIDER_MAX}
               step={PRICE_SLIDER_STEP}
               formatValue={formatBudget}
-              labels={['Minimum price', 'Maximum price']}
+              labels={[t('budget.minPrice'), t('budget.maxPrice')]}
               onChange={(range) => setDraft((current) => ({ ...current, ...range }))}
             />
             {/* Five evenly spaced labels line up with 0/25/50/75/100% of the track. */}
@@ -322,16 +322,16 @@ export default function MarketplaceScreen({ navigation }) {
           </View>
         ) : null}
         <View style={styles.sheetActions}>
-          <Button title="Reset" variant="quiet" onPress={() => setDraft(DEFAULT_FILTERS)} />
+          <Button title={t('common.reset')} variant="quiet" onPress={() => setDraft(DEFAULT_FILTERS)} />
           <Button
             style={styles.sheetPrimary}
-            title={`Show ${draftCount} ${draftCount === 1 ? 'product' : 'products'}`}
+            title={t('marketplace.showProducts', { count: draftCount })}
             onPress={applyFilters}
           />
         </View>
       </Sheet>
 
-      <Sheet visible={sortOpen} title="Sort by" onClose={() => setSortOpen(false)}>
+      <Sheet visible={sortOpen} title={t('marketplace.sortSheet')} onClose={() => setSortOpen(false)}>
         <View accessibilityRole="radiogroup">
           {SORT_OPTIONS.map((option) => {
             const selected = option.value === sort;
@@ -343,7 +343,7 @@ export default function MarketplaceScreen({ navigation }) {
                 accessibilityState={{ selected, checked: selected }}
                 style={({ pressed }) => [styles.sortOption, selected && styles.sortOptionSelected, pressed && styles.pressed]}
               >
-                <Text style={[styles.sortText, selected && styles.sortTextSelected]}>{option.label}</Text>
+                <Text style={[styles.sortText, selected && styles.sortTextSelected]}>{t(`sortShort.${option.value}`)}</Text>
                 {selected ? <Icon name="check" size={18} color={colors.blue} strokeWidth={2.2} /> : null}
               </Pressable>
             );

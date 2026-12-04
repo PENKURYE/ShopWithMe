@@ -8,7 +8,7 @@ import StatusPill from '../components/StatusPill';
 import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 export default function OrdersScreen() {
-  const { type } = usePreferences();
+  const { type, t } = usePreferences();
   const styles = useThemedStyles(createStyles);
   const [orders, setOrders] = useState([]);
 
@@ -27,11 +27,11 @@ export default function OrdersScreen() {
         renderItem={({ item }) => (
           <GlassCard style={styles.card} padding={14}>
             <StatusPill status={item.status} />
-            <Text style={[type.cardTitle, styles.summary]}>{item.items.length} item(s) · ${Number(item.totalAmount).toFixed(2)}</Text>
+            <Text style={[type.cardTitle, styles.summary]}>{t('orders.summary', { count: item.items.length, amount: Number(item.totalAmount).toFixed(2) })}</Text>
             <Text style={type.small}>{new Date(item.createdAt).toLocaleDateString()}</Text>
           </GlassCard>
         )}
-        ListEmptyComponent={<Text style={styles.empty}>No orders yet.</Text>}
+        ListEmptyComponent={<Text style={styles.empty}>{t('orders.empty')}</Text>}
       />
     </Screen>
   );

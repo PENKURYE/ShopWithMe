@@ -2,7 +2,6 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, Alert } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { api } from '../services/api';
-import { formatStatus } from '../services/orderSupport';
 import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
@@ -29,7 +28,7 @@ function firstImage(value) {
 }
 
 export default function WarrantiesScreen({ navigation }) {
-  const { type } = usePreferences();
+  const { type, t } = usePreferences();
   const styles = useThemedStyles(createStyles);
   const [warranties, setWarranties] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -44,7 +43,7 @@ export default function WarrantiesScreen({ navigation }) {
   useFocusEffect(useCallback(() => {
     api.myWarranties()
       .then(({ data }) => setWarranties(data.warranties))
-      .catch((requestError) => setError(requestError?.response?.data?.error || 'Could not load warranties.'))
+      .catch((requestError) => setError(requestError?.response?.data?.error || t('warranties.loadError')))
       .finally(() => setLoading(false));
   }, []));
 
@@ -55,7 +54,7 @@ export default function WarrantiesScreen({ navigation }) {
   }
 
   async function submitClaim() {
-    if (!problem.trim()) return setError('Describe the issue before submitting.');
+    if (!problem.trim()) return setError(t('warranties.describeFirst'));
     setSaving(true);
     setError('');
     setSuccess('');
@@ -65,21 +64,21 @@ export default function WarrantiesScreen({ navigation }) {
         warranty.id === claimingId ? { ...warranty, claims: [data.claim, ...(warranty.claims || [])] } : warranty
       )));
       setClaimingId('');
-      setSuccess('Your warranty claim was submitted.');
-      const uploadError = await uploadPhotos(data.claim.supportTicketId, photos);
-      if (uploadError) setError(`Claim submitted, but photo upload failed: ${uploadError}`);
+      setSuccess(t('warranties.submitted'));
+      const uploadError = await uploadPhotos(data.claim.supportTicketId, photos, t('support.retryInConversation'));
+      if (uploadError) setError(t('warranties.photoUploadFailed', { reason: uploadError }));
       setPhotos([]);
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || 'Could not submit your claim.');
+      setError(requestError?.response?.data?.error || t('warranties.submitError'));
     } finally {
       setSaving(false);
     }
   }
 
   function cancelClaim(claimId) {
-    Alert.alert('Cancel this warranty claim?', '', [
-      { text: 'Keep it', style: 'cancel' },
-      { text: 'Cancel claim', style: 'destructive', onPress: async () => {
+    Alert.alert(t('warranties.cancelConfirm'), '', [
+      { text: t('refunds.keepIt'), style: 'cancel' },
+      { text: t('warranties.cancelClaim'), style: 'destructive', onPress: async () => {
         setError('');
         try {
           const { data } = await api.cancelWarrantyClaim(claimId);
@@ -88,13 +87,13 @@ export default function WarrantiesScreen({ navigation }) {
             claims: (warranty.claims || []).map((claim) => claim.id === claimId ? data.claim : claim),
           })));
         } catch (requestError) {
-          setError(requestError?.response?.data?.error || 'Could not cancel this claim.');
+          setError(requestError?.response?.data?.error || t('warranties.cancelError'));
         }
       } },
     ]);
   }
 
-  if (loading) return <Screen><Text style={styles.muted}>Loading your warranties…</Text></Screen>;
+  if (loading) return <Screen><Text style={styles.muted}>{t('warranties.loading')}</Text></Screen>;
 
   return (
     <Screen scroll contentContainerStyle={styles.container}>
@@ -102,9 +101,9 @@ export default function WarrantiesScreen({ navigation }) {
       <Notice text={success} tone="success" />
       {warranties.length === 0 ? (
         <GlassCard style={[styles.section, styles.empty]} padding={24}>
-          <Text style={styles.emptyTitle}>No warranties yet</Text>
-          <Text style={styles.muted}>Eligible warranty coverage will appear here after purchase.</Text>
-          <Button title="Explore Marketplace" variant="quiet" onPress={() => navigation.navigate('Marketplace')} style={styles.emptyButton} />
+          <Text style={styles.emptyTitle}>{t('warranties.none')}</Text>
+          <Text style={styles.muted}>{t('warranties.noneHint')}</Text>
+          <Button title={t('orders.explore')} variant="quiet" onPress={() => navigation.navigate('Marketplace')} style={styles.emptyButton} />
         </GlassCard>
       ) : warranties.map((warranty) => {
         const expired = new Date(warranty.expiresAt) < new Date();
@@ -114,52 +113,52 @@ export default function WarrantiesScreen({ navigation }) {
             <View style={styles.product}>
               <ProductImage uri={firstImage(warranty.product?.images)} height={56} style={styles.thumb} />
               <View style={styles.flex}>
-                <Text style={type.category}>{warranty.type} warranty</Text>
+                <Text style={type.category}>{t('warranties.typeLine', { type: t(`warranty.type.${String(warranty.type).toLowerCase()}`) })}</Text>
                 <Text style={type.cardTitle}>{warranty.product?.title}</Text>
-                <Text style={type.small}>Order #{warranty.orderItem?.order?.id?.slice(0, 8).toUpperCase()}</Text>
+                <Text style={type.small}>{t('warranties.order', { id: warranty.orderItem?.order?.id?.slice(0, 8).toUpperCase() })}</Text>
               </View>
-              <StatusPill status={expired ? 'Expired' : 'Active'} />
+              <StatusPill status={expired ? 'EXPIRED' : 'ACTIVE'} />
             </View>
             <View style={styles.dates}>
-              <Text style={styles.dateText}>Purchased {date(warranty.orderItem?.order?.createdAt)}</Text>
-              <Text style={styles.dateText}>Starts {date(warranty.startsAt)}</Text>
-              <Text style={styles.dateText}>Expires {date(warranty.expiresAt)}</Text>
-              <Text style={styles.dateText}>{warranty.durationValue} {String(warranty.durationUnit).toLowerCase()}</Text>
+              <Text style={styles.dateText}>{t('warranties.purchasedOn', { date: date(warranty.orderItem?.order?.createdAt) })}</Text>
+              <Text style={styles.dateText}>{t('warranties.startsOn', { date: date(warranty.startsAt) })}</Text>
+              <Text style={styles.dateText}>{t('warranties.expiresOn', { date: date(warranty.expiresAt) })}</Text>
+              <Text style={styles.dateText}>{t('warranties.durationValue', { count: warranty.durationValue, unit: t(`warranty.unit.${String(warranty.durationUnit).toLowerCase()}`) })}</Text>
             </View>
             <Pressable onPress={() => setTermsOpen(termsOpen === warranty.id ? '' : warranty.id)} accessibilityRole="button" accessibilityState={{ expanded: termsOpen === warranty.id }}>
-              <Text style={styles.link}>{termsOpen === warranty.id ? 'Hide warranty terms' : 'View warranty terms'}</Text>
+              <Text style={styles.link}>{t(termsOpen === warranty.id ? 'warranties.hideTerms' : 'warranties.viewTerms')}</Text>
             </Pressable>
             {termsOpen === warranty.id && (
               <View style={styles.terms}>
-                <Text style={type.body}><Text style={styles.bold}>Coverage: </Text>{warranty.coverage}</Text>
-                {!!warranty.exclusions && <Text style={type.body}><Text style={styles.bold}>Exclusions: </Text>{warranty.exclusions}</Text>}
+                <Text style={type.body}><Text style={styles.bold}>{t('warranties.coverage')} </Text>{warranty.coverage}</Text>
+                {!!warranty.exclusions && <Text style={type.body}><Text style={styles.bold}>{t('warranties.exclusions')} </Text>{warranty.exclusions}</Text>}
               </View>
             )}
             {warranty.claims?.length > 0 && (
               <View style={styles.claims}>
-                <Text style={type.label}>Claim history</Text>
+                <Text style={type.label}>{t('warranties.claimHistory')}</Text>
                 {warranty.claims.map((claim) => (
                   <View key={claim.id} style={styles.claimRow}>
-                    <StatusPill status={formatStatus(claim.status)} />
+                    <StatusPill status={claim.status} />
                     <Text style={type.small}>{date(claim.createdAt)}</Text>
-                    {!!claim.supportTicketId && <Button title="Open conversation" variant="quiet" style={styles.small} onPress={() => navigation.navigate('SupportTicket', { ticketId: claim.supportTicketId })} />}
-                    {claim.status === 'SUBMITTED' && <Button title="Cancel" variant="danger" style={styles.small} onPress={() => cancelClaim(claim.id)} />}
+                    {!!claim.supportTicketId && <Button title={t('support.openConversation')} variant="quiet" style={styles.small} onPress={() => navigation.navigate('SupportTicket', { ticketId: claim.supportTicketId })} />}
+                    {claim.status === 'SUBMITTED' && <Button title={t('common.cancel')} variant="danger" style={styles.small} onPress={() => cancelClaim(claim.id)} />}
                   </View>
                 ))}
               </View>
             )}
-            {activeClaim && <Text style={styles.note}>You have an active claim for this warranty.</Text>}
+            {activeClaim && <Text style={styles.note}>{t('warranties.activeClaim')}</Text>}
             {!expired && !activeClaim && (claimingId === warranty.id ? (
               <View style={styles.form}>
-                <TextField label="Describe the issue" multiline maxLength={5000} value={problem} onChangeText={setProblem} />
+                <TextField label={t('warranties.describe')} multiline maxLength={5000} value={problem} onChangeText={setProblem} />
                 <PhotoPicker photos={photos} onChange={setPhotos} onError={setError} disabled={saving} />
                 <View style={styles.actions}>
-                  <Button title="Submit claim" onPress={submitClaim} loading={saving} />
-                  <Button title="Cancel" variant="quiet" onPress={() => setClaimingId('')} disabled={saving} />
+                  <Button title={t('warranties.submitClaim')} onPress={submitClaim} loading={saving} />
+                  <Button title={t('common.cancel')} variant="quiet" onPress={() => setClaimingId('')} disabled={saving} />
                 </View>
               </View>
             ) : (
-              <Button title="Submit a warranty claim" onPress={() => startClaim(warranty.id)} style={styles.claimButton} />
+              <Button title={t('warranties.startClaim')} onPress={() => startClaim(warranty.id)} style={styles.claimButton} />
             ))}
           </GlassCard>
         );
