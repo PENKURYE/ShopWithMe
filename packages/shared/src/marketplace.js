@@ -1,4 +1,4 @@
-// Marketplace filter + sort rules, mirroring apps/web/pages/index.js. CommonJS so node --test can require it.
+// Marketplace filter, sort and view rules shared by apps/web and apps/mobile. CommonJS so node --test can require it.
 const CATEGORY_OPTIONS = [
   { value: 'all', label: 'All' },
   { value: 'Electronics', label: 'Electronics' },
@@ -52,6 +52,13 @@ function sortProducts(products, sort) {
   return [...products].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
 }
 
+const VIEW_MODES = ['grid', 'featured', 'list'];
+
+// Featured view: the first product is the hero, the next two sit beside it, the rest follow.
+function splitFeatured(products) {
+  return { hero: products[0] || null, side: products.slice(1, 3), rest: products.slice(3) };
+}
+
 function activeFilterCount(filters) {
   return (filters.category !== 'all' ? 1 : 0) + (filters.price !== 'any' ? 1 : 0);
 }
@@ -67,4 +74,6 @@ module.exports = {
   filterProducts,
   sortProducts,
   activeFilterCount,
+  VIEW_MODES,
+  splitFeatured,
 };

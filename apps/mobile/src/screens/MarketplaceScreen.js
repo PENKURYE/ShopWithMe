@@ -13,7 +13,7 @@ import { colors, radii, shadow, type } from '../theme';
 import {
   CATEGORY_OPTIONS, PRICE_OPTIONS, SORT_OPTIONS, DEFAULT_FILTERS, PRICE_SLIDER_MAX, PRICE_SLIDER_STEP,
   formatBudget, filterProducts, sortProducts, activeFilterCount,
-} from '../services/productFilters';
+} from '@shopwithme/shared';
 
 function Sheet({ visible, title, onClose, children }) {
   const insets = useSafeAreaInsets();

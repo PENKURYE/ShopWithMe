@@ -2,6 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import GlassSelect from '../components/GlassSelect';
 import { api, assetUrl } from '../lib/api';
+import {
+  PRICE_OPTIONS, PRICE_SLIDER_MAX, PRICE_SLIDER_STEP, formatBudget, filterProducts, sortProducts,
+} from '@shopwithme/shared';
 
 const categoryFilters = [
   { value: 'all', label: 'All Products', icon: 'all' },
@@ -10,27 +13,7 @@ const categoryFilters = [
   { value: 'Home & Living', label: 'Home & Living', icon: 'home' },
 ];
 
-const priceRanges = [
-  { value: 'any', label: 'Any price', min: 0, max: Infinity },
-  { value: 'under-25', label: 'Under $25', min: 0, max: 25 },
-  { value: '25-100', label: '$25 – $100', min: 25, max: 100 },
-  { value: '100-500', label: '$100 – $500', min: 100, max: 500 },
-  { value: 'over-500', label: '$500 & up', min: 500, max: Infinity },
-  { value: 'custom', label: 'Custom range' },
-];
-
-// The slider tops out at this value, which means "no upper limit" ($500+).
-const PRICE_SLIDER_MAX = 500;
-const PRICE_SLIDER_STEP = 5;
 const priceScale = [0, 125, 250, PRICE_SLIDER_MAX];
-
-function inCustomRange(price, { min, max }) {
-  return price >= min && (max >= PRICE_SLIDER_MAX || price <= max);
-}
-
-function formatBudget(value) {
-  return value >= PRICE_SLIDER_MAX ? `$${PRICE_SLIDER_MAX}+` : `$${value}`;
-}
 
 function SearchIcon() {
   return (
@@ -186,26 +169,15 @@ export default function Home() {
     if (categoryMenuOpen) categoryOptionRefs.current[activeCategoryIndex]?.focus();
   }, [categoryMenuOpen, activeCategoryIndex]);
 
-  const visibleProducts = useMemo(() => {
-    const inPriceRange = (price) => {
-      if (priceRange === 'custom') return inCustomRange(price, customRange);
-      const { min, max } = priceRanges.find((range) => range.value === priceRange);
-      // Preset lower bound inclusive, upper exclusive, so $25 lands in exactly one bucket.
-      return price >= min && price < max;
-    };
-    const filtered = products.filter((product) => (
-      (category === 'all' || product.category?.name === category) && inPriceRange(Number(product.price))
-    ));
-    if (sort === 'price-low') return [...filtered].sort((a, b) => Number(a.price) - Number(b.price));
-    if (sort === 'price-high') return [...filtered].sort((a, b) => Number(b.price) - Number(a.price));
-    if (sort === 'newest') return [...filtered].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-    return filtered;
-  }, [products, category, priceRange, customRange, sort]);
+  const visibleProducts = useMemo(() => sortProducts(
+    filterProducts(products, { category, price: priceRange, ...customRange }),
+    sort,
+  ), [products, category, priceRange, customRange, sort]);
 
-  const draftCount = useMemo(() => products.filter((product) => (
-    (category === 'all' || product.category?.name === category)
-    && inCustomRange(Number(product.price), draftRange)
-  )).length, [products, category, draftRange]);
+  const draftCount = useMemo(
+    () => filterProducts(products, { category, price: 'custom', ...draftRange }).length,
+    [products, category, draftRange],
+  );
 
   // Each handle is clamped against the other so min never passes max.
   function setDraftMin(value) {
@@ -235,11 +207,13 @@ export default function Home() {
     setBudgetOpen(false);
   }
 
-  const priceRangeOptions = priceRanges.map((range) => (
-    range.value === 'custom' && priceRange === 'custom'
-      ? { ...range, label: `${formatBudget(customRange.min)} – ${formatBudget(customRange.max)}` }
-      : range
-  ));
+  const priceRangeOptions = PRICE_OPTIONS.map((range) => {
+    if (range.value !== 'custom') return range;
+    return {
+      ...range,
+      label: priceRange === 'custom' ? `${formatBudget(customRange.min)} – ${formatBudget(customRange.max)}` : 'Custom range',
+    };
+  });
 
   function handleSearch(event) {
     event.preventDefault();
