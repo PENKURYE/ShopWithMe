@@ -71,7 +71,17 @@ const ICONS = {
     ['path', { d: 'M4 7h16l-1 13H5L4 7Z' }],
     ['path', { d: 'M9 8V6a3 3 0 0 1 6 0v2' }],
   ],
+  // Same path as web components/GlassSelect.js sort icon.
+  sort: [['path', { d: 'M8 4v15m0-15L5 7m3-3 3 3M16 20V5m0 15 3-3m-3 3-3-3' }]],
   // Not drawn on web; same stroke style.
+  filter: [
+    ['path', { d: 'M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1' }],
+    ['circle', { cx: 15, cy: 6, r: 2 }],
+    ['circle', { cx: 9, cy: 12, r: 2 }],
+    ['circle', { cx: 17, cy: 18, r: 2 }],
+  ],
+  check: [['path', { d: 'm5 12 4 4L19 6' }]],
+  close: [['path', { d: 'M6 6l12 12M18 6 6 18' }]],
   plus: [['path', { d: 'M12 5v14M5 12h14' }]],
   minus: [['path', { d: 'M5 12h14' }]],
   trash: [['path', { d: 'M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13' }]],
