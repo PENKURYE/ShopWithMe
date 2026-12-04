@@ -3,6 +3,42 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { api, tokenStorage } from '../lib/api';
 import { useRequireAuth } from '../lib/useRequireAuth';
+import { usePreferences } from '../lib/PreferencesContext';
+
+const appearanceOptions = [
+  { value: 'system', label: 'Device' },
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+];
+
+// Radio group styled as a segmented control; native radios give arrow-key support.
+function Segmented({ name, label, options, value, onChange }) {
+  return (
+    <div className="pref-segmented" role="radiogroup" aria-label={label}>
+      {options.map((option) => (
+        <label key={option.value} className={`pref-segmented-option${value === option.value ? ' is-selected' : ''}`}>
+          <input className="sr-only" type="radio" name={name} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} />
+          {option.label}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function PreferencesCard() {
+  const { themeMode, setThemeMode } = usePreferences();
+  return (
+    <section className="seller-panel" aria-labelledby="preferences-heading">
+      <div className="seller-panel-heading">
+        <div><h2 id="preferences-heading">Preferences</h2><p>Saved on this device.</p></div>
+      </div>
+      <div className="pref-row">
+        <span className="seller-field-label">Appearance</span>
+        <Segmented name="appearance" label="Appearance" options={appearanceOptions} value={themeMode} onChange={setThemeMode} />
+      </div>
+    </section>
+  );
+}
 
 // One labelled input with its server-side error shown underneath.
 function Field({ id, field, value, error, onChange }) {
@@ -281,6 +317,7 @@ export default function ProfilePage() {
         <StoreSetupForm user={user} onCreated={handleStoreCreated} onCancel={() => setShowStoreSetup(false)} />
       )}
       <AddressBook />
+      <PreferencesCard />
       <div className="seller-form-actions">
         <button type="button" className="seller-button" onClick={handleLogout}>Log out</button>
       </div>

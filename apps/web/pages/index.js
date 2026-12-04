@@ -3,10 +3,9 @@ import Link from 'next/link';
 import GlassSelect from '../components/GlassSelect';
 import { api, assetUrl } from '../lib/api';
 import {
-  PRICE_OPTIONS, PRICE_SLIDER_MAX, PRICE_SLIDER_STEP, VIEW_MODES, formatBudget, filterProducts, sortProducts, splitFeatured,
+  PRICE_OPTIONS, PRICE_SLIDER_MAX, PRICE_SLIDER_STEP, formatBudget, filterProducts, sortProducts, splitFeatured,
 } from '@shopwithme/shared';
-
-const VIEW_STORAGE_KEY = 'swm.view';
+import { usePreferences } from '../lib/PreferencesContext';
 
 const categoryFilters = [
   { value: 'all', label: 'All Products', icon: 'all' },
@@ -193,26 +192,7 @@ export default function Home() {
   const [customRange, setCustomRange] = useState({ min: 0, max: PRICE_SLIDER_MAX });
   const [draftRange, setDraftRange] = useState({ min: 0, max: PRICE_SLIDER_MAX });
   const [budgetOpen, setBudgetOpen] = useState(false);
-  const [view, setView] = useState('grid');
-
-  // Saved view loads after the first render so server and browser HTML match (no hydration warning).
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(VIEW_STORAGE_KEY);
-      if (VIEW_MODES.includes(saved)) setView(saved);
-    } catch {
-      // Storage blocked (private mode): keep the default view.
-    }
-  }, []);
-
-  function changeView(next) {
-    setView(next);
-    try {
-      window.localStorage.setItem(VIEW_STORAGE_KEY, next);
-    } catch {
-      // Storage blocked: the choice still applies for this visit.
-    }
-  }
+  const { viewMode: view, setViewMode: changeView } = usePreferences();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);

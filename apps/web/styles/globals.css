@@ -1106,6 +1106,44 @@ textarea:focus-visible {
   box-shadow: 0 0 0 3px rgba(62, 110, 255, 0.3);
 }
 
+/* Profile → Preferences: label beside a segmented radio group. */
+.pref-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.pref-segmented {
+  display: inline-flex;
+  gap: 2px;
+  padding: 4px;
+  border: 1px solid rgba(100, 117, 163, 0.16);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.62);
+}
+
+.pref-segmented-option {
+  min-width: 76px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  color: #5d6784;
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.pref-segmented-option.is-selected {
+  background: rgba(62, 110, 255, 0.12);
+  color: var(--blue);
+}
+
+.pref-segmented-option:has(input:focus-visible) {
+  box-shadow: 0 0 0 3px rgba(62, 110, 255, 0.3);
+}
+
 /* Row and list cards: image on the left, text on the right. */
 .product-card--row,
 .product-card--list {
