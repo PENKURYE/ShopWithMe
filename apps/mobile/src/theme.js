@@ -91,15 +91,21 @@ const shadow = {
   elevation: 3,
 };
 
-const type = {
-  pageTitle: { fontSize: 28, fontWeight: '700', letterSpacing: -0.8, color: colors.heading },
-  cardTitle: { fontSize: 15, fontWeight: '700', color: colors.ink },
-  body: { fontSize: 14, color: colors.ink },
-  small: { fontSize: 12, color: colors.muted },
-  label: { fontSize: 13, fontWeight: '600', color: colors.label },
-  category: { fontSize: 11, fontWeight: '700', letterSpacing: 0.55, textTransform: 'uppercase', color: colors.category },
-  price: { fontSize: 16, fontWeight: '700', color: colors.ink },
-};
+// Text styles for a palette; screens get the live set from usePreferences().type.
+function makeType(c) {
+  return {
+    pageTitle: { fontSize: 28, fontWeight: '700', letterSpacing: -0.8, color: c.heading },
+    cardTitle: { fontSize: 15, fontWeight: '700', color: c.ink },
+    body: { fontSize: 14, color: c.ink },
+    small: { fontSize: 12, color: c.muted },
+    label: { fontSize: 13, fontWeight: '600', color: c.label },
+    category: { fontSize: 11, fontWeight: '700', letterSpacing: 0.55, textTransform: 'uppercase', color: c.category },
+    price: { fontSize: 16, fontWeight: '700', color: c.ink },
+  };
+}
+
+const type = makeType(colors);
+const typeSets = { light: type, dark: makeType(darkColors) };
 
 const STATUS_TONES = {
   PENDING: { color: '#986a1e', backgroundColor: 'rgba(222,164,71,0.14)' },
@@ -114,4 +120,4 @@ function statusTone(status) {
   return STATUS_TONES[String(status || '').toUpperCase()] || NEUTRAL_TONE;
 }
 
-module.exports = { colors, gradients, palettes, gradientSets, radii, shadow, type, statusTone };
+module.exports = { colors, gradients, palettes, gradientSets, typeSets, radii, shadow, type, statusTone };

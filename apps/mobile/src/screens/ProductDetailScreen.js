@@ -7,9 +7,12 @@ import ProductImage from '../components/ProductImage';
 import Button from '../components/Button';
 import QuantityStepper from '../components/QuantityStepper';
 import { maxQuantity, quantityError } from '../services/quantity';
-import { colors, radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 export default function ProductDetailScreen({ route }) {
+  const { type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const { id } = route.params;
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -72,7 +75,7 @@ export default function ProductDetailScreen({ route }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   image: { borderRadius: radii.card },
   panel: { marginTop: 16, marginBottom: 24, borderRadius: radii.panel },
   title: { fontSize: 22, marginTop: 4 },

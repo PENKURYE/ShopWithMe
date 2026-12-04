@@ -7,9 +7,12 @@ import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
 import Notice from '../components/Notice';
-import { colors, radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 export default function NotificationsScreen({ navigation }) {
+  const { type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -89,7 +92,7 @@ export default function NotificationsScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   flex: { flex: 1 },
   container: { paddingBottom: 32 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 12, minHeight: 36 },

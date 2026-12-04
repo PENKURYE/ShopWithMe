@@ -5,11 +5,12 @@ import RefundsScreen from '../screens/RefundsScreen';
 import WarrantiesScreen from '../screens/WarrantiesScreen';
 import SupportScreen from '../screens/SupportScreen';
 import SupportTicketScreen from '../screens/SupportTicketScreen';
-import { headerOptions } from './navStyles';
+import { useHeaderOptions } from './navStyles';
 
 const Stack = createNativeStackNavigator();
 
 export default function ProfileStack() {
+  const headerOptions = useHeaderOptions();
   return (
     <Stack.Navigator screenOptions={headerOptions}>
       <Stack.Screen name="ProfileHome" component={ProfileScreen} options={{ title: 'Profile' }} />

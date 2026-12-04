@@ -1,10 +1,13 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import Icon from './Icon';
-import { colors, radii } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 // Web .cart-quantity-control: − value +, as a pill.
 export default function QuantityStepper({ value, onChange, min = 1, max = Infinity, disabled, label }) {
+  const { colors } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const canDecrease = !disabled && value > min;
   const canIncrease = !disabled && value < max;
 
@@ -35,7 +38,7 @@ export default function QuantityStepper({ value, onChange, min = 1, max = Infini
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   pill: {
     flexDirection: 'row',
     alignItems: 'center',

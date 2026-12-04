@@ -3,7 +3,7 @@ import { useColorScheme } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import * as SystemUI from 'expo-system-ui';
 import { THEME_MODES, VIEW_MODES, resolveTheme } from '@shopwithme/shared';
-import { palettes, gradientSets } from '../theme';
+import { palettes, gradientSets, typeSets } from '../theme';
 
 const THEME_KEY = 'swm_theme';
 const VIEW_KEY = 'swm_view';
@@ -31,6 +31,7 @@ export function PreferencesProvider({ children }) {
   const theme = resolveTheme(themeMode, deviceScheme === 'dark');
   const colors = palettes[theme];
   const gradients = gradientSets[theme];
+  const type = typeSets[theme];
 
   // Root view colour behind screens, so screen transitions don't flash the other theme.
   useEffect(() => {
@@ -42,6 +43,7 @@ export function PreferencesProvider({ children }) {
     theme,
     colors,
     gradients,
+    type,
     setThemeMode(mode) {
       setThemeModeState(mode);
       save(THEME_KEY, mode);
@@ -51,7 +53,7 @@ export function PreferencesProvider({ children }) {
       setViewModeState(mode);
       save(VIEW_KEY, mode);
     },
-  }), [themeMode, theme, colors, gradients, viewMode]);
+  }), [themeMode, theme, colors, gradients, type, viewMode]);
 
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
 }
@@ -63,8 +65,8 @@ export function usePreferences() {
 }
 
 // Builds a component's StyleSheet from the live palette; rebuilt only when the theme changes.
-// Usage: const createStyles = (colors) => StyleSheet.create({...}); const styles = useThemedStyles(createStyles);
+// Usage: const createStyles = (colors, type) => StyleSheet.create({...}); const styles = useThemedStyles(createStyles);
 export function useThemedStyles(createStyles) {
-  const { colors } = usePreferences();
-  return useMemo(() => createStyles(colors), [createStyles, colors]);
+  const { colors, type } = usePreferences();
+  return useMemo(() => createStyles(colors, type), [createStyles, colors, type]);
 }

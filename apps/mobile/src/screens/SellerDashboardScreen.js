@@ -4,9 +4,12 @@ import { useFocusEffect } from '@react-navigation/native';
 import { api } from '../services/api';
 import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
-import { radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 export default function SellerDashboardScreen() {
+  const { type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const [store, setStore] = useState(null);
   const [products, setProducts] = useState([]);
 
@@ -43,7 +46,7 @@ export default function SellerDashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   list: { padding: 16, paddingBottom: 24 },
   header: { marginBottom: 16, borderRadius: radii.panel },
   count: { ...type.small, fontSize: 14, marginTop: 4 },

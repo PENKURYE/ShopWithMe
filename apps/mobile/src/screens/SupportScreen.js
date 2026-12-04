@@ -9,11 +9,14 @@ import Button from '../components/Button';
 import TextField from '../components/TextField';
 import Chips from '../components/Chips';
 import Notice from '../components/Notice';
-import { colors, radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 const emptyCompose = { sellerId: '', subject: '', body: '' };
 
 export default function SupportScreen({ navigation }) {
+  const { type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const [tickets, setTickets] = useState([]);
   const [sellers, setSellers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -104,7 +107,7 @@ export default function SupportScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   flex: { flex: 1 },
   container: { paddingBottom: 32 },
   section: { marginBottom: 20 },

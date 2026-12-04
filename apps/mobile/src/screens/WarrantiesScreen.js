@@ -11,7 +11,8 @@ import StatusPill from '../components/StatusPill';
 import ProductImage from '../components/ProductImage';
 import Notice from '../components/Notice';
 import PhotoPicker, { uploadPhotos } from '../components/PhotoPicker';
-import { colors, radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 const closedClaimStatuses = ['RESOLVED', 'REJECTED', 'CANCELLED'];
 const date = (value) => new Date(value).toLocaleDateString();
@@ -28,6 +29,8 @@ function firstImage(value) {
 }
 
 export default function WarrantiesScreen({ navigation }) {
+  const { type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const [warranties, setWarranties] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -165,7 +168,7 @@ export default function WarrantiesScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   flex: { flex: 1 },
   container: { paddingBottom: 32 },
   section: { marginBottom: 20 },

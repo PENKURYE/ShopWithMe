@@ -7,12 +7,15 @@ import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
 import Icon from '../components/Icon';
-import { colors, radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 const acceptedImageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
 const maxImageSize = 5 * 1024 * 1024;
 
 export default function AddProductScreen({ navigation }) {
+  const { colors, type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
@@ -116,7 +119,7 @@ export default function AddProductScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   container: { paddingBottom: 32 },
   panel: { borderRadius: radii.panel },
   heading: { ...type.cardTitle, fontSize: 20, marginBottom: 16 },
@@ -126,7 +129,7 @@ const styles = StyleSheet.create({
   image: { width: 84, height: 84, borderRadius: 12, backgroundColor: colors.inputFill },
   removeChip: {
     position: 'absolute', top: -6, right: -6, width: 26, height: 26, borderRadius: 13,
-    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.white, borderWidth: 1, borderColor: colors.errorBorder,
+    alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.errorBorder,
   },
   dropArea: {
     alignItems: 'center', gap: 6, paddingVertical: 20, marginBottom: 12,

@@ -10,8 +10,8 @@ import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
 import Chips from '../components/Chips';
-import { usePreferences } from '../context/PreferencesContext';
-import { colors, radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 const emptyAddress = { label: 'Home', line1: '', line2: '', city: '', state: '', country: '', zip: '' };
 const addressFields = [
@@ -44,6 +44,7 @@ const storeSections = [
 ];
 
 function Field({ field, value, error, onChange }) {
+  const styles = useThemedStyles(createStyles);
   return (
     <TextField
       inputStyle={!!error && styles.inputError}
@@ -67,6 +68,7 @@ function firstMissing(fields, values) {
 }
 
 function AddressBook() {
+  const styles = useThemedStyles(createStyles);
   const [addresses, setAddresses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState('');
@@ -183,6 +185,7 @@ function AddressBook() {
 }
 
 function StoreSetupForm({ user, onCreated, onCancel }) {
+  const styles = useThemedStyles(createStyles);
   const allFields = storeSections.flatMap((section) => section.fields);
   const [values, setValues] = useState(() => Object.fromEntries(allFields.map((field) => [field.name, field.name === 'contactEmail' ? user?.email || '' : ''])));
   const [fieldErrors, setFieldErrors] = useState({});
@@ -229,6 +232,8 @@ const supportPages = [
   { screen: 'Support', hint: 'Conversations with sellers' },];
 
 function OrderSupport({ navigation }) {
+  const { type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   return (
     <GlassCard style={styles.section} padding={16}>
       <Text style={styles.sectionTitle}>Order support</Text>
@@ -259,6 +264,8 @@ const appearanceOptions = [
 ];
 
 function Preferences() {
+  const { type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const { themeMode, setThemeMode } = usePreferences();
   return (
     <GlassCard style={styles.section} padding={16}>
@@ -270,6 +277,7 @@ function Preferences() {
 }
 
 export default function ProfileScreen({ navigation }) {
+  const styles = useThemedStyles(createStyles);
   const { user, mode, setMode, logout, refreshAfterBecomingSeller } = useAuth();
   const [showStoreSetup, setShowStoreSetup] = useState(false);
 
@@ -306,7 +314,7 @@ export default function ProfileScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   flex: { flex: 1 },
   container: { flexGrow: 1, paddingBottom: 32 },
   accountCard: { marginBottom: 24, gap: 14, borderRadius: radii.panel },

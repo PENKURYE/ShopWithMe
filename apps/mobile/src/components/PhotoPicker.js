@@ -3,7 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import Button from './Button';
 import { api } from '../services/api';
-import { type } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 // Same limits as backend/src/middleware/supportUpload.js (PDF is web-only: no document picker on mobile).
 const ACCEPTED = ['image/jpeg', 'image/png', 'image/webp'];
@@ -24,6 +24,8 @@ export async function uploadPhotos(ticketId, photos) {
 }
 
 export default function PhotoPicker({ photos, onChange, onError, disabled }) {
+  const { type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   async function pick() {
     try {
       const result = await ImagePicker.launchImageLibraryAsync({
@@ -59,7 +61,7 @@ export default function PhotoPicker({ photos, onChange, onError, disabled }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 12 },
   button: { minHeight: 36 },
 });

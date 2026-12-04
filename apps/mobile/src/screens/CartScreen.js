@@ -9,7 +9,8 @@ import Button from '../components/Button';
 import TextField from '../components/TextField';
 import QuantityStepper from '../components/QuantityStepper';
 import { maxQuantity } from '../services/quantity';
-import { colors, radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 const emptyAddress = {
   label: 'Home',
@@ -22,6 +23,8 @@ const emptyAddress = {
 };
 
 export default function CartScreen() {
+  const { type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const [items, setItems] = useState([]);
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [shippingAddress, setShippingAddress] = useState(emptyAddress);
@@ -211,7 +214,7 @@ export default function CartScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   content: { paddingBottom: 32 },
   itemCard: { marginBottom: 12 },
   itemRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },

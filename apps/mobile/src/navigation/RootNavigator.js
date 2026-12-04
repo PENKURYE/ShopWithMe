@@ -7,7 +7,7 @@ import RegisterScreen from '../screens/RegisterScreen';
 import BuyerTabs from './BuyerTabs';
 import StartupSkeleton from '../components/StartupSkeleton';
 import SellerTabs from './SellerTabs';
-import { headerOptions } from './navStyles';
+import { useHeaderOptions } from './navStyles';
 import { usePreferences } from '../context/PreferencesContext';
 
 const Stack = createNativeStackNavigator();
@@ -15,6 +15,7 @@ const Stack = createNativeStackNavigator();
 export default function RootNavigator() {
   const { user, mode, loading } = useAuth();
   const { theme, colors } = usePreferences();
+  const headerOptions = useHeaderOptions();
   const navTheme = useMemo(() => {
     const base = theme === 'dark' ? DarkTheme : DefaultTheme;
     return { ...base, colors: { ...base.colors, background: 'transparent', primary: colors.blue, text: colors.ink } };

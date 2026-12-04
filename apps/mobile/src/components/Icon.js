@@ -1,6 +1,7 @@
 import React from 'react';
 import Svg, { Path, Rect, Circle } from 'react-native-svg';
-import { colors } from '../theme';
+import { usePreferences } from '../context/PreferencesContext';
+
 
 // Paths copied from apps/web (components/Layout.js icons, components/AuthField.js, pages/index.js).
 const ICONS = {
@@ -104,11 +105,12 @@ const ICONS = {
 
 const SHAPES = { path: Path, rect: Rect, circle: Circle };
 
-export default function Icon({ name, size = 22, color = colors.ink, strokeWidth = 1.8 }) {
+export default function Icon({ name, size = 22, color, strokeWidth = 1.8 }) {
+  const { colors } = usePreferences();
   const parts = ICONS[name];
   if (!parts) return null;
   return (
-    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
+    <Svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke={color || colors.ink} strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round">
       {parts.map(([shape, props], index) => {
         const Shape = SHAPES[shape];
         return <Shape key={index} {...props} />;

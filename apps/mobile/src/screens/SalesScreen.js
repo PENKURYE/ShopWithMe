@@ -5,9 +5,11 @@ import { api } from '../services/api';
 import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
 import StatusPill from '../components/StatusPill';
-import { type } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 export default function SalesScreen() {
+  const { type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const [items, setItems] = useState([]);
 
   useFocusEffect(
@@ -35,7 +37,7 @@ export default function SalesScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   list: { padding: 16, paddingBottom: 24 },
   card: { marginBottom: 12, gap: 6 },
   buyer: { ...type.small, fontSize: 13 },

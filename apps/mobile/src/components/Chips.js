@@ -1,9 +1,12 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import { colors, radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 // Single-choice chips; options are { value, label }.
 export default function Chips({ label, options, value, onChange }) {
+  const { type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.field}>
       {label ? <Text style={type.label}>{label}</Text> : null}
@@ -27,7 +30,7 @@ export default function Chips({ label, options, value, onChange }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   field: { gap: 7, marginBottom: 12 },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 36, justifyContent: 'center', paddingHorizontal: 13, borderRadius: radii.pill, borderWidth: 1, borderColor: colors.quietBorder, backgroundColor: colors.quietFill },

@@ -12,7 +12,8 @@ import StatusPill from '../components/StatusPill';
 import Chips from '../components/Chips';
 import Notice from '../components/Notice';
 import PhotoPicker, { uploadPhotos } from '../components/PhotoPicker';
-import { colors, radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 const reasons = [
   { value: 'DAMAGED_PRODUCT', label: 'Damaged' },
@@ -33,6 +34,8 @@ const money = (minor) => `$${(minor / 100).toFixed(2)}`;
 const emptyForm = (item) => ({ quantity: 1, reason: 'OTHER', requestedResolution: 'REFUND', requestedAmount: Number(item.unitPrice).toFixed(2), description: '' });
 
 export default function RefundsScreen({ navigation }) {
+  const { type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const [orders, setOrders] = useState([]);
   const [refunds, setRefunds] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -187,7 +190,7 @@ export default function RefundsScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   container: { paddingBottom: 32 },
   section: { marginBottom: 20 },
   empty: { alignItems: 'center', minHeight: 200, justifyContent: 'center' },

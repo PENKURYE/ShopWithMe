@@ -3,11 +3,13 @@ import { View, ScrollView, StyleSheet, KeyboardAvoidingView, Keyboard, Platform 
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Defs, RadialGradient, Stop, Ellipse } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, gradients } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 // keepBottomVisible: for short forms whose submit button sits at the bottom (Login). The scroll area shrinks to the
 // space above the keyboard and scrolls to the end, instead of only revealing the focused field.
 export default function Screen({ children, scroll = false, padded = true, safeTop = false, style, contentContainerStyle, refreshControl, keepBottomVisible = false }) {
+  const { gradients } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const pad = [padded && styles.padded, safeTop && { paddingTop: insets.top + 12 }];
   const scrollRef = useRef(null);
@@ -57,13 +59,13 @@ export default function Screen({ children, scroll = false, padded = true, safeTo
 }
 
 // The web body's three radial glows (globals.css body background), as soft-edged SVG ellipses.
-const GLOWS = [
-  { id: 'glowA', cx: '17%', cy: '30%', rx: '55%', ry: '28%', color: colors.glowBlue },
-  { id: 'glowB', cx: '83%', cy: '40%', rx: '58%', ry: '30%', color: colors.glowBlueSoft },
-  { id: 'glowC', cx: '50%', cy: '95%', rx: '65%', ry: '26%', color: colors.glowPink },
-];
-
 function Glows() {
+  const { colors } = usePreferences();
+  const GLOWS = [
+    { id: 'glowA', cx: '17%', cy: '30%', rx: '55%', ry: '28%', color: colors.glowBlue },
+    { id: 'glowB', cx: '83%', cy: '40%', rx: '58%', ry: '30%', color: colors.glowBlueSoft },
+    { id: 'glowC', cx: '50%', cy: '95%', rx: '65%', ry: '26%', color: colors.glowPink },
+  ];
   return (
     <Svg pointerEvents="none" style={StyleSheet.absoluteFill} width="100%" height="100%">
       <Defs>
@@ -81,7 +83,7 @@ function Glows() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   root: { flex: 1 },
   fill: { flex: 1 },
   padded: { padding: 16 },

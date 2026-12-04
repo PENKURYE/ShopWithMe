@@ -9,8 +9,8 @@ import Icon from '../components/Icon';
 import Chips from '../components/Chips';
 import Button from '../components/Button';
 import RangeSlider from '../components/RangeSlider';
-import { usePreferences } from '../context/PreferencesContext';
-import { colors, radii, shadow, type } from '../theme';
+import { radii, shadow } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 import {
   CATEGORY_OPTIONS, PRICE_OPTIONS, SORT_OPTIONS, DEFAULT_FILTERS, PRICE_SLIDER_MAX, PRICE_SLIDER_STEP,
   formatBudget, filterProducts, sortProducts, activeFilterCount, splitFeatured,
@@ -27,6 +27,8 @@ function storeName(product) {
 }
 
 function ViewSwitcher({ value, onChange }) {
+  const { colors } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   return (
     <View style={styles.viewSwitcher} accessibilityRole="radiogroup" accessibilityLabel="Product view">
       {VIEW_OPTIONS.map((option) => {
@@ -51,6 +53,8 @@ function ViewSwitcher({ value, onChange }) {
 
 // Featured find: big image with the info bar laid over its bottom edge.
 function HeroCard({ product, onPress }) {
+  const { type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   return (
     <TouchableOpacity style={styles.heroCell} onPress={onPress} accessibilityRole="button" accessibilityLabel={`Featured: ${product.title}`}>
       <GlassCard padding={0}>
@@ -74,6 +78,8 @@ function HeroCard({ product, onPress }) {
 
 // Side card (Featured) and compact row (List): image left, text right.
 function RowCard({ product, compact, onPress }) {
+  const { type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const size = compact ? 72 : 110;
   return (
     <TouchableOpacity style={styles.rowCell} onPress={onPress} accessibilityRole="button">
@@ -96,6 +102,8 @@ function RowCard({ product, compact, onPress }) {
 }
 
 function Sheet({ visible, title, onClose, children }) {
+  const { colors } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
@@ -117,6 +125,8 @@ function Sheet({ visible, title, onClose, children }) {
 }
 
 function ToolbarButton({ icon, label, badge, onPress, accessibilityLabel }) {
+  const { colors } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   return (
     <Pressable
       onPress={onPress}
@@ -132,6 +142,8 @@ function ToolbarButton({ icon, label, badge, onPress, accessibilityLabel }) {
 }
 
 export default function MarketplaceScreen({ navigation }) {
+  const { colors, type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const [products, setProducts] = useState([]);
   const [query, setQuery] = useState('');
   const [refreshing, setRefreshing] = useState(false);
@@ -342,7 +354,7 @@ export default function MarketplaceScreen({ navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   // Cells pad 5 each side (instead of row gap) so a lone last card matches the others.
   list: { paddingHorizontal: 11, paddingBottom: 24 },
   header: { alignItems: 'center', marginBottom: 14, marginHorizontal: 5 },
@@ -435,7 +447,7 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     borderTopLeftRadius: radii.panel,
     borderTopRightRadius: radii.panel,
-    backgroundColor: '#f7f8fc',
+    backgroundColor: colors.surface,
     ...shadow,
   },
   sheetHandle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.skeleton, marginBottom: 8 },
@@ -453,7 +465,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.input,
     borderWidth: 1,
     borderColor: colors.inputBorder,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
   },
   budgetValueLabel: { fontSize: 14, color: colors.ink },
   budgetValueText: { fontSize: 15, fontWeight: '700', color: colors.ink },

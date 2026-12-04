@@ -11,15 +11,19 @@ import TextField from '../components/TextField';
 import StatusPill from '../components/StatusPill';
 import Notice from '../components/Notice';
 import PhotoPicker, { uploadPhotos } from '../components/PhotoPicker';
-import { colors, radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 // shortcut: attachments show their name only; opening them needs an authenticated download, add with a file viewer later.
 function AttachmentNames({ attachments }) {
+  const styles = useThemedStyles(createStyles);
   if (!attachments?.length) return null;
   return attachments.map((attachment) => <Text key={attachment.id} style={styles.attachment}>📎 {attachment.fileName}</Text>);
 }
 
 export default function SupportTicketScreen({ route, navigation }) {
+  const { type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const { ticketId } = route.params;
   const { user } = useAuth();
   const [ticket, setTicket] = useState(null);
@@ -100,7 +104,7 @@ export default function SupportTicketScreen({ route, navigation }) {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   flex: { flex: 1 },
   container: { paddingBottom: 32 },
   section: { marginTop: 4, marginBottom: 16, gap: 3 },

@@ -6,9 +6,12 @@ import GlassCard from '../components/GlassCard';
 import TextField from '../components/TextField';
 import Button from '../components/Button';
 import Icon from '../components/Icon';
-import { colors, radii, type } from '../theme';
+import { radii } from '../theme';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 export default function RegisterScreen() {
+  const { colors, type } = usePreferences();
+  const styles = useThemedStyles(createStyles);
   const { register } = useAuth();
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -54,7 +57,7 @@ export default function RegisterScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const createStyles = (colors, type) => StyleSheet.create({
   center: { flexGrow: 1, justifyContent: 'center' },
   card: { borderRadius: radii.panel },
   mark: { alignItems: 'center', marginBottom: 6 },
