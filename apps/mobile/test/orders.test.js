@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { ORDER_TRANSITIONS, groupSales, sellerActions, canCancel, activeTotal, formatAddress } = require('@shopwithme/shared');
+const { ORDER_TRANSITIONS, groupSales, sellerActions, canCancel, hasRefundRequest, activeTotal, formatAddress } = require('@shopwithme/shared');
 const { TRANSITIONS } = require('../../../backend/src/utils/orderStatus');
 const en = require('@shopwithme/shared/src/i18n/en');
 const km = require('@shopwithme/shared/src/i18n/km');
@@ -42,6 +42,11 @@ test('canCancel follows the rules and is blocked by a refund', () => {
   for (const actor of ['buyer', 'seller']) assert.equal(canCancel(item('PENDING', { refundReservedQuantity: 1 }), actor), false);
 });
 
+test('an item held by a refund says so, since it cannot be cancelled', () => {
+  assert.equal(hasRefundRequest(item('PENDING', { refundReservedQuantity: 1 })), true);
+  assert.equal(hasRefundRequest(item('PENDING')), false);
+});
+
 test('activeTotal leaves out cancelled items', () => {
   const cancelled = item('CANCELLED', { unitPrice: '8.00' });
   assert.equal(activeTotal([item('PENDING', { unitPrice: '12.00' }), item('SHIPPED', { unitPrice: '9.00', quantity: 2 }), cancelled]), 30);
@@ -54,6 +59,6 @@ test('formatAddress joins the filled-in parts in order', () => {
 
 test('every v1.4 key has a Khmer translation', () => {
   const keys = Object.keys(en).filter((key) => key.startsWith('delivery.') || ['address.phone', 'cart.phoneNeeded'].includes(key));
-  assert.equal(keys.length, 18);
+  assert.equal(keys.length, 19);
   assert.deepEqual(keys.filter((key) => !km[key]), []);
 });

@@ -31,8 +31,13 @@ function sellerActions(items) {
   return ['PAID', 'SHIPPED', 'DELIVERED'].filter((next) => items.some((item) => ORDER_TRANSITIONS.seller[item.status]?.includes(next)));
 }
 
+// An open or approved refund holds the item, so it can't be cancelled.
+function hasRefundRequest(item) {
+  return item.refundReservedQuantity > 0;
+}
+
 function canCancel(item, actor) {
-  return !item.refundReservedQuantity && Boolean(ORDER_TRANSITIONS[actor][item.status]?.includes('CANCELLED'));
+  return !hasRefundRequest(item) && Boolean(ORDER_TRANSITIONS[actor][item.status]?.includes('CANCELLED'));
 }
 
 function activeTotal(items) {
@@ -43,4 +48,4 @@ function formatAddress(address) {
   return ['line1', 'line2', 'city', 'state', 'zip', 'country'].map((field) => address[field]).filter(Boolean).join(', ');
 }
 
-module.exports = { ORDER_TRANSITIONS, groupSales, sellerActions, canCancel, activeTotal, formatAddress };
+module.exports = { ORDER_TRANSITIONS, groupSales, sellerActions, canCancel, hasRefundRequest, activeTotal, formatAddress };

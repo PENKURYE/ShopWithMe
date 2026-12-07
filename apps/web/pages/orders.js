@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { activeTotal, canCancel, formatAddress } from '@shopwithme/shared';
+import { activeTotal, canCancel, formatAddress, hasRefundRequest } from '@shopwithme/shared';
 import OrderTracking from '../components/OrderTracking';
 import { api } from '../lib/api';
 import { useRequireAuth } from '../lib/useRequireAuth';
@@ -122,6 +122,7 @@ export default function OrdersPage() {
                       <div className="order-line-copy">
                         <span>{item.product?.title || t('orders.product')} × {item.quantity}</span>
                         <OrderTracking item={item} />
+                        {hasRefundRequest(item) && <Link className="order-line-action" href="/refunds">{t('delivery.refundRequested')}</Link>}
                         <span className="order-line-links">
                           {item.sellerId && <Link className="order-refund-link" href={{ pathname: '/support', query: { compose: '1', sellerId: item.sellerId, orderId: order.id, productId: item.productId, subject: t('product.questionAbout', { title: item.product?.title || t('orders.yourOrder') }) } }}>{t('product.contactSeller')}</Link>}
                           {item.status !== 'CANCELLED' && <Link className="order-refund-link" href={`/refunds?orderItem=${item.id}`}>{t('orders.requestRefund')}</Link>}

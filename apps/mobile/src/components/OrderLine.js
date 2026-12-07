@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { hasRefundRequest } from '@shopwithme/shared';
 import Button from './Button';
 import StatusPill from './StatusPill';
 import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
@@ -17,6 +18,7 @@ export default function OrderLine({ item, onCancel, disabled }) {
         <Text style={styles.price}>${(Number(item.unitPrice) * item.quantity).toFixed(2)}</Text>
       </View>
       {!!tracking && <Text style={type.small} selectable>{tracking}</Text>}
+      {hasRefundRequest(item) && <Text style={type.small}>{t('delivery.refundRequested')}</Text>}
       <View style={styles.row}>
         <StatusPill status={item.status} />
         {onCancel && (
