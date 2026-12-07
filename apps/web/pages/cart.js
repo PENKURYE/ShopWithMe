@@ -23,6 +23,7 @@ const emptyAddress = {
   state: '',
   country: '',
   zip: '',
+  phone: '',
 };
 
 export default function CartPage() {
@@ -36,6 +37,7 @@ export default function CartPage() {
   const [updatingItems, setUpdatingItems] = useState({});
   const [shippingAddress, setShippingAddress] = useState(emptyAddress);
   const [selectedAddressId, setSelectedAddressId] = useState('');
+  const [missingPhone, setMissingPhone] = useState(''); // for saved addresses from before phones were required
   const [checkoutError, setCheckoutError] = useState('');
   const [cartError, setCartError] = useState('');
   const [addressError, setAddressError] = useState('');
@@ -112,6 +114,8 @@ export default function CartPage() {
     load();
   }, [user?.id]);
 
+  const selectedAddress = savedAddresses.find((address) => address.id === selectedAddressId);
+  const needsPhone = Boolean(selectedAddress && !selectedAddress.phone);
   const total = items.reduce((sum, item) => sum + Number(item.product.price) * item.quantity, 0);
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
   const isUpdatingCart = Object.values(updatingItems).some(Boolean);
@@ -142,6 +146,11 @@ export default function CartPage() {
     }
   }
 
+  function chooseAddress(id) {
+    setSelectedAddressId(id);
+    setMissingPhone('');
+  }
+
   function updateAddress(event) {
     const { name, value } = event.target;
     setShippingAddress((current) => ({ ...current, [name]: value }));
@@ -153,7 +162,7 @@ export default function CartPage() {
     setCheckingOut(true);
     try {
       const checkoutData = selectedAddressId
-        ? { addressId: selectedAddressId }
+        ? { addressId: selectedAddressId, ...(needsPhone && { phone: missingPhone }) }
         : { shippingAddress };
       const { data } = await api.checkout(checkoutData);
       if (!data.order?.id) throw new Error('Checkout completed without an order confirmation.');
@@ -272,7 +281,7 @@ export default function CartPage() {
                           name="deliveryAddress"
                           value={address.id}
                           checked={selectedAddressId === address.id}
-                          onChange={() => setSelectedAddressId(address.id)}
+                          onChange={() => chooseAddress(address.id)}
                         />
                         <span className="checkout-address-copy">
                           <strong>{address.label}</strong>
@@ -286,17 +295,28 @@ export default function CartPage() {
                         name="deliveryAddress"
                         value=""
                         checked={!selectedAddressId}
-                        onChange={() => setSelectedAddressId('')}
+                        onChange={() => chooseAddress('')}
                       />
                       <span className="checkout-address-copy"><strong>{t('cart.newAddress')}</strong></span>
                     </label>
                   </fieldset>
+                )}
+                {needsPhone && (
+                  <label>
+                    {t('address.phone')}
+                    <input name="missingPhone" type="tel" value={missingPhone} onChange={(event) => setMissingPhone(event.target.value)} required maxLength="20" autoComplete="tel" aria-describedby="phone-needed" />
+                    <small id="phone-needed">{t('cart.phoneNeeded')}</small>
+                  </label>
                 )}
                 {!selectedAddressId && (
                   <>
                     <label>
                       {t('address.label')}
                       <input name="label" value={shippingAddress.label} onChange={updateAddress} maxLength="160" />
+                    </label>
+                    <label>
+                      {t('address.phone')}
+                      <input name="phone" type="tel" value={shippingAddress.phone} onChange={updateAddress} required maxLength="20" autoComplete="tel" />
                     </label>
                     <label>
                       {t('address.line1')}

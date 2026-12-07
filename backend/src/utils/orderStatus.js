@@ -60,7 +60,7 @@ async function changeItemStatus(tx, { orderId, where, actor, actorId, status, sh
   if (!candidates.length) throw httpError(404, 'Order not found');
   const ready = candidates.filter((item) => TRANSITIONS[actor][item.status]?.includes(status));
   if (!ready.length) {
-    throw httpError(409, `This can't be changed to ${status.toLowerCase()} now. Reload and try again.`);
+    throw httpError(409, `This order can't be changed to ${status.toLowerCase()} now.`);
   }
 
   const data = { status, ...(status === 'SHIPPED' ? shipment : {}) };
@@ -72,7 +72,7 @@ async function changeItemStatus(tx, { orderId, where, actor, actorId, status, sh
     if (!changed.count) {
       throw httpError(409, status === 'CANCELLED' && item.refundReservedQuantity > 0
         ? 'This item has a refund request. Resolve the refund first.'
-        : 'This order changed. Reload and try again.');
+        : 'This order changed. Check it and try again.');
     }
     if (status === 'CANCELLED' && item.product.trackInventory) {
       await tx.product.update({ where: { id: item.productId }, data: { stock: { increment: item.quantity } } });
