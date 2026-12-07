@@ -14,9 +14,10 @@ import { radii } from '../theme';
 import { LOCALES } from '@shopwithme/shared';
 import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
-const emptyAddress = { label: 'Home', line1: '', line2: '', city: '', state: '', country: '', zip: '' };
+const emptyAddress = { label: 'Home', line1: '', line2: '', city: '', state: '', country: '', zip: '', phone: '' };
 const addressFields = [
   { name: 'label', labelKey: 'address.labelHint', max: 160 },
+  { name: 'phone', labelKey: 'address.phone', max: 20, required: true, keyboardType: 'phone-pad' },
   { name: 'line1', labelKey: 'address.line1', max: 160, required: true },
   { name: 'line2', labelKey: 'address.line2Placeholder', max: 160 },
   { name: 'city', labelKey: 'address.city', max: 160, required: true },
@@ -156,6 +157,7 @@ function AddressBook() {
               {address.isDefault && <Text style={styles.badge}>{t('profile.default')}</Text>}
             </View>
             <Text style={styles.addressLine}>{[address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')}</Text>
+            {!!address.phone && <Text style={styles.addressLine}>{address.phone}</Text>}
             <View style={styles.actions}>
               <Button title={t('common.edit')} variant="quiet" onPress={() => openForm(address)} disabled={busy} style={styles.smallAction} />
               {!address.isDefault && (

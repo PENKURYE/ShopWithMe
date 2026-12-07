@@ -1,0 +1,36 @@
+import React from 'react';
+import { View, Text, StyleSheet } from 'react-native';
+import Button from './Button';
+import StatusPill from './StatusPill';
+import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
+
+// One item of an order, for buyers and sellers. Pass onCancel only when the item can be cancelled.
+export default function OrderLine({ item, onCancel, disabled }) {
+  const { type, t } = usePreferences();
+  const styles = useThemedStyles(createStyles);
+  const title = item.product?.title || t('orders.product');
+  const tracking = [item.courier, item.trackingNumber].filter(Boolean).join(' · ');
+  return (
+    <View style={styles.line}>
+      <View style={styles.row}>
+        <Text style={[type.body, styles.title]}>{title} × {item.quantity}</Text>
+        <Text style={styles.price}>${(Number(item.unitPrice) * item.quantity).toFixed(2)}</Text>
+      </View>
+      {!!tracking && <Text style={type.small} selectable>{tracking}</Text>}
+      <View style={styles.row}>
+        <StatusPill status={item.status} />
+        {onCancel && (
+          <Button title={t('delivery.cancelItem')} accessibilityLabel={`${t('delivery.cancelItem')}: ${title}`} variant="danger" onPress={onCancel} disabled={disabled} style={styles.cancel} />
+        )}
+      </View>
+    </View>
+  );
+}
+
+const createStyles = (colors, type) => StyleSheet.create({
+  line: { gap: 6, paddingVertical: 10, borderTopWidth: 1, borderTopColor: colors.inputBorder },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  title: { flex: 1 },
+  price: { ...type.body, fontWeight: '700', color: colors.ink },
+  cancel: { minHeight: 36 },
+});

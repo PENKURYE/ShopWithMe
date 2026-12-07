@@ -20,6 +20,7 @@ const emptyAddress = {
   state: '',
   country: '',
   zip: '',
+  phone: '',
 };
 
 export default function CartScreen() {
@@ -29,6 +30,7 @@ export default function CartScreen() {
   const [savedAddresses, setSavedAddresses] = useState([]);
   const [shippingAddress, setShippingAddress] = useState(emptyAddress);
   const [selectedAddressId, setSelectedAddressId] = useState('');
+  const [missingPhone, setMissingPhone] = useState(''); // for saved addresses from before phones were required
   const [loading, setLoading] = useState(true);
   const [addressesLoading, setAddressesLoading] = useState(true);
   const [checkingOut, setCheckingOut] = useState(false);
@@ -69,6 +71,8 @@ export default function CartScreen() {
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  const selectedAddress = savedAddresses.find((address) => address.id === selectedAddressId);
+  const needsPhone = Boolean(selectedAddress && !selectedAddress.phone);
   const total = items.reduce((sum, i) => sum + Number(i.product.price) * i.quantity, 0);
 
   const isUpdatingCart = Object.values(updatingItems).some(Boolean);
@@ -106,7 +110,7 @@ export default function CartScreen() {
     setSuccess('');
     try {
       const checkoutData = selectedAddressId
-        ? { addressId: selectedAddressId }
+        ? { addressId: selectedAddressId, ...(needsPhone && { phone: missingPhone }) }
         : { shippingAddress };
       const order = await checkoutWithConfirmation(api, checkoutData);
       setItems([]);
@@ -116,6 +120,11 @@ export default function CartScreen() {
     } finally {
       setCheckingOut(false);
     }
+  }
+
+  function chooseAddress(id) {
+    setSelectedAddressId(id);
+    setMissingPhone('');
   }
 
   function updateAddress(field, value) {
@@ -159,7 +168,7 @@ export default function CartScreen() {
                   <TouchableOpacity
                     key={address.id}
                     style={[styles.addressOption, checked && styles.addressOptionSelected]}
-                    onPress={() => setSelectedAddressId(address.id)}
+                    onPress={() => chooseAddress(address.id)}
                     accessibilityRole="radio"
                     accessibilityLabel={`${address.label}, ${[address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')}`}
                     accessibilityState={{ checked }}
@@ -176,7 +185,7 @@ export default function CartScreen() {
               })}
               <TouchableOpacity
                 style={[styles.addressOption, !selectedAddressId && styles.addressOptionSelected]}
-                onPress={() => setSelectedAddressId('')}
+                onPress={() => chooseAddress('')}
                 accessibilityRole="radio"
                 accessibilityLabel={t('cart.newAddress')}
                 accessibilityState={{ checked: !selectedAddressId }}
@@ -188,9 +197,16 @@ export default function CartScreen() {
               </TouchableOpacity>
             </View>
           )}
+          {needsPhone && (
+            <View style={styles.newAddress}>
+              <Text style={type.small}>{t('cart.phoneNeeded')}</Text>
+              <TextField placeholder={t('address.phone')} accessibilityLabel={t('address.phone')} value={missingPhone} onChangeText={setMissingPhone} keyboardType="phone-pad" autoComplete="tel" maxLength={20} />
+            </View>
+          )}
           {!selectedAddressId && (
             <View style={styles.newAddress}>
               <TextField placeholder={t('address.labelPlaceholder')} accessibilityLabel={t('address.label')} value={shippingAddress.label} onChangeText={(value) => updateAddress('label', value)} maxLength={160} />
+              <TextField placeholder={t('address.phone')} accessibilityLabel={t('address.phone')} value={shippingAddress.phone} onChangeText={(value) => updateAddress('phone', value)} keyboardType="phone-pad" autoComplete="tel" maxLength={20} />
               <TextField placeholder={t('address.line1')} accessibilityLabel={t('address.line1')} value={shippingAddress.line1} onChangeText={(value) => updateAddress('line1', value)} maxLength={160} />
               <TextField placeholder={t('address.line2Placeholder')} accessibilityLabel={t('address.line2Label')} value={shippingAddress.line2} onChangeText={(value) => updateAddress('line2', value)} maxLength={160} />
               <TextField placeholder={t('address.city')} accessibilityLabel={t('address.city')} value={shippingAddress.city} onChangeText={(value) => updateAddress('city', value)} maxLength={160} />

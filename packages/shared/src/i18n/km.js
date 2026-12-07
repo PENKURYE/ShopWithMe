@@ -820,7 +820,6 @@ module.exports = {
   'address.stateLabel': "ខេត្ត ឬរដ្ឋ",
   'cart.saveAddressNote': "អាសយដ្ឋាននេះនឹងត្រូវរក្សាទុកក្នុងគណនីរបស់អ្នក សម្រាប់ការបញ្ជាទិញលើកក្រោយ។",
   'cart.totalAmount': "សរុប៖ ${amount}",
-  'orders.summary': "ទំនិញ {count} · ${amount}",
   'notifications.unreadLine_one': "មានការជូនដំណឹងមិនទាន់អាន {count}",
   'notifications.unreadLine_other': "មានការជូនដំណឹងមិនទាន់អាន {count}",
   'notifications.caughtUpHintShort': "ព័ត៌មានថ្មីៗអំពីការបញ្ជាទិញ ការធានា ការសងប្រាក់វិញ និងជំនួយ នឹងបង្ហាញនៅទីនេះ។",

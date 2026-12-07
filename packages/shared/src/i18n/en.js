@@ -820,7 +820,6 @@ module.exports = {
   'address.stateLabel': "State or province",
   'cart.saveAddressNote': "This address will be saved to your account for future orders.",
   'cart.totalAmount': "Total: ${amount}",
-  'orders.summary': "{count} item(s) · ${amount}",
   'notifications.unreadLine_one': "{count} unread notification",
   'notifications.unreadLine_other': "{count} unread notifications",
   'notifications.caughtUpHintShort': "Order, warranty, refund and support updates will appear here.",
