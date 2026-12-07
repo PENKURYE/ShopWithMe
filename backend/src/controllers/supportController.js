@@ -75,7 +75,6 @@ async function listSellerTickets(req, res) {
     include: {
       buyer: { select: { id: true, fullName: true, email: true } },
       seller: { select: { id: true, fullName: true } },
-      assignedTo: { select: { id: true, fullName: true } },
       order: { select: { id: true } },
       product: { select: { id: true, title: true } },
       messages: { orderBy: { createdAt: 'desc' }, take: 1, select: { body: true, createdAt: true } },
@@ -187,7 +186,6 @@ async function getTicket(req, res) {
       include: {
         buyer: { select: { id: true, fullName: true, email: true, phone: true, avatarUrl: true } },
         seller: { select: { id: true, fullName: true, sellerProfile: { select: { storeName: true } } } },
-        assignedTo: { select: { id: true, fullName: true } },
         order: {
           select: {
             id: true,
@@ -349,12 +347,13 @@ async function addNote(req, res) {
   res.status(201).json({ note });
 }
 
+// Anyone can become a seller and add any account as staff, so sellers only see the email they typed, never the name.
 async function listStaff(req, res) {
   const sellerIds = await getSellerIds(req.user.id);
   if (!sellerIds.length) return res.status(403).json({ error: 'Seller profile or active staff membership required' });
   const memberships = await prisma.sellerStaffMembership.findMany({
     where: { sellerId: { in: sellerIds }, active: true },
-    include: { staff: { select: { id: true, fullName: true, email: true } }, seller: { select: { id: true, fullName: true } } },
+    include: { staff: { select: { id: true, email: true } }, seller: { select: { id: true, fullName: true } } },
     orderBy: { createdAt: 'asc' },
   });
   res.json({ sellers: sellerIds, staff: memberships });
@@ -366,14 +365,14 @@ async function addStaff(req, res) {
   if (!await isCurrentSellerOwner(req.user.id)) {
     return res.status(403).json({ error: 'Only an active seller account owner can manage staff' });
   }
-  const staff = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() }, select: { id: true, fullName: true, email: true } });
+  const staff = await prisma.user.findUnique({ where: { email: email.trim().toLowerCase() }, select: { id: true } });
   if (!staff) return res.status(404).json({ error: 'User account not found. Staff must have a ShopWithMe account first.' });
   if (staff.id === req.user.id) return res.status(400).json({ error: 'The seller owner is already authorized' });
   const membership = await prisma.sellerStaffMembership.upsert({
     where: { sellerId_staffId: { sellerId: req.user.id, staffId: staff.id } },
     create: { sellerId: req.user.id, staffId: staff.id },
     update: { active: true },
-    include: { staff: { select: { id: true, fullName: true, email: true } } },
+    include: { staff: { select: { id: true, email: true } } },
   });
   res.status(201).json({ membership });
 }
