@@ -6,7 +6,7 @@ First run on 2026-11-30 against `ShopWithMe_test_scenarios.md`. API scenarios re
 
 | Result | Count |
 |---|---|
-| PASS | 95 |
+| PASS | 96 |
 | FAIL | 3 |
 | DECISION | 4 (unchanged: PROD-01, CART-08, CHK-07, CHK-12) |
 | N/A | 3 (IMG-06, REF-11, SEC-02) |
@@ -20,9 +20,12 @@ First run on 2026-11-30 against `ShopWithMe_test_scenarios.md`. API scenarios re
 - **ORD-05:** an order-level update on a mixed-seller order now changes only the caller's own items. It used to return 403.
 
 **New race scenarios, 10 rounds each**
-- **ORD-13:** the buyer cancels while the seller ships. One wins, the other gets 409, and stock matches. The buyer won every round, so the seller-wins order was not seen here.
+- **ORD-13:** the buyer cancels while the seller ships. One wins, the other gets 409, and stock matches. The buyer won 9 rounds and the seller 1.
 - **ORD-14:** the same cancel sent twice returns stock once.
 - **ORD-15:** a cancel and a refund request together never both succeed. This first exposed a database deadlock that returned 500; it is fixed in `orderStatus.js`.
+
+**New rule**
+- **ORD-16:** Ship skips an item with an undecided refund request. After the seller rejects the request, the item can be shipped.
 
 **Still failing, not caused by v1.4**
 - **SUP-02:** returns 400 instead of 404. Access is still blocked.

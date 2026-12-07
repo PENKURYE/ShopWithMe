@@ -32,6 +32,9 @@ test('sellerActions lists only the steps some item is ready for', () => {
   assert.deepEqual(sellerActions(withStatus('SHIPPED', 'CANCELLED')), ['DELIVERED']);
   assert.deepEqual(sellerActions(withStatus('PENDING', 'SHIPPED')), ['PAID', 'SHIPPED', 'DELIVERED']);
   assert.deepEqual(sellerActions(withStatus('DELIVERED')), []);
+  // Held by a refund: Ship is offered only if another item can ship.
+  assert.deepEqual(sellerActions([item('PENDING', { shippingHeld: true })]), ['PAID']);
+  assert.deepEqual(sellerActions([item('PAID', { shippingHeld: true }), item('PAID')]), ['SHIPPED']);
 });
 
 test('canCancel follows the rules and is blocked by a refund', () => {

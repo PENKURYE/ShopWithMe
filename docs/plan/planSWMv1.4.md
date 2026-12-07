@@ -67,6 +67,7 @@
 
 - Stock goes back once, and only for products that track stock.
 - **An item with an open or approved refund request can't be cancelled.** The message tells the user to deal with the refund first. Otherwise the same item could be both cancelled and refunded.
+- **Ship skips an item with a refund request** until the seller decides it (added after the review, approved by the owner). If the request is rejected, the item can be shipped. If it is approved for the whole quantity, the item is never shipped; if for part of it, the rest can be.
 - **A cancelled item can't be refunded or claimed under warranty**, and it no longer appears in the buyer's warranty list.
 - **The buyer's order total leaves out cancelled items.** The original total stays in the database.
 
@@ -381,7 +382,7 @@ The body lists the item titles. A shipped alert adds `Courier: …` and `Trackin
 **Produces:**
 - `ORDER_TRANSITIONS`, the same value as the server's `TRANSITIONS`
 - `groupSales(items)` → `[{ orderId, createdAt, buyer, address, status, items }]`, keeping the API's newest-first order. `status` covers only these items.
-- `sellerActions(items)` → the available ones of `['PAID', 'SHIPPED', 'DELIVERED']`, in that order
+- `sellerActions(items)` → the available ones of `['PAID', 'SHIPPED', 'DELIVERED']`, in that order. Items with `shippingHeld` (set by `mySales`) don't count for `SHIPPED`.
 - `canCancel(item, actor)` → boolean. False when `refundReservedQuantity > 0`.
 - `activeTotal(items)` → number, leaving out cancelled items
 - `formatAddress(address)` → one line: line1, line2, city, state, zip, country

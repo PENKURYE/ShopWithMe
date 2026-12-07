@@ -11,12 +11,24 @@ const TRANSITIONS = {
   },
   buyer: { PENDING: ['CANCELLED'], PAID: [], SHIPPED: [], DELIVERED: [], CANCELLED: [] },
 };
+const refundMessage = 'This item has a refund request. Resolve the refund first.';
 const orderStatusProgress = ['PENDING', 'PAID', 'SHIPPED', 'DELIVERED'];
 const buyerAlerts = {
   SHIPPED: ['ORDER_SHIPPED', 'Your order has shipped'],
   DELIVERED: ['ORDER_DELIVERED', 'Your order was delivered'],
   CANCELLED: ['ORDER_ITEM_CANCELLED', 'The seller cancelled an item'],
 };
+
+// Loaded with an item for isShippingHeld: refund requests the seller hasn't decided yet.
+const undecidedRefunds = {
+  where: { status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'AWAITING_RETURN', 'RETURN_RECEIVED'] } },
+  select: { id: true },
+};
+
+// Ship skips these. An approved refund for part of the quantity doesn't hold the rest.
+function isShippingHeld(item) {
+  return item.refundRequests.length > 0 || item.refundReservedQuantity >= item.quantity;
+}
 
 function httpError(status, message) {
   return Object.assign(new Error(message), { status });
@@ -56,23 +68,27 @@ async function changeItemStatus(tx, { orderId, where, actor, actorId, status, sh
   await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR NO KEY UPDATE`;
   const candidates = await tx.orderItem.findMany({
     where: { ...where, orderId },
-    include: { product: true, order: { select: { buyerId: true } } },
+    include: { product: true, order: { select: { buyerId: true } }, refundRequests: undecidedRefunds },
   });
   if (!candidates.length) throw httpError(404, 'Order not found');
-  const ready = candidates.filter((item) => TRANSITIONS[actor][item.status]?.includes(status));
-  if (!ready.length) {
+  const allowed = candidates.filter((item) => TRANSITIONS[actor][item.status]?.includes(status));
+  if (!allowed.length) {
     throw httpError(409, `This order can't be changed to ${status.toLowerCase()} now.`);
   }
+  const ready = status === 'SHIPPED' ? allowed.filter((item) => !isShippingHeld(item)) : allowed;
+  if (!ready.length) throw httpError(409, refundMessage);
 
   const data = { status, ...(status === 'SHIPPED' ? shipment : {}) };
+  // A refund requested since the items were read must stop a shipment or cancellation.
+  const refundGuard = (item) => ({ SHIPPED: { refundReservedQuantity: item.refundReservedQuantity }, CANCELLED: { refundReservedQuantity: 0 } })[status];
   for (const item of ready) {
     const changed = await tx.orderItem.updateMany({
-      where: { id: item.id, status: item.status, ...(status === 'CANCELLED' ? { refundReservedQuantity: 0 } : {}) },
+      where: { id: item.id, status: item.status, ...refundGuard(item) },
       data,
     });
     if (!changed.count) {
       throw httpError(409, status === 'CANCELLED' && item.refundReservedQuantity > 0
-        ? 'This item has a refund request. Resolve the refund first.'
+        ? refundMessage
         : 'This order changed. Check it and try again.');
     }
     if (status === 'CANCELLED' && item.product.trackInventory) {
@@ -102,7 +118,7 @@ async function changeItemStatus(tx, { orderId, where, actor, actorId, status, sh
     await notify(tx, ready[0].order.buyerId, type, title, body, 'order', orderId);
   }
 
-  return { items: ready.map(({ product, order: _order, ...item }) => ({ ...item, ...data })), order };
+  return { items: ready.map(({ product, order: _order, refundRequests, ...item }) => ({ ...item, ...data })), order };
 }
 
-module.exports = { TRANSITIONS, parseShipment, deriveOrderStatus, changeItemStatus };
+module.exports = { TRANSITIONS, undecidedRefunds, isShippingHeld, parseShipment, deriveOrderStatus, changeItemStatus };

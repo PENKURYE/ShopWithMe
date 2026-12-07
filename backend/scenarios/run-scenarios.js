@@ -566,6 +566,19 @@ async function ord() {
       return status === 'CANCELLED' ? refunds === 0 && stock === 10 : refunds === 1 && stock === 8;
     },
   ));
+  await row('ORD-16', 'Ship with a refund request on one item', 'that item waits until the refund is rejected', async () => {
+    const [kept, asked] = [await product(a, { price: 600 }), await product(a, { price: 600 })];
+    const order = await buy(b, [[kept.id, 1], [asked.id, 1]]);
+    const lineOf = (p) => db.orderItem.findFirst({ where: { orderId: order.id, productId: p.id } });
+    const refund = await api('POST', '/refunds', { token: b.token, body: refundBody((await lineOf(asked)).id) });
+    const first = await ship(order.id);
+    const between = [(await lineOf(kept)).status, (await lineOf(asked)).status];
+    const second = await ship(order.id);
+    await api('PATCH', `/refunds/seller/${refund.data.refund?.id}`, { token: a.token, body: { status: 'REJECTED', rejectionReason: 'No' } });
+    const third = await ship(order.id);
+    const codes = [refund, first, second, third].map((r) => r.status).join();
+    return check(codes === '201,200,409,200' && between.join() === 'SHIPPED,PENDING' && (await lineOf(asked)).status === 'SHIPPED', `refund, ship x3: ${codes}; after first: ${between}`);
+  });
 }
 
 async function ref() {

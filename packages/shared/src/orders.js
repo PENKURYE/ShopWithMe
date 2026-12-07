@@ -27,8 +27,11 @@ function groupSales(items) {
   }));
 }
 
+// shippingHeld comes from the server: a refund keeps the item from being shipped.
 function sellerActions(items) {
-  return ['PAID', 'SHIPPED', 'DELIVERED'].filter((next) => items.some((item) => ORDER_TRANSITIONS.seller[item.status]?.includes(next)));
+  return ['PAID', 'SHIPPED', 'DELIVERED'].filter((next) => items.some((item) => (
+    ORDER_TRANSITIONS.seller[item.status]?.includes(next) && !(next === 'SHIPPED' && item.shippingHeld)
+  )));
 }
 
 // An open or approved refund holds the item, so it can't be cancelled.

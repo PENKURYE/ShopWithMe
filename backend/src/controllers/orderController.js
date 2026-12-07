@@ -1,7 +1,7 @@
 const prisma = require('../config/prisma');
 const { validateShippingAddress, validatePhone } = require('../utils/addressValidation');
 const { notify } = require('../utils/moduleEvents');
-const { parseShipment, deriveOrderStatus, changeItemStatus } = require('../utils/orderStatus');
+const { undecidedRefunds, isShippingHeld, parseShipment, deriveOrderStatus, changeItemStatus } = require('../utils/orderStatus');
 
 // Buyer checkout: turns current cart into an order, snapshots prices, clears cart.
 async function checkout(req, res) {
@@ -210,6 +210,7 @@ async function mySales(req, res) {
     where: { sellerId: req.user.id },
     include: {
       product: true,
+      refundRequests: undecidedRefunds,
       order: {
         include: {
           buyer: { select: { id: true, fullName: true, email: true } },
@@ -220,7 +221,7 @@ async function mySales(req, res) {
     },
     orderBy: { order: { createdAt: 'desc' } },
   });
-  res.json({ items });
+  res.json({ items: items.map(({ refundRequests, ...item }) => ({ ...item, shippingHeld: isShippingHeld({ ...item, refundRequests }) })) });
 }
 
 // Seller: move all of their own items in an order that are ready for the next step.

@@ -47,8 +47,8 @@ function fakeDb(seed = {}) {
     if ('gte' in value) return row[key] >= value.gte;
     throw new Error(`fakeDb: unsupported filter on ${key}`);
   });
-  const join = (name, row) => {
-    if (name === 'orderItem') return { ...row, product: store.product.find((p) => p.id === row.productId), order: store.order.find((o) => o.id === row.orderId) };
+  const join = (name, row, include) => {
+    if (name === 'orderItem') return { ...row, refundRequests: (row.refundRequests || []).filter((refund) => matches(refund, include?.refundRequests?.where)), product: store.product.find((p) => p.id === row.productId), order: store.order.find((o) => o.id === row.orderId) };
     if (name === 'cartItem') return { ...row, product: store.product.find((p) => p.id === row.productId) };
     return { ...row };
   };
@@ -57,7 +57,7 @@ function fakeDb(seed = {}) {
       : value && typeof value === 'object' && 'decrement' in value ? row[key] - value.decrement : value;
   });
   const table = (name) => ({
-    findMany: async (args = {}) => { queries.push({ name, args }); return store[name].filter((row) => matches(row, args.where)).map((row) => join(name, row)); },
+    findMany: async (args = {}) => { queries.push({ name, args }); return store[name].filter((row) => matches(row, args.where)).map((row) => join(name, row, args.include)); },
     findFirst: async ({ where }) => { const row = store[name].find((r) => matches(r, where)); return row ? join(name, row) : null; },
     create: async ({ data }) => { const row = { id: `${name}-${++seq}`, ...data }; store[name].push(row); return { ...row }; },
     update: async ({ where, data }) => { const row = store[name].find((r) => matches(r, where)); write(row, data); return { ...row }; },
@@ -170,6 +170,7 @@ function orderDb(...items) {
     product: items.map(([id, sellerId, , extra]) => product(`p-${id}`, sellerId, { title: id, trackInventory: extra?.trackInventory ?? true })),
     orderItem: items.map(([id, sellerId, status, extra]) => ({
       id, sellerId, status, orderId: 'order-1', productId: `p-${id}`, quantity: 2, refundReservedQuantity: extra?.reserved ?? 0, courier: null, trackingNumber: null,
+      refundRequests: (extra?.refunds || []).map((refundStatus) => ({ status: refundStatus })),
     })),
   });
 }
@@ -256,6 +257,58 @@ test('an item with a refund request cannot be cancelled', async (t) => {
     assert.equal(res.body.error, 'This item has a refund request. Resolve the refund first.');
   }
   assert.equal(stockOf(db, 'Shirt'), 10);
+});
+
+// Each item is 2 pieces.
+const heldItems = [
+  ['Asked', 'seller-a', 'PENDING', { reserved: 1, refunds: ['SUBMITTED'] }],
+  ['Reviewing', 'seller-a', 'PAID', { reserved: 1, refunds: ['APPROVED', 'UNDER_REVIEW'] }],
+  ['FullyRefunded', 'seller-a', 'PENDING', { reserved: 2, refunds: ['APPROVED'] }],
+];
+
+test('shipping skips items whose refund is undecided or covers all of them', async (t) => {
+  const db = orderDb(
+    ...heldItems,
+    ['PartlyRefunded', 'seller-a', 'PENDING', { reserved: 1, refunds: ['APPROVED'] }],
+    ['Rejected', 'seller-a', 'PENDING', { refunds: ['REJECTED'] }],
+    ['Plain', 'seller-a', 'PENDING'],
+  );
+  const orders = controller(t, db);
+  const held = (await call(orders.mySales, sellerA)).body.items.filter((item) => item.shippingHeld).map((item) => item.id);
+  assert.deepEqual(held, ['Asked', 'Reviewing', 'FullyRefunded']);
+
+  const res = await call(orders.updateOrderStatus, { ...sellerA, params: { id: 'order-1' }, body: { status: 'SHIPPED', courier: 'J&T' } });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(statuses(db), {
+    Asked: 'PENDING', Reviewing: 'PAID', FullyRefunded: 'PENDING', PartlyRefunded: 'SHIPPED', Rejected: 'SHIPPED', Plain: 'SHIPPED',
+  });
+  assert.equal(db.store.notification[0].body, 'PartlyRefunded, Rejected, Plain. Courier: J&T.');
+});
+
+test('shipping only held items is refused with the reason, but they can still be marked paid', async (t) => {
+  const db = orderDb(...heldItems);
+  const orders = controller(t, db);
+  for (const res of [
+    await call(orders.updateOrderStatus, { ...sellerA, params: { id: 'order-1' }, body: { status: 'SHIPPED' } }),
+    await call(orders.updateSaleStatus, { ...sellerA, params: { id: 'Asked' }, body: { status: 'SHIPPED' } }),
+  ]) {
+    assert.equal(res.statusCode, 409);
+    assert.equal(res.body.error, 'This item has a refund request. Resolve the refund first.');
+  }
+  assert.equal((await call(orders.updateOrderStatus, { ...sellerA, params: { id: 'order-1' }, body: { status: 'PAID' } })).statusCode, 200);
+});
+
+test('a refund requested while the seller ships stops the shipment', async (t) => {
+  const db = orderDb(['Shirt', 'seller-a', 'PENDING']);
+  const { findMany } = db.orderItem;
+  db.orderItem.findMany = async (args) => {
+    const rows = await findMany(args);
+    db.store.orderItem[0].refundReservedQuantity = 1; // arrives after the items were read
+    return rows;
+  };
+  const res = await call(controller(t, db).updateOrderStatus, { ...sellerA, params: { id: 'order-1' }, body: { status: 'SHIPPED' } });
+  assert.equal(res.statusCode, 409);
+  assert.equal(statuses(db).Shirt, 'PENDING');
 });
 
 test('a buyer can cancel only their own pending item', async (t) => {
