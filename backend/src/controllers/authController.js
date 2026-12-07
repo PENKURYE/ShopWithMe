@@ -7,6 +7,10 @@ async function register(req, res) {
   if (!normalizedEmail || typeof password !== 'string' || !password || !fullName) {
     return res.status(400).json({ error: 'email, password and fullName are required' });
   }
+  // Prisma's error for a wrong type prints the whole record, password hash included, to the log.
+  if (typeof fullName !== 'string' || (phone != null && typeof phone !== 'string')) {
+    return res.status(400).json({ error: 'fullName and phone must be text' });
+  }
 
   const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
   if (existing) {

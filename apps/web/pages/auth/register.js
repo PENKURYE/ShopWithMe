@@ -3,7 +3,7 @@ import { useRouter } from 'next/router';
 import Link from 'next/link';
 import AuthField from '../../components/AuthField';
 import { useAuth } from '../../lib/AuthContext';
-import { safeNextPath } from '../../lib/useRequireAuth';
+import { safeNextPath } from '../../lib/safeNextPath';
 import { usePreferences } from '../../lib/PreferencesContext';
 
 export default function RegisterPage() {

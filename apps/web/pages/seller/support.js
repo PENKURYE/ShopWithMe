@@ -282,7 +282,7 @@ export default function SellerSupportPage() {
                     options={[
                       { value: '', label: t('sellerSupport.unassigned') },
                       { value: ticket.sellerId, label: t('sellerSupport.owner') },
-                      ...staff.filter((member) => member.sellerId === ticket.sellerId).map((member) => ({ value: member.staffId, label: member.staff.fullName })),
+                      ...staff.filter((member) => member.sellerId === ticket.sellerId).map((member) => ({ value: member.staffId, label: member.staff.email })),
                     ]}
                     onChange={(assignedToId) => saveTicket({ assignedToId: assignedToId || null })}
                   />
@@ -309,7 +309,7 @@ export default function SellerSupportPage() {
           </form>
           <div className="support-staff-list">
             {staff.filter((member) => member.sellerId === user.id).map((member) => (
-              <div key={member.staffId}><span>{member.staff.fullName} · {member.staff.email}</span><button className="warranty-cancel-button" type="button" onClick={() => removeStaffMember(member.staffId)}>{t('sellerSupport.removeAccess')}</button></div>
+              <div key={member.staffId}><span>{member.staff.email}</span><button className="warranty-cancel-button" type="button" onClick={() => removeStaffMember(member.staffId)}>{t('sellerSupport.removeAccess')}</button></div>
             ))}
           </div>
         </section>

@@ -25,9 +25,10 @@ function presentProduct(product) {
 
 // Public marketplace feed (buyer side): search, filter by category, pagination.
 async function listProducts(req, res) {
-  const { q, categoryId, page = 1, pageSize = 20 } = req.query;
-  const take = Math.min(Number(pageSize), 50);
-  const skip = (Number(page) - 1) * take;
+  const { q, categoryId } = req.query;
+  const page = Math.max(1, Number(req.query.page) || 1);
+  const take = Math.min(50, Math.max(1, Number(req.query.pageSize) || 20)); // Prisma reads a negative take as "from the end"
+  const skip = (page - 1) * take;
 
   const where = {
     status: 'PUBLISHED',
@@ -59,7 +60,7 @@ async function listProducts(req, res) {
   ]);
 
   // Convert images JSON string back to array for each product
-  res.json({ items: items.map(presentProduct), total, page: Number(page), pageSize: take });
+  res.json({ items: items.map(presentProduct), total, page, pageSize: take });
 }
 
 async function listCategories(req, res) {

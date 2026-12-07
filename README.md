@@ -57,6 +57,8 @@ cp .env.local.example .env.local
 npm run dev                  # http://localhost:3000
 ```
 
+Run the web tests with `npm test` from `apps/web`.
+
 ### 4. Mobile app
 
 ```bash

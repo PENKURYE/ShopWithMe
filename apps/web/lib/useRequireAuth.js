@@ -1,14 +1,7 @@
 import { useEffect } from 'react';
 import { useRouter } from 'next/router';
 import { useAuth } from './AuthContext';
-
-// Only allow same-origin, absolute-path redirects (blocks "//evil.com" and "https://…").
-export function safeNextPath(value, fallback = '/') {
-  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//') || value.startsWith('/\\')) {
-    return fallback;
-  }
-  return value;
-}
+import { safeNextPath } from './safeNextPath';
 
 export function loginHref(nextPath) {
   const next = safeNextPath(nextPath, '');
