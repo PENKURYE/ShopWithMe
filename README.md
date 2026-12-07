@@ -57,6 +57,8 @@ cp .env.local.example .env.local
 npm run dev                  # http://localhost:3000
 ```
 
+Run the web tests with `npm test` from `apps/web`.
+
 ### 4. Mobile app
 
 ```bash
@@ -96,7 +98,7 @@ Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` before starting Expo. The exampl
 - **Seller category counts**: counts include all listings (draft, published, and unpublished), as stated in the category view.
 - **Marketplace sorting**: the default is newest; there is no popularity metric or “Popular” sort.
 
-Run the focused regression tests with `npm test` from `backend`, `apps/mobile` and `apps/web`. They cover server authorization and state rules, address book and store setup rules, plus mobile API configuration and checkout confirmation.
+Run the focused regression tests with `npm test` from `backend` and `apps/mobile`. They cover server authorization and state rules, address book and store setup rules, plus mobile API configuration and checkout confirmation.
 - **Push notifications, order tracking, seller payouts**: not implemented. Notifications in this release are in-app only.
 - **Token refresh on role change**: becoming a seller re-issues a token client-side already; consider a shorter-lived token + refresh flow for production.
 
