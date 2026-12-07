@@ -3,7 +3,7 @@ const { validateShippingAddress } = require('../utils/addressValidation');
 
 const MAX_ACTIVE_ADDRESSES = 20;
 const addressFields = {
-  id: true, label: true, line1: true, line2: true, city: true, state: true, country: true, zip: true, isDefault: true,
+  id: true, label: true, line1: true, line2: true, city: true, state: true, country: true, zip: true, phone: true, isDefault: true,
 };
 const notFound = (res) => res.status(404).json({ error: 'Address not found' });
 

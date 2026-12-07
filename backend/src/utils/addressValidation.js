@@ -1,3 +1,15 @@
+const { isValidPhone } = require('./storeValidation');
+
+// Returns { phone } (trimmed) or { error, field }.
+function validatePhone(input) {
+  const phone = typeof input === 'string' ? input.trim() : '';
+  if (!phone) return { error: 'Phone number is required', field: 'phone' };
+  if (!isValidPhone(phone)) {
+    return { error: 'Phone number may use digits, spaces, +, - and parentheses (7 to 20 characters)', field: 'phone' };
+  }
+  return { phone };
+}
+
 // Shipping / buyer address validation, shared by checkout and the address book.
 // Returns { address } or { error, field }.
 function validateShippingAddress(input) {
@@ -30,7 +42,11 @@ function validateShippingAddress(input) {
   }
   address.label = address.label || 'Home';
 
+  const { phone, error, field } = validatePhone(input.phone);
+  if (error) return { error, field };
+  address.phone = phone;
+
   return { address };
 }
 
-module.exports = { validateShippingAddress };
+module.exports = { validateShippingAddress, validatePhone };

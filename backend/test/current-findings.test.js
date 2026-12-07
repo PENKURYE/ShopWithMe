@@ -209,6 +209,7 @@ test('checkout saves inline addresses for the authenticated buyer and scopes sav
     city: 'Test City',
     country: 'Test Country',
     zip: '12345',
+    phone: '012 345 678',
   };
   const prisma = {
     cartItem: {
@@ -241,11 +242,12 @@ test('checkout saves inline addresses for the authenticated buyer and scopes sav
       cartItem: {
         deleteMany: async (args) => { clearedCart = args.where; },
       },
+      notification: { create: async () => ({}) },
     }),
   };
   const loaded = loadWithMocks('controllers/orderController.js', { 'config/prisma.js': prisma });
   t.after(loaded.restore);
-  const address = { line1: '1 Main Street', city: 'Test City', country: 'Test Country', zip: '12345' };
+  const address = { line1: '1 Main Street', city: 'Test City', country: 'Test Country', zip: '12345', phone: '012 345 678' };
   const res = response();
   await loaded.module.checkout({ user: { id: 'buyer-1' }, body: { shippingAddress: address } }, res);
   assert.equal(res.statusCode, 201);

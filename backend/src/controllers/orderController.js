@@ -1,24 +1,32 @@
 const prisma = require('../config/prisma');
-const { validateShippingAddress } = require('../utils/addressValidation');
+const { validateShippingAddress, validatePhone } = require('../utils/addressValidation');
+const { notify } = require('../utils/moduleEvents');
 const orderStatusProgress = ['PENDING', 'PAID', 'SHIPPED', 'DELIVERED'];
 
 // Buyer checkout: turns current cart into an order, snapshots prices, clears cart.
 async function checkout(req, res) {
-  const { addressId, shippingAddress: addressInput } = req.body;
+  const { addressId, shippingAddress: addressInput, phone: phoneInput } = req.body;
   if (addressId && addressInput) {
     return res.status(400).json({ error: 'Provide either an addressId or a shippingAddress, not both' });
   }
 
   let shippingAddress = null;
   let savedAddress = null;
+  let missingPhone = null;
   if (addressId) {
     savedAddress = await prisma.address.findFirst({
       where: { id: addressId, userId: req.user.id, archivedAt: null },
     });
     if (!savedAddress) return res.status(404).json({ error: 'Shipping address not found' });
+    // Addresses saved before v1.4 have no phone; a phone already on the address is never replaced here.
+    if (!savedAddress.phone) {
+      const { phone, error, field } = validatePhone(phoneInput);
+      if (error) return res.status(400).json({ error, field });
+      missingPhone = phone;
+    }
   } else {
     const validation = validateShippingAddress(addressInput);
-    if (validation.error) return res.status(400).json({ error: validation.error });
+    if (validation.error) return res.status(400).json({ error: validation.error, field: validation.field });
     shippingAddress = validation.address;
   }
 
@@ -67,6 +75,9 @@ async function checkout(req, res) {
     const address = savedAddress || await tx.address.create({
     data: { ...shippingAddress, userId: req.user.id },
     });
+    if (missingPhone) {
+      await tx.address.updateMany({ where: { id: address.id, phone: null }, data: { phone: missingPhone } });
+    }
 
     const created = await tx.order.create({
       data: {
@@ -109,6 +120,14 @@ async function checkout(req, res) {
       });
     }
 
+    for (const sellerId of new Set(cartItems.map((item) => item.product.sellerId))) {
+      const summary = cartItems
+        .filter((item) => item.product.sellerId === sellerId)
+        .map((item) => `${item.product.title} × ${item.quantity}`)
+        .join(', ');
+      await notify(tx, sellerId, 'NEW_ORDER', 'New order', summary, 'sale', created.id);
+    }
+
     await tx.cartItem.deleteMany({ where: { userId: req.user.id } });
     return created;
   });
@@ -128,6 +147,7 @@ async function myAddresses(req, res) {
       state: true,
       country: true,
       zip: true,
+      phone: true,
       isDefault: true,
     },
     orderBy: [{ isDefault: 'desc' }, { label: 'asc' }, { id: 'asc' }],
@@ -188,7 +208,16 @@ async function myOrders(req, res) {
 async function mySales(req, res) {
   const items = await prisma.orderItem.findMany({
     where: { sellerId: req.user.id },
-    include: { product: true, order: { include: { buyer: { select: { id: true, fullName: true, email: true } } } } },
+    include: {
+      product: true,
+      order: {
+        include: {
+          buyer: { select: { id: true, fullName: true, email: true } },
+          // The label is the buyer's private name for the address, so sellers don't get it.
+          address: { select: { line1: true, line2: true, city: true, state: true, country: true, zip: true, phone: true } },
+        },
+      },
+    },
     orderBy: { order: { createdAt: 'desc' } },
   });
   res.json({ items });
