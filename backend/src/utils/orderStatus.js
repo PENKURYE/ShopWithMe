@@ -51,8 +51,9 @@ function deriveOrderStatus(statuses) {
 // The only place order item statuses change. Moves every item matching `where` that may go to `status`,
 // together with its stock, audit record, parent order status and one alert. Must run inside a transaction.
 async function changeItemStatus(tx, { orderId, where, actor, actorId, status, shipment }) {
-  // Lock the order so two changes can't both derive its status from old item statuses.
-  await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR UPDATE`;
+  // Lock the order so two changes can't both derive its status from old item statuses. NO KEY: a plain FOR UPDATE
+  // deadlocks with a refund request, whose support ticket references this order (scenario ORD-15).
+  await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR NO KEY UPDATE`;
   const candidates = await tx.orderItem.findMany({
     where: { ...where, orderId },
     include: { product: true, order: { select: { buyerId: true } } },

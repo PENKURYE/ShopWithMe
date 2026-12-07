@@ -20,7 +20,8 @@ function OrderCard({ sale, reload }) {
     try {
       await request();
       setShipment(null);
-      await reload();
+      // The change is saved; a failed refresh must not read as a failed update.
+      await reload().catch(() => setError(t('seller.orders.loadError')));
     } catch (requestError) {
       setError(requestError?.response?.data?.error || t('delivery.updateError'));
       // Someone else changed the order: show its current state next to the message.

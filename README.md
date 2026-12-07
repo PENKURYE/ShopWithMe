@@ -39,7 +39,7 @@ The previous local SQLite schema and migration history are retained under `backe
 
 The additive `customer_care_modules` migration is included in both the PostgreSQL and SQLite migration tracks. Apply the migration for the database you actually run before using warranty, refund, or support endpoints; the normal PostgreSQL setup command above applies pending migrations.
 
-The additive `buyer_address_management` migration (`Address.archivedAt`, `Address.createdAt`) exists only in the PostgreSQL track; the retained SQLite track was not updated.
+The additive `buyer_address_management` migration (`Address.archivedAt`, `Address.createdAt`) exists only in the PostgreSQL track; the retained SQLite track was not updated. The same is true of `order_delivery` (`Address.phone`, `OrderItem.courier`, `OrderItem.trackingNumber`).
 
 ### 2. Shared package
 
@@ -74,7 +74,9 @@ Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` before starting Expo. The exampl
 - **Marketplace**: browse/search products, product detail pages
 - **Cart**: add/update/remove items
 - **Checkout**: cart → order, with per-item seller snapshot (so sellers see only their own sales); the buyer's default address is preselected
-- **Address book**: buyers add, edit, set a default, and remove delivery addresses from their profile (web and mobile). Removing archives the address: it disappears from lists and checkout, and past orders keep it. Editing an address that an order already uses saves the change as a new address, so past orders are unchanged. Up to 20 active addresses per buyer; the first one becomes the default
+- **Address book**: buyers add, edit, set a default, and remove delivery addresses from their profile (web and mobile). Removing archives the address: it disappears from lists and checkout, and past orders keep it. Editing an address that an order already uses saves the change as a new address, so past orders are unchanged. Every address needs a phone number; an address saved before v1.4 without one gets it at checkout, saved to the same address, so earlier orders using it show the phone too. Up to 20 active addresses per buyer; the first one becomes the default
+- **Order delivery**: sellers see the delivery address and phone for their own orders, and mark their items paid, shipped (with optional courier and tracking number) or delivered, on web and mobile. Buyers see each item's status and tracking, and can cancel an item while it is pending
+- **Order alerts**: in-app notifications for new orders, shipping, delivery and cancellations
 - **After-sales**: purchase-time warranty coverage snapshots, buyer warranty claims, refund requests/review, and linked seller conversations
 - **Customer service**: buyer/seller support tickets, messages, private attachments, internal notes, staff assignment, and in-app notifications
 - **Seller Center**: seller dashboard, product catalog, image uploads, categories, inventory, store profile, customers, orders, warranties, refunds, and support tickets
@@ -83,13 +85,13 @@ Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` before starting Expo. The exampl
 ## What's stubbed / left for you to build out
 
 - **Payments**: checkout creates an `Order` but doesn't call a payment processor. Refund requests can be reviewed and approved, but execution remains unavailable until checkout stores provider payment references and a payment adapter/webhook confirms refunds. A refund is never marked `REFUNDED` merely because a seller approved it.
-- **Address details**: country is free text (no list until launch markets are known) and addresses have no phone field. Store contact phone uses a loose placeholder check (digits, spaces, `+`, `-`, parentheses; 7–20 characters) in `backend/src/utils/storeValidation.js`, to be replaced by a real phone library for international sales. Store logos remain URLs; there is no logo upload. Addresses entered inline at checkout are still saved to the buyer's address book without the 20-address limit.
+- **Address details**: country is free text (no list until launch markets are known) Address and store phones use a loose placeholder check (digits, spaces, `+`, `-`, parentheses; 7–20 characters) in `backend/src/utils/storeValidation.js`, to be replaced by a real phone library for international sales. Store logos remain URLs; there is no logo upload. Addresses entered inline at checkout are still saved to the buyer's address book without the 20-address limit.
 - **File storage**: product images are saved under `backend/uploads` (up to 10 images, 5 MB each, JPEG/PNG/WebP/GIF content checked); support evidence is kept separately under the ignored, authenticated `backend/private-uploads` directory. Product image upload is available on web and mobile. These local directories are suitable for development only; production should use persistent private object storage.
 - **Seller data migration**: the `seller_center` Prisma migration adds product SKU/brand/pricing/status/inventory fields, store contact/address fields, and per-seller order-item status.
 - **Reviews**: not available in the web/mobile UI or API. The legacy `Review` model remains in the schema, but product detail pages explicitly identify reviews as unavailable and the product API does not expose review data.
-- **Mobile support**: warranty, refund, and customer-support screens are not available in the mobile app; use the web app for those workflows.
+- **Mobile support**: buyers have refund, warranty, support and notification screens in the mobile app. Sellers can update orders and read notifications there, but handle refunds, warranties, support and product editing on the web.
 - **Support staff scope**: store owners can access all of their store's tickets; active staff can access only tickets assigned to them. Only the owner can assign tickets or manage staff access. The store owner is a valid assignee.
-- **Order status**: seller changes update only that seller's order items. Mixed-seller orders reject the legacy whole-order seller action; the parent order shows the least advanced non-cancelled item status, or `CANCELLED` when every item is cancelled.
+- **Order status**: items move Pending → Paid (optional) → Shipped → Delivered; the rules are in `backend/src/utils/orderStatus.js`. Sellers can cancel until delivery, buyers only while pending, and Delivered and Cancelled are final. Cancelling returns stock, and is refused while the item has an open or approved refund request. "Paid" is the seller's own note, not proof of payment. Seller changes update only that seller's items; the parent order shows the least advanced non-cancelled item status, or `CANCELLED` when every item is cancelled.
 - **Support status**: buyer or seller replies reopen `RESOLVED` tickets. `CLOSED` is terminal; start a new ticket instead of reopening it.
 - **Email handling**: registration stores trimmed lowercase email addresses, and login trims and lowercases email input before lookup.
 - **Refund reservations**: a request reserves its requested quantity and amount. Partial approval releases only the unapproved amount and keeps the requested quantity reserved; rejection or eligible cancellation releases both. Approval does not execute a payment, and reservations remain consumed after provider-confirmed refunds to prevent duplicate refunds.
@@ -97,7 +99,7 @@ Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` before starting Expo. The exampl
 - **Marketplace sorting**: the default is newest; there is no popularity metric or “Popular” sort.
 
 Run the focused regression tests with `npm test` from `backend` and `apps/mobile`. They cover server authorization and state rules, address book and store setup rules, plus mobile API configuration and checkout confirmation.
-- **Push notifications, order tracking, seller payouts**: not implemented. Notifications in this release are in-app only.
+- **Push and email notifications, live courier tracking, seller payouts**: not implemented. Notifications in this release are in-app only.
 - **Token refresh on role change**: becoming a seller re-issues a token client-side already; consider a shorter-lived token + refresh flow for production.
 
 ## Tech choices (and why)

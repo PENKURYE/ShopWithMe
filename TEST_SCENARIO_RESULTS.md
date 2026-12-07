@@ -1,6 +1,35 @@
 # ShopWithMe: Test Scenario Results
 
-Run on 2026-11-30 against `ShopWithMe_test_scenarios.md`.
+First run on 2026-11-30 against `ShopWithMe_test_scenarios.md`. API scenarios rerun on 2026-12-08 for v1.4; the section below has those results. Everything after it is the original run.
+
+## v1.4 rerun (2026-12-08, API scenarios only)
+
+| Result | Count |
+|---|---|
+| PASS | 95 |
+| FAIL | 3 |
+| DECISION | 4 (unchanged: PROD-01, CART-08, CHK-07, CHK-12) |
+| N/A | 3 (IMG-06, REF-11, SEC-02) |
+
+**Now passing**
+- **ORD-10:** a Delivered item can't go back to Pending (409).
+- **ORD-11, ORD-12:** a buyer can cancel a Pending item and its stock returns. A Shipped item can't be cancelled by the buyer (409).
+- **CHK-11:** addresses can be created directly, with a phone number.
+
+**Changed rule**
+- **ORD-05:** an order-level update on a mixed-seller order now changes only the caller's own items. It used to return 403.
+
+**New race scenarios, 10 rounds each**
+- **ORD-13:** the buyer cancels while the seller ships. One wins, the other gets 409, and stock matches. The buyer won every round, so the seller-wins order was not seen here.
+- **ORD-14:** the same cancel sent twice returns stock once.
+- **ORD-15:** a cancel and a refund request together never both succeed. This first exposed a database deadlock that returned 500; it is fixed in `orderStatus.js`.
+
+**Still failing, not caused by v1.4**
+- **SUP-02:** returns 400 instead of 404. Access is still blocked.
+- **SEC-04:** flags `dangerouslySetInnerHTML` in `apps/web/pages/_document.js`. That is the fixed theme script from v1.3.6 and contains no user input.
+- **SEC-05:** login has no attempt limit (planned for v1.5).
+
+The script's seller setup was also updated, because store addresses have been required since v1.3.
 
 ## How it was run
 - **API scenarios (sections 1 to 10 and 13):** `backend/scenarios/run-scenarios.js` calls the real API on a second backend (port 4100). That backend is connected to a separate `shopwithme_test` database on PostgreSQL 19, so no test data reaches the dev database. The runner refuses to start unless it is connected to `shopwithme_test`. A few scenarios write directly to the test database to set up conditions: an expired warranty, backdated products, and stock checks.

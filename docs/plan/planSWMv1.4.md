@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement the build tasks one by one. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Design approved by the owner on 2026-12-08, including the six choices at the end of the design. Build tasks added; no code has been written yet.
+**Status:** Design approved by the owner on 2026-12-08, including the six choices at the end of the design. All tasks are built on `v1.4-order-delivery`. Still open: the owner's Expo Go checks (Task 5 Step 3, Task 6 Step 5) and merge approval.
 
 **Goal:** A seller can get an order to the buyer, and both can see what is happening to it, on web and mobile.
 
@@ -299,20 +299,20 @@ Phone becomes required in the server and both apps together, so **v1.4 is merged
 - `POST /orders/checkout` accepts `{ addressId, phone? }` or `{ shippingAddress }`
 - Each item from `GET /orders/sales` has `order.address: { line1, line2, city, state, country, zip, phone }`
 
-- [ ] **Step 1: Write the failing tests.** Copy the `loadWithMocks` / `response` pattern from `current-findings.test.js`.
+- [x] **Step 1: Write the failing tests.** Copy the `loadWithMocks` / `response` pattern from `current-findings.test.js`.
   - `address validation requires a valid phone`: missing and `'abc'` return `field === 'phone'`; `' 012 345 678 '` returns `'012 345 678'`.
   - `checkout asks for a phone when the saved address has none`: 400, `body.field === 'phone'`, and no transaction runs.
   - `checkout fills in only a missing phone`: with no saved phone, the address gets the new one. With a saved phone, the sent one is ignored.
   - `checkout alerts each seller once`: three items from two sellers create exactly two notifications, both with `type 'NEW_ORDER'`, `resourceType 'sale'` and `resourceId` set to the order id.
   - `sales include the delivery address without its label`: check the Prisma `select` has `phone: true` and no `label`.
-- [ ] **Step 2:** Run `npm --prefix backend test`. The new tests fail.
-- [ ] **Step 3: Add the columns.** Stop the backend dev server first, because Windows locks the Prisma client. From `backend/`, run `npx prisma migrate dev --name order_delivery`. The SQL must contain only three `ADD COLUMN` changes. If Prisma offers to reset the database, stop and ask the owner.
-- [ ] **Step 4: Implement.**
+- [x] **Step 2:** Run `npm --prefix backend test`. The new tests fail.
+- [x] **Step 3: Add the columns.** Stop the backend dev server first, because Windows locks the Prisma client. From `backend/`, run `npx prisma migrate dev --name order_delivery`. The SQL must contain only three `ADD COLUMN` changes. If Prisma offers to reset the database, stop and ask the owner.
+- [x] **Step 4: Implement.**
   - Add `phone` to both address field lists (`addressFields` and `myAddresses`).
   - Save a checkout phone inside the checkout transaction, using `updateMany` with `phone: null` in its `where`.
   - Create alerts with `notify` in the same transaction. Title: `New order`. Body: the seller's item titles and quantities, such as `Shirt × 1, Hat × 2`.
-- [ ] **Step 5:** Add a phone to the existing address test data. `npm --prefix backend test` passes.
-- [ ] **Step 6: Commit:** `feat(api): delivery phone, seller delivery details and new order alerts`
+- [x] **Step 5:** Add a phone to the existing address test data. `npm --prefix backend test` passes.
+- [x] **Step 6: Commit:** `feat(api): delivery phone, seller delivery details and new order alerts`
 
 ### Task 2: Order rules, tracking and cancelling
 
@@ -339,7 +339,7 @@ Phone becomes required in the server and both apps together, so **v1.4 is merged
 - `cancelOrderItem(itemId)` → `PATCH /orders/items/:id/cancel`
 
 **How `changeItemStatus` works, in this order:**
-1. Lock the order: `SELECT id FROM "Order" WHERE id = … FOR UPDATE`, using `tx.$queryRaw` with a parameter.
+1. Lock the order: `SELECT id FROM "Order" WHERE id = … FOR NO KEY UPDATE`, using `tx.$queryRaw` with a parameter.
 2. Read the items matching `orderId` and `where`, with their product and the order's `buyerId`. No items: 404.
 3. Keep the items allowed to move to `status` for this actor. None left: 409.
 4. Update each one with `updateMany`, where `status` is still the status just read. For `CANCELLED`, also require `refundReservedQuantity: 0`. If nothing was updated, throw a 409, which undoes everything. For a refund, the message is `This item has a refund request. Resolve the refund first.`
@@ -357,7 +357,7 @@ Phone becomes required in the server and both apps together, so **v1.4 is merged
 
 The body lists the item titles. A shipped alert adds `Courier: …` and `Tracking: …` when given. `resourceId` is the order id. Paid sends no alert.
 
-- [ ] **Step 1: Write the failing tests** in `order-delivery.test.js`.
+- [x] **Step 1: Write the failing tests** in `order-delivery.test.js`.
   - `only the approved status changes are allowed`: loop through all 5 × 5 pairs for both actors and compare with `TRANSITIONS`. Rejected pairs return 409 and write nothing.
   - `shipping changes only the caller's ready items`: Seller A has Pending, Paid and Cancelled items, and Seller B has one Pending. Only A's first two become Shipped, with the same courier and tracking number. The buyer gets one alert.
   - `cancelling returns stock once`: the second cancel returns 409 and stock goes up only once. A product that doesn't track stock is unchanged.
@@ -368,11 +368,11 @@ The body lists the item titles. A shipped alert adds `Courier: …` and `Trackin
   - `shipment text is trimmed and limited`: 81-character courier and 121-character tracking number return 400 with the field name.
   - `cancelled items cannot be refunded or claimed under warranty`: the refund `updateMany` has `status: { not: 'CANCELLED' }`, the claim returns 409, and the warranty list leaves them out.
   - `the order route does not accept CANCELLED or PENDING`: 400.
-- [ ] **Step 2:** Run `npm --prefix backend test`. The new tests fail.
-- [ ] **Step 3: Implement.** The routes only check input, find the order and call `changeItemStatus`. Put `where: { sellerId }` or `where: { id, order: { buyerId } }` in the query itself, so someone else's items are never loaded.
-- [ ] **Step 4: Update two old tests** in `current-findings.test.js`. The mixed-seller order test now expects only the caller's items to change instead of a 403. The per-item test's mock gets `$queryRaw`, `updateMany`, `auditEvent` and `notification`.
-- [ ] **Step 5:** `npm --prefix backend test` passes.
-- [ ] **Step 6: Commit:** `feat(api): order status rules, tracking and buyer cancellation`
+- [x] **Step 2:** Run `npm --prefix backend test`. The new tests fail.
+- [x] **Step 3: Implement.** The routes only check input, find the order and call `changeItemStatus`. Put `where: { sellerId }` or `where: { id, order: { buyerId } }` in the query itself, so someone else's items are never loaded.
+- [x] **Step 4: Update two old tests** in `current-findings.test.js`. The mixed-seller order test now expects only the caller's items to change instead of a 403. The per-item test's mock gets `$queryRaw`, `updateMany`, `auditEvent` and `notification`.
+- [x] **Step 5:** `npm --prefix backend test` passes.
+- [x] **Step 6: Commit:** `feat(api): order status rules, tracking and buyer cancellation`
 
 ### Task 3: Shared order helpers and wording
 
@@ -386,15 +386,15 @@ The body lists the item titles. A shipped alert adds `Courier: …` and `Trackin
 - `activeTotal(items)` → number, leaving out cancelled items
 - `formatAddress(address)` → one line: line1, line2, city, state, zip, country
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `the apps and the server use the same status rules`: `deepEqual` with `backend/src/utils/orderStatus.js`. That file must not load Prisma, so this test needs no database.
   - `groupSales uses only the seller's own item statuses`: parent order Pending and the seller's item Shipped gives `SHIPPED`.
   - `sellerActions`: Pending gives `['PAID', 'SHIPPED']`; Shipped + Cancelled gives `['DELIVERED']`; Pending + Shipped gives all three; Delivered gives `[]`.
   - `canCancel`: a buyer can cancel Pending but not Paid; a seller can cancel Shipped; nobody can with a refund reserved.
   - `activeTotal`: 12.00 × 1, 9.00 × 2 and a cancelled 8.00 gives 30. All cancelled gives 0.
   - `every v1.4 key has a Khmer translation`: the new keys below exist in `km.js`.
-- [ ] **Step 2:** Run `npm --prefix apps/mobile test`. The new tests fail.
-- [ ] **Step 3: Implement,** and add these keys in English and Khmer:
+- [x] **Step 2:** Run `npm --prefix apps/mobile test`. The new tests fail.
+- [x] **Step 3: Implement,** and add these keys in English and Khmer:
 
 | Key | English |
 |---|---|
@@ -418,8 +418,8 @@ The body lists the item titles. A shipped alert adds `Courier: …` and `Trackin
 | `delivery.updateError` | Could not update this order. |
 
   Change `notifications.caughtUpHint` and `notifications.caughtUpHintShort` to mention order updates too.
-- [ ] **Step 4:** `npm --prefix apps/mobile test` passes.
-- [ ] **Step 5: Commit:** `feat(shared): order helpers and delivery wording`
+- [x] **Step 4:** `npm --prefix apps/mobile test` passes.
+- [x] **Step 5: Commit:** `feat(shared): order helpers and delivery wording`
 
 ---
 
@@ -431,16 +431,16 @@ The body lists the item titles. A shipped alert adds `Courier: …` and `Trackin
 
 **Uses:** the Task 2 API client methods and the Task 3 helpers.
 
-- [ ] **Step 1: Address forms.** Add a required phone field (`type="tel"`, `autoComplete="tel"`, max 20) to Profile and to the new address form in Cart. In Cart, choosing a saved address with no phone shows `cart.phoneNeeded` and a required phone field, sent as `{ addressId, phone }`. Clear that field when the buyer picks another address.
-- [ ] **Step 2: Seller order cards,** following the sketch in the design. The Ship form opens inside the card, not in a pop-up. Edit tracking uses the same form, filled in, while items are Shipped. Cancel uses `window.confirm`, like Profile. Disable a card's buttons while it is saving, and after every success or 409 reload the list with `api.mySales()`.
-- [ ] **Step 3: Sales page.** `pages/seller/orders.js` uses the new cards. `SellerOrdersTable` is then used only by Sales, so remove its status menu, its `changeStatus` function and the `salesMode` option, and show the status as text.
-- [ ] **Step 4: Buyer orders.** Show each item's status, courier and tracking number, a Cancel item button when `canCancel(item, 'buyer')`, and `activeTotal` as the total. Reload after cancelling.
-- [ ] **Step 5: Alert links.** In `notifications.js`, `order` opens `/orders` and `sale` opens `/seller/orders`.
-- [ ] **Step 6: Check.** `npm --prefix apps/web run build` passes. In the browser, run the design's "By hand" steps 1 to 5 at desktop and phone width, plus:
+- [x] **Step 1: Address forms.** Add a required phone field (`type="tel"`, `autoComplete="tel"`, max 20) to Profile and to the new address form in Cart. In Cart, choosing a saved address with no phone shows `cart.phoneNeeded` and a required phone field, sent as `{ addressId, phone }`. Clear that field when the buyer picks another address.
+- [x] **Step 2: Seller order cards,** following the sketch in the design. The Ship form opens inside the card, not in a pop-up. Edit tracking uses the same form, filled in, while items are Shipped. Cancel uses `window.confirm`, like Profile. Disable a card's buttons while it is saving, and after every success or 409 reload the list with `api.mySales()`.
+- [x] **Step 3: Sales page.** `pages/seller/orders.js` uses the new cards. `SellerOrdersTable` is then used only by Sales, so remove its status menu, its `changeStatus` function and the `salesMode` option, and show the status as text.
+- [x] **Step 4: Buyer orders.** Show each item's status, courier and tracking number, a Cancel item button when `canCancel(item, 'buyer')`, and `activeTotal` as the total. Reload after cancelling.
+- [x] **Step 5: Alert links.** In `notifications.js`, `order` opens `/orders` and `sale` opens `/seller/orders`.
+- [x] **Step 6: Check.** `npm --prefix apps/web run build` passes. In the browser, run the design's "By hand" steps 1 to 5 at desktop and phone width, plus:
   - an old address with no phone at checkout
   - the same order open in two tabs: cancel in one, then ship in the other, which shows the error and reloads
   - no console errors
-- [ ] **Step 7: Commit:** `feat(web): order delivery, tracking and cancellation`
+- [x] **Step 7: Commit:** `feat(web): order delivery, tracking and cancellation`
 
 ---
 
@@ -450,10 +450,10 @@ The body lists the item titles. A shipped alert adds `Courier: …` and `Trackin
 
 **Files:** Modify `ProfileScreen.js`, `CartScreen.js`, `OrdersScreen.js` in `apps/mobile/src/screens`.
 
-- [ ] **Step 1: Address forms.** Same behaviour as Task 4 Step 1, with `keyboardType="phone-pad"`.
-- [ ] **Step 2: Orders.** Same item details, cancel rule and total as web, using `GlassCard`, `StatusPill`, `Button` and `Notice`. Cancel asks with `Alert.alert`. Tracking text is `selectable`. Add loading and error messages, and show the empty message only after a successful load.
+- [x] **Step 1: Address forms.** Same behaviour as Task 4 Step 1, with `keyboardType="phone-pad"`.
+- [x] **Step 2: Orders.** Same item details, cancel rule and total as web, using `GlassCard`, `StatusPill`, `Button` and `Notice`. Cancel asks with `Alert.alert`. Tracking text is `selectable`. Add loading and error messages, and show the empty message only after a successful load.
 - [ ] **Step 3: Check in Expo Go:** order with a new address, order with an old address that has no phone, cancel an item, and view an order with tracking.
-- [ ] **Step 4: Commit:** `feat(mobile): buyer delivery phone, tracking and cancellation`
+- [x] **Step 4: Commit:** `feat(mobile): buyer delivery phone, tracking and cancellation`
 
 ### Task 6: Mobile seller screens and alerts
 
@@ -463,16 +463,16 @@ The body lists the item titles. A shipped alert adds `Courier: …` and `Trackin
 - `notificationTarget(notification, mode = 'buyer')`
 - `useUnreadCount()` → `{ unreadCount, refreshUnread }`, moved out of `BuyerTabs` so both tab bars use it
 
-- [ ] **Step 1: Write the failing test** `notificationTarget opens only screens that exist in the current mode`:
+- [x] **Step 1: Write the failing test** `notificationTarget opens only screens that exist in the current mode`:
   - `order` in buyer mode: `{ screen: 'Orders' }`
   - `sale` in seller mode: `{ screen: 'Sales' }`
   - `sale` in buyer mode: `null`
   - `order`, `refundRequest`, `warrantyClaim` and `supportTicket` in seller mode: `null`
-- [ ] **Step 2:** Implement it, pass `mode` from `useAuth()` in `NotificationsScreen`, and run `npm --prefix apps/mobile test` until it passes.
-- [ ] **Step 3: Sales.** Same cards, actions and reload rule as web, with the Ship form inside the card. The keyboard must not cover the form. Add loading and error messages.
-- [ ] **Step 4: Notifications tab** in seller mode, before Profile, with the same icon and badge as buyer mode.
+- [x] **Step 2:** Implement it, pass `mode` from `useAuth()` in `NotificationsScreen`, and run `npm --prefix apps/mobile test` until it passes.
+- [x] **Step 3: Sales.** Same cards, actions and reload rule as web, with the Ship form inside the card. The keyboard must not cover the form. Add loading and error messages.
+- [x] **Step 4: Notifications tab** in seller mode, before Profile, with the same icon and badge as buyer mode.
 - [ ] **Step 5: Check in Expo Go,** in English and Khmer, light and dark: get a new order alert, open it, ship with tracking, correct the tracking, mark delivered, and cancel an item. All five tab labels must fit in Khmer.
-- [ ] **Step 6: Commit:** `feat(mobile): seller order updates and notifications`
+- [x] **Step 6: Commit:** `feat(mobile): seller order updates and notifications`
 
 ---
 
@@ -482,7 +482,7 @@ The body lists the item titles. A shipped alert adds `Courier: …` and `Trackin
 
 **Files:** Modify `backend/scenarios/run-scenarios.js`, `TEST_SCENARIO_RESULTS.md`, `README.md`.
 
-- [ ] **Step 1: Update scenarios.**
+- [x] **Step 1: Update scenarios.**
   - Add a phone to the shared `addr`.
   - ORD-05: an order-level update on a mixed order changes only the caller's items.
   - ORD-08: use a fresh order, because a Delivered item can no longer be cancelled.
@@ -490,12 +490,12 @@ The body lists the item titles. A shipped alert adds `Courier: …` and `Trackin
   - ORD-11: the buyer cancels a Pending item and stock returns.
   - ORD-12: the buyer can't cancel a Shipped item: 409.
   - Check the other sections for status changes that skip a step, and fix them the same way.
-- [ ] **Step 2: Add race scenarios,** 10 rounds each with `Promise.all`, like REF-13:
+- [x] **Step 2: Add race scenarios,** 10 rounds each with `Promise.all`, like REF-13:
   - ORD-13, buyer cancels while the seller ships: exactly one 200, and stock matches the winner.
   - ORD-14, the same cancel sent twice: one 200, one 409, and stock returns once.
   - ORD-15, cancel and refund request together: never both a Cancelled item and an active refund.
-- [ ] **Step 3: Run them** on the separate `shopwithme_test` database, after applying the migration there with `npx prisma migrate deploy`. Follow the steps at the top of `TEST_SCENARIO_RESULTS.md`. Never use the dev database. Record the real results, including any failures.
-- [ ] **Step 4: Update the README:** delivery phone, order rules, tracking, cancellation, order alerts and the new migration. Describe the missing-phone exception to the address rule. Remove the outdated lines about no mobile support screens, no address phone, no order tracking and mixed-seller rejection.
-- [ ] **Step 5: Final check.** `npm --prefix backend test`, `npm --prefix apps/mobile test` and `npm --prefix apps/web run build` all pass.
-- [ ] **Step 6: Commit:** `docs: v1.4 order delivery and scenario results`
+- [x] **Step 3: Run them** on the separate `shopwithme_test` database, after applying the migration there with `npx prisma migrate deploy`. Follow the steps at the top of `TEST_SCENARIO_RESULTS.md`. Never use the dev database. Record the real results, including any failures.
+- [x] **Step 4: Update the README:** delivery phone, order rules, tracking, cancellation, order alerts and the new migration. Describe the missing-phone exception to the address rule. Remove the outdated lines about no mobile support screens, no address phone, no order tracking and mixed-seller rejection.
+- [x] **Step 5: Final check.** `npm --prefix backend test`, `npm --prefix apps/mobile test` and `npm --prefix apps/web run build` all pass.
+- [x] **Step 6: Commit:** `docs: v1.4 order delivery and scenario results`
 - [ ] **Step 7: Ask the owner** to try it and approve the merge into `master`.
