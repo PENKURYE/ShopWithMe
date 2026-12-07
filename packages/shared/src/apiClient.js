@@ -67,8 +67,10 @@ function createApiClient({ baseURL, getToken }) {
     archiveAddress: (id) => instance.delete(`/addresses/${id}`),
     myOrders: () => instance.get('/orders/mine'),
     mySales: () => instance.get('/orders/sales'),
-    updateOrderStatus: (id, status) => instance.put(`/orders/${id}/status`, { status }),
+    updateOrderStatus: (id, status, shipment) => instance.put(`/orders/${id}/status`, { status, ...shipment }),
     updateSaleStatus: (id, status) => instance.put(`/orders/sales/${id}/status`, { status }),
+    updateTracking: (orderId, shipment) => instance.put(`/orders/${orderId}/tracking`, shipment),
+    cancelOrderItem: (itemId) => instance.patch(`/orders/items/${itemId}/cancel`),
 
     // Warranties
     myWarranties: () => instance.get('/warranties/mine'),

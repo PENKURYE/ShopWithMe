@@ -152,3 +152,178 @@ test('sales include the delivery address without its label', async (t) => {
     select: { line1: true, line2: true, city: true, state: true, country: true, zip: true, phone: true },
   });
 });
+
+// --- Order status, tracking and cancelling ---
+
+const STATUSES = ['PENDING', 'PAID', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
+// Written out here on purpose: this is the approved rule table, not a copy of whatever the code says.
+const APPROVED = {
+  seller: ['PENDING>PAID', 'PENDING>SHIPPED', 'PENDING>CANCELLED', 'PAID>SHIPPED', 'PAID>CANCELLED', 'SHIPPED>DELIVERED', 'SHIPPED>CANCELLED'],
+  buyer: ['PENDING>CANCELLED'],
+};
+const sellerA = { user: { id: 'seller-a' } };
+
+// items: [id, sellerId, status, extra]
+function orderDb(...items) {
+  return fakeDb({
+    order: [{ id: 'order-1', buyerId: 'buyer-1', status: 'PENDING' }],
+    product: items.map(([id, sellerId, , extra]) => product(`p-${id}`, sellerId, { title: id, trackInventory: extra?.trackInventory ?? true })),
+    orderItem: items.map(([id, sellerId, status, extra]) => ({
+      id, sellerId, status, orderId: 'order-1', productId: `p-${id}`, quantity: 2, refundReservedQuantity: extra?.reserved ?? 0, courier: null, trackingNumber: null,
+    })),
+  });
+}
+const statuses = (db) => Object.fromEntries(db.store.orderItem.map((item) => [item.id, item.status]));
+const stockOf = (db, id) => db.store.product.find((p) => p.id === `p-${id}`).stock;
+const controller = (t, db) => load(t, 'controllers/orderController.js', db);
+
+test('only the approved status changes are allowed', async (t) => {
+  const { changeItemStatus } = require('../src/utils/orderStatus');
+  for (const actor of ['seller', 'buyer']) {
+    for (const from of STATUSES) {
+      for (const to of STATUSES) {
+        const db = orderDb(['Shirt', 'seller-a', from]);
+        const before = structuredClone(db.store);
+        const change = db.$transaction((tx) => changeItemStatus(tx, { orderId: 'order-1', where: {}, actor, actorId: 'someone', status: to }));
+        if (APPROVED[actor].includes(`${from}>${to}`)) {
+          await change;
+          assert.equal(statuses(db).Shirt, to);
+          assert.equal(db.store.order[0].status, to);
+          assert.equal(db.store.auditEvent.length, 1);
+        } else {
+          await assert.rejects(change, { status: 409 }, `${actor} ${from}>${to}`);
+          assert.deepEqual(db.store, before);
+        }
+      }
+    }
+  }
+});
+
+test('shipping changes only the caller\'s ready items', async (t) => {
+  const db = orderDb(['Shirt', 'seller-a', 'PENDING'], ['Hat', 'seller-a', 'PAID'], ['Sock', 'seller-a', 'CANCELLED'], ['Mug', 'seller-b', 'PENDING']);
+  const res = await call(controller(t, db).updateOrderStatus, {
+    ...sellerA, params: { id: 'order-1' }, body: { status: 'SHIPPED', courier: ' J&T ', trackingNumber: '880' },
+  });
+  assert.equal(res.statusCode, 200);
+  assert.deepEqual(statuses(db), { Shirt: 'SHIPPED', Hat: 'SHIPPED', Sock: 'CANCELLED', Mug: 'PENDING' });
+  assert.deepEqual(db.store.orderItem.map((i) => [i.courier, i.trackingNumber]), [['J&T', '880'], ['J&T', '880'], [null, null], [null, null]]);
+  assert.equal(db.store.order[0].status, 'PENDING');
+  assert.equal(db.store.notification.length, 1);
+  const [alert] = db.store.notification;
+  assert.deepEqual([alert.recipientId, alert.type, alert.resourceType, alert.resourceId], ['buyer-1', 'ORDER_SHIPPED', 'order', 'order-1']);
+  assert.equal(alert.body, 'Shirt, Hat. Courier: J&T. Tracking: 880.');
+});
+
+test('a seller with no items in the order gets 404', async (t) => {
+  const db = orderDb(['Mug', 'seller-b', 'SHIPPED']);
+  const orders = controller(t, db);
+  const req = { ...sellerA, params: { id: 'order-1' } };
+  assert.equal((await call(orders.updateOrderStatus, { ...req, body: { status: 'DELIVERED' } })).statusCode, 404);
+  assert.equal((await call(orders.updateTracking, { ...req, body: { courier: 'X' } })).statusCode, 404);
+  assert.equal((await call(orders.updateSaleStatus, { ...sellerA, params: { id: 'Mug' }, body: { status: 'CANCELLED' } })).statusCode, 404);
+  assert.deepEqual(statuses(db), { Mug: 'SHIPPED' });
+});
+
+test('cancelling returns stock once', async (t) => {
+  const db = orderDb(['Shirt', 'seller-a', 'PENDING'], ['Ebook', 'seller-a', 'PENDING', { trackInventory: false }]);
+  const { updateSaleStatus } = controller(t, db);
+  const cancel = (id) => call(updateSaleStatus, { ...sellerA, params: { id }, body: { status: 'CANCELLED' } });
+  assert.equal((await cancel('Shirt')).body.item.status, 'CANCELLED');
+  assert.equal((await cancel('Shirt')).statusCode, 409);
+  assert.equal(stockOf(db, 'Shirt'), 12);
+  assert.equal((await cancel('Ebook')).statusCode, 200);
+  assert.equal(stockOf(db, 'Ebook'), 10);
+  assert.deepEqual(db.store.notification.map((n) => [n.recipientId, n.type]), [['buyer-1', 'ORDER_ITEM_CANCELLED'], ['buyer-1', 'ORDER_ITEM_CANCELLED']]);
+});
+
+test('a lost race changes nothing', async (t) => {
+  const db = orderDb(['Shirt', 'seller-a', 'PENDING']);
+  db.orderItem.updateMany = async () => ({ count: 0 });
+  const res = await call(controller(t, db).updateSaleStatus, { ...sellerA, params: { id: 'Shirt' }, body: { status: 'CANCELLED' } });
+  assert.equal(res.statusCode, 409);
+  assert.equal(stockOf(db, 'Shirt'), 10);
+  assert.equal(db.store.auditEvent.length + db.store.notification.length, 0);
+});
+
+test('an item with a refund request cannot be cancelled', async (t) => {
+  const db = orderDb(['Shirt', 'seller-a', 'PENDING', { reserved: 1 }]);
+  const orders = controller(t, db);
+  for (const res of [
+    await call(orders.updateSaleStatus, { ...sellerA, params: { id: 'Shirt' }, body: { status: 'CANCELLED' } }),
+    await call(orders.cancelOrderItem, { ...buyer, params: { id: 'Shirt' } }),
+  ]) {
+    assert.equal(res.statusCode, 409);
+    assert.equal(res.body.error, 'This item has a refund request. Resolve the refund first.');
+  }
+  assert.equal(stockOf(db, 'Shirt'), 10);
+});
+
+test('a buyer can cancel only their own pending item', async (t) => {
+  const db = orderDb(['Shirt', 'seller-a', 'PENDING'], ['Hat', 'seller-a', 'PAID']);
+  const { cancelOrderItem } = controller(t, db);
+  assert.equal((await call(cancelOrderItem, { user: { id: 'buyer-2' }, params: { id: 'Shirt' } })).statusCode, 404);
+  assert.equal((await call(cancelOrderItem, { ...buyer, params: { id: 'Hat' } })).statusCode, 409);
+  assert.deepEqual(statuses(db), { Shirt: 'PENDING', Hat: 'PAID' });
+  assert.equal((await call(cancelOrderItem, { ...buyer, params: { id: 'Shirt' } })).statusCode, 200);
+  assert.deepEqual(statuses(db), { Shirt: 'CANCELLED', Hat: 'PAID' });
+  assert.deepEqual(db.store.notification.map((n) => [n.recipientId, n.type, n.resourceType]), [['seller-a', 'SALE_ITEM_CANCELLED', 'sale']]);
+});
+
+test('tracking can be corrected only while shipped', async (t) => {
+  const db = orderDb(['Shirt', 'seller-a', 'SHIPPED'], ['Hat', 'seller-a', 'DELIVERED'], ['Mug', 'seller-b', 'SHIPPED']);
+  const { updateTracking } = controller(t, db);
+  const send = () => call(updateTracking, { ...sellerA, params: { id: 'order-1' }, body: { courier: '', trackingNumber: ' 881 ' } });
+  assert.equal((await send()).statusCode, 200);
+  assert.deepEqual(db.store.orderItem.map((i) => i.trackingNumber), ['881', null, null]);
+  assert.equal(db.store.notification.length, 0);
+  db.store.orderItem[0].status = 'DELIVERED';
+  assert.equal((await send()).statusCode, 409);
+});
+
+test('shipment text is trimmed and limited', () => {
+  const { parseShipment } = require('../src/utils/orderStatus');
+  assert.deepEqual(parseShipment({ courier: ' J&T ', trackingNumber: '  ' }), { data: { courier: 'J&T', trackingNumber: null } });
+  assert.deepEqual(parseShipment({}), { data: { courier: null, trackingNumber: null } });
+  assert.equal(parseShipment({ courier: 'x'.repeat(80), trackingNumber: 'x'.repeat(120) }).error, undefined);
+  assert.equal(parseShipment({ courier: 'x'.repeat(81) }).field, 'courier');
+  assert.equal(parseShipment({ trackingNumber: 'x'.repeat(121) }).field, 'trackingNumber');
+  assert.equal(parseShipment({ courier: 5 }).field, 'courier');
+});
+
+test('the order route does not accept CANCELLED or PENDING', async (t) => {
+  const db = orderDb(['Shirt', 'seller-a', 'PENDING']);
+  const { updateOrderStatus } = controller(t, db);
+  for (const status of ['CANCELLED', 'PENDING', 'UNKNOWN', undefined]) {
+    assert.equal((await call(updateOrderStatus, { ...sellerA, params: { id: 'order-1' }, body: { status } })).statusCode, 400);
+  }
+  const long = await call(updateOrderStatus, { ...sellerA, params: { id: 'order-1' }, body: { status: 'SHIPPED', courier: 'x'.repeat(81) } });
+  assert.equal(long.body.field, 'courier');
+  assert.equal(db.transactions, 0);
+});
+
+test('cancelled items cannot be refunded or claimed under warranty', async (t) => {
+  // Refund: the item is cancelled between the first check and the reservation.
+  let reservation;
+  const refunds = load(t, 'controllers/refundController.js', {
+    orderItem: { findFirst: async () => ({ id: 'Shirt', sellerId: 'seller-a', status: 'PENDING', quantity: 1, unitPrice: '10.00', order: { status: 'PENDING' }, product: { title: 'Shirt' } }) },
+    user: { findUnique: async () => ({ id: 'seller-a' }) },
+    $transaction: async (callback) => callback({ orderItem: { updateMany: async ({ where }) => { reservation = where; return { count: 0 }; } } }),
+  });
+  const refund = await call(refunds.requestRefund, {
+    ...buyer, body: { orderItemId: 'Shirt', quantity: 1, reason: 'OTHER', description: 'x', requestedResolution: 'REFUND', requestedAmount: '10.00' },
+  });
+  assert.equal(refund.statusCode, 409);
+  assert.deepEqual(reservation.status, { not: 'CANCELLED' });
+
+  let listWhere;
+  const warranties = load(t, 'controllers/warrantyController.js', {
+    warrantyEntitlement: {
+      findFirst: async () => ({ id: 'w1', expiresAt: new Date(Date.now() + 1e6), product: { title: 'Shirt' }, orderItem: { status: 'CANCELLED' } }),
+      findMany: async ({ where }) => { listWhere = where; return []; },
+    },
+    warrantyClaim: { findFirst: async () => { throw new Error('must stop before looking for claims'); } },
+  });
+  assert.equal((await call(warranties.submitClaim, { ...buyer, params: { entitlementId: 'w1' }, body: { problem: 'x' } })).statusCode, 409);
+  await call(warranties.listMyWarranties, buyer);
+  assert.deepEqual(listWhere, { buyerId: 'buyer-1', orderItem: { status: { not: 'CANCELLED' } } });
+});

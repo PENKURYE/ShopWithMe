@@ -24,7 +24,7 @@ const allowedClaimTransitions = {
 
 async function listMyWarranties(req, res) {
   const entitlements = await prisma.warrantyEntitlement.findMany({
-    where: { buyerId: req.user.id },
+    where: { buyerId: req.user.id, orderItem: { status: { not: 'CANCELLED' } } },
     include: {
       product: { select: { id: true, title: true, images: true } },
       orderItem: { include: { order: { select: { id: true, createdAt: true } } } },
@@ -107,9 +107,10 @@ async function submitClaim(req, res) {
 
   const entitlement = await prisma.warrantyEntitlement.findFirst({
     where: { id: req.params.entitlementId, buyerId: req.user.id },
-    include: { product: { select: { title: true } } },
+    include: { product: { select: { title: true } }, orderItem: { select: { status: true } } },
   });
   if (!entitlement) return res.status(404).json({ error: 'Warranty not found' });
+  if (entitlement.orderItem.status === 'CANCELLED') return res.status(409).json({ error: 'This item was cancelled, so it has no warranty' });
   if (entitlement.expiresAt < new Date()) return res.status(409).json({ error: 'This warranty has expired' });
   const openClaim = await prisma.warrantyClaim.findFirst({
     where: { entitlementId: entitlement.id, status: { in: activeClaimStatuses } },

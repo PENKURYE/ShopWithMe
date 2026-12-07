@@ -1,7 +1,7 @@
 const prisma = require('../config/prisma');
 const { validateShippingAddress, validatePhone } = require('../utils/addressValidation');
 const { notify } = require('../utils/moduleEvents');
-const orderStatusProgress = ['PENDING', 'PAID', 'SHIPPED', 'DELIVERED'];
+const { parseShipment, deriveOrderStatus, changeItemStatus } = require('../utils/orderStatus');
 
 // Buyer checkout: turns current cart into an order, snapshots prices, clears cart.
 async function checkout(req, res) {
@@ -223,100 +223,62 @@ async function mySales(req, res) {
   res.json({ items });
 }
 
+// Seller: move all of their own items in an order that are ready for the next step.
 async function updateOrderStatus(req, res) {
   const { status } = req.body;
-  if (!['PENDING', 'PAID', 'SHIPPED', 'DELIVERED', 'CANCELLED'].includes(status)) {
+  if (!['PAID', 'SHIPPED', 'DELIVERED'].includes(status)) {
     return res.status(400).json({ error: 'Invalid order status' });
   }
-  const ownedItems = await prisma.orderItem.findMany({
-    where: { orderId: req.params.id },
-    select: { sellerId: true },
-  });
-  if (!ownedItems.length) return res.status(404).json({ error: 'Order not found' });
-  if (ownedItems.some((item) => item.sellerId !== req.user.id)) {
-    return res.status(403).json({ error: 'This order contains items from another seller' });
-  }
-  const order = await prisma.$transaction(async (tx) => {
-    const items = await tx.orderItem.findMany({
-      where: { orderId: req.params.id },
-      include: { product: true },
-    });
-    for (const item of items) {
-      if (!item.product.trackInventory) continue;
-      if (item.status !== 'CANCELLED' && status === 'CANCELLED') {
-        await tx.product.update({ where: { id: item.productId }, data: { stock: { increment: item.quantity } } });
-      } else if (item.status === 'CANCELLED' && status !== 'CANCELLED') {
-        const updatedStock = await tx.product.updateMany({
-          where: { id: item.productId, stock: { gte: item.quantity } },
-          data: { stock: { decrement: item.quantity } },
-        });
-        if (!updatedStock.count) {
-          const error = new Error(`Not enough stock to reopen ${item.product.title}`);
-          error.status = 409;
-          throw error;
-        }
-      }
-    }
-    await tx.orderItem.updateMany({ where: { orderId: req.params.id }, data: { status } });
-    return synchronizeOrderStatus(tx, req.params.id);
-  });
-  res.json({ order });
+  const { data: shipment, error, field } = parseShipment(req.body);
+  if (error) return res.status(400).json({ error, field });
+  const result = await prisma.$transaction((tx) => changeItemStatus(tx, {
+    orderId: req.params.id, where: { sellerId: req.user.id }, actor: 'seller', actorId: req.user.id, status, shipment,
+  }));
+  res.json(result);
 }
 
+// Seller: change one of their items (the apps use this to cancel).
 async function updateSaleStatus(req, res) {
   const { status } = req.body;
   if (!['PENDING', 'PAID', 'SHIPPED', 'DELIVERED', 'CANCELLED'].includes(status)) {
     return res.status(400).json({ error: 'Invalid order status' });
   }
-  const item = await prisma.orderItem.findFirst({
-    where: { id: req.params.id, sellerId: req.user.id },
-    include: { product: true },
-  });
+  const { data: shipment, error, field } = parseShipment(req.body);
+  if (error) return res.status(400).json({ error, field });
+  const where = { id: req.params.id, sellerId: req.user.id };
+  const item = await prisma.orderItem.findFirst({ where });
   if (!item) return res.status(404).json({ error: 'Sale not found' });
-  const updated = await prisma.$transaction(async (tx) => {
-    if (item.product.trackInventory && item.status !== 'CANCELLED' && status === 'CANCELLED') {
-      await tx.product.update({ where: { id: item.productId }, data: { stock: { increment: item.quantity } } });
-    } else if (item.product.trackInventory && item.status === 'CANCELLED' && status !== 'CANCELLED') {
-      const updatedStock = await tx.product.updateMany({
-        where: { id: item.productId, stock: { gte: item.quantity } },
-        data: { stock: { decrement: item.quantity } },
-      });
-      if (!updatedStock.count) {
-        const error = new Error(`Not enough stock to reopen ${item.product.title}`);
-        error.status = 409;
-        throw error;
-      }
-    }
-    const updatedItem = await tx.orderItem.update({
-      where: { id: item.id },
-      data: { status },
-    });
-    await synchronizeOrderStatus(tx, item.orderId);
-    return updatedItem;
-  });
-  res.json({ item: updated });
+  const { items } = await prisma.$transaction((tx) => changeItemStatus(tx, {
+    orderId: item.orderId, where, actor: 'seller', actorId: req.user.id, status, shipment,
+  }));
+  res.json({ item: items[0] });
 }
 
-async function synchronizeOrderStatus(tx, orderId) {
-  const items = await tx.orderItem.findMany({
-    where: { orderId },
-    select: { status: true },
-  });
-  const status = deriveOrderStatus(items.map((item) => item.status));
-  return tx.order.update({ where: { id: orderId }, data: { status } });
-}
-
-function deriveOrderStatus(statuses) {
-  const activeStatuses = statuses.filter((status) => status !== 'CANCELLED');
-  if (activeStatuses.length === 0) return 'CANCELLED';
-  if (activeStatuses.some((status) => !orderStatusProgress.includes(status))) {
-    throw new Error('An order item has an unsupported status');
+// Seller: correct the courier or tracking number after shipping. Doesn't alert the buyer again.
+async function updateTracking(req, res) {
+  const { data, error, field } = parseShipment(req.body);
+  if (error) return res.status(400).json({ error, field });
+  const where = { orderId: req.params.id, sellerId: req.user.id };
+  const changed = await prisma.orderItem.updateMany({ where: { ...where, status: 'SHIPPED' }, data });
+  if (!changed.count) {
+    return await prisma.orderItem.findFirst({ where })
+      ? res.status(409).json({ error: 'Tracking can only be changed while items are shipped' })
+      : res.status(404).json({ error: 'Order not found' });
   }
-  return activeStatuses.reduce((leastAdvanced, status) => (
-    orderStatusProgress.indexOf(status) < orderStatusProgress.indexOf(leastAdvanced)
-      ? status
-      : leastAdvanced
-  ));
+  res.json(data);
 }
 
-module.exports = { checkout, myAddresses, myOrders, mySales, updateOrderStatus, updateSaleStatus, deriveOrderStatus };
+// Buyer: cancel one of their own items while it is still pending.
+async function cancelOrderItem(req, res) {
+  const where = { id: req.params.id, order: { buyerId: req.user.id } };
+  const item = await prisma.orderItem.findFirst({ where });
+  if (!item) return res.status(404).json({ error: 'Order item not found' });
+  const { items } = await prisma.$transaction((tx) => changeItemStatus(tx, {
+    orderId: item.orderId, where, actor: 'buyer', actorId: req.user.id, status: 'CANCELLED',
+  }));
+  res.json({ item: items[0] });
+}
+
+module.exports = {
+  checkout, myAddresses, myOrders, mySales, updateOrderStatus, updateSaleStatus, updateTracking, cancelOrderItem, deriveOrderStatus,
+};
