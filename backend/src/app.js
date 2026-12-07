@@ -23,7 +23,7 @@ app.use(express.json());
 app.use('/uploads', (req, res, next) => {
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   next();
-}, express.static(uploadDirectory, { fallthrough: false, maxAge: '1d' }));
+}, express.static(uploadDirectory, { maxAge: '1d' }));
 
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 
@@ -43,7 +43,7 @@ app.use((req, res) => res.status(404).json({ error: 'Route not found' }));
 // Central error handler
 app.use((err, req, res, next) => {
   console.error(err);
-  const status = err.status || (err.code === 'LIMIT_FILE_SIZE' ? 413 : err.code ? 400 : 500);
+  const status = err.status || (err.code === 'LIMIT_FILE_SIZE' ? 413 : err.code && !err.syscall ? 400 : 500); // syscall: a file system or network failure, not bad input
   // Server-side and Prisma errors carry internal details (queries, file paths); keep those in the log only.
   const internal = status >= 500 || /^Prisma/.test(err.name || '');
   res.status(status).json({ error: internal ? 'Internal server error' : err.message || 'Internal server error' });
