@@ -499,4 +499,4 @@ The body lists the item titles. A shipped alert adds `Courier: …` and `Trackin
 - [x] **Step 4: Update the README:** delivery phone, order rules, tracking, cancellation, order alerts and the new migration. Describe the missing-phone exception to the address rule. Remove the outdated lines about no mobile support screens, no address phone, no order tracking and mixed-seller rejection.
 - [x] **Step 5: Final check.** `npm --prefix backend test`, `npm --prefix apps/mobile test` and `npm --prefix apps/web run build` all pass.
 - [x] **Step 6: Commit:** `docs: v1.4 order delivery and scenario results`
-- [ ] **Step 7: Ask the owner** to try it and approve the merge into `master`.
+- [x] **Step 7: Ask the owner** to try it and approve the merge into `master`.
