@@ -169,14 +169,18 @@ test('mixed-seller item updates preserve per-seller scope and aggregate the pare
     },
     $transaction: async (callback) => callback({
       orderItem: {
-        update: async ({ where, data }) => {
+        updateMany: async ({ where, data }) => {
           itemWrites.push(where.id);
-          const item = items.find((candidate) => candidate.id === where.id);
-          Object.assign(item, data);
-          return item;
+          Object.assign(items.find((candidate) => candidate.id === where.id), data);
+          return { count: 1 };
         },
-        findMany: async ({ where }) => items.filter((item) => item.orderId === where.orderId).map(({ status }) => ({ status })),
+        findMany: async ({ where }) => items
+          .filter((item) => item.orderId === where.orderId && (!where.sellerId || item.sellerId === where.sellerId))
+          .map((item) => ({ ...item, order: { buyerId: 'buyer-1' } })),
       },
+      $queryRaw: async () => [],
+      auditEvent: { create: async () => ({}) },
+      notification: { create: async () => ({}) },
       order: {
         update: async ({ where, data }) => {
           orderWrites.push({ id: where.id, ...data });
@@ -209,6 +213,7 @@ test('checkout saves inline addresses for the authenticated buyer and scopes sav
     city: 'Test City',
     country: 'Test Country',
     zip: '12345',
+    phone: '012 345 678',
   };
   const prisma = {
     cartItem: {
@@ -241,11 +246,12 @@ test('checkout saves inline addresses for the authenticated buyer and scopes sav
       cartItem: {
         deleteMany: async (args) => { clearedCart = args.where; },
       },
+      notification: { create: async () => ({}) },
     }),
   };
   const loaded = loadWithMocks('controllers/orderController.js', { 'config/prisma.js': prisma });
   t.after(loaded.restore);
-  const address = { line1: '1 Main Street', city: 'Test City', country: 'Test Country', zip: '12345' };
+  const address = { line1: '1 Main Street', city: 'Test City', country: 'Test Country', zip: '12345', phone: '012 345 678' };
   const res = response();
   await loaded.module.checkout({ user: { id: 'buyer-1' }, body: { shippingAddress: address } }, res);
   assert.equal(res.statusCode, 201);
@@ -290,21 +296,6 @@ test('saved address listing is scoped to the authenticated buyer', async (t) => 
   await loaded.module.myAddresses({ user: { id: 'buyer-1' } }, res);
   assert.deepEqual(query.where, { userId: 'buyer-1', archivedAt: null });
   assert.deepEqual(res.body.addresses, addresses);
-});
-
-test('order-level seller updates reject orders containing another seller item', async (t) => {
-  const prisma = {
-    orderItem: {
-      findMany: async () => [{ sellerId: 'seller-a' }, { sellerId: 'seller-b' }],
-    },
-    $transaction: async () => { throw new Error('transaction must not run'); },
-  };
-  const loaded = loadWithMocks('controllers/orderController.js', { 'config/prisma.js': prisma });
-  t.after(loaded.restore);
-
-  const res = response();
-  await loaded.module.updateOrderStatus({ params: { id: 'order-1' }, user: { id: 'seller-a' }, body: { status: 'SHIPPED' } }, res);
-  assert.equal(res.statusCode, 403);
 });
 
 test('order status is the least advanced non-cancelled item status', (t) => {

@@ -91,6 +91,7 @@ async function requestRefund(req, res) {
     const reservation = await tx.orderItem.updateMany({
       where: {
         id: item.id,
+        status: { not: 'CANCELLED' },
         refundReservedQuantity: { lte: item.quantity - parsedQuantity },
         refundReservedAmountMinor: { lte: lineAmountMinor * item.quantity - requestedAmountMinor },
       },
@@ -100,7 +101,7 @@ async function requestRefund(req, res) {
       },
     });
     if (!reservation.count) {
-      const error = new Error('This order item already has requests for some or all of its refundable quantity or amount');
+      const error = new Error('This order item was cancelled or already has requests for some or all of its refundable quantity or amount');
       error.status = 409;
       throw error;
     }

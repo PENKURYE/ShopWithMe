@@ -33,3 +33,12 @@ test('notificationTarget opens the matching screen inside the Profile tab, above
   assert.deepEqual(notificationTarget({ resourceType: 'warrantyClaim', resourceId: 'w1' }), { screen: 'Profile', params: { screen: 'Warranties', initial: false } });
   assert.equal(notificationTarget({ resourceType: 'other' }), null);
 });
+
+test('notificationTarget opens only screens that exist in the current mode', () => {
+  assert.deepEqual(notificationTarget({ resourceType: 'order' }), { screen: 'Orders' });
+  assert.deepEqual(notificationTarget({ resourceType: 'sale' }, 'seller'), { screen: 'Sales' });
+  assert.equal(notificationTarget({ resourceType: 'sale' }, 'buyer'), null);
+  for (const resourceType of ['order', 'refundRequest', 'warrantyClaim', 'supportTicket']) {
+    assert.equal(notificationTarget({ resourceType, resourceId: 'x' }, 'seller'), null);
+  }
+});

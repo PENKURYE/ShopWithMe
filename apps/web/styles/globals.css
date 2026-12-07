@@ -3110,19 +3110,109 @@ textarea:focus-visible {
   margin-top: 16px;
 }
 
-.order-item-row {
+.order-line {
   display: flex;
   align-items: flex-start;
-  justify-content: space-between;
   gap: 12px;
   color: var(--text-4c5878);
   font-size: 12px;
 }
 
-.order-item-row span:last-child {
+.order-line > strong {
+  min-width: 62px;
+  padding-top: 4px;
   color: var(--text-1b2c5d);
   font-weight: 650;
+  text-align: right;
   white-space: nowrap;
+}
+
+.order-line .order-status {
+  flex: none;
+}
+
+.order-line-copy {
+  display: grid;
+  min-width: 0;
+  flex: 1;
+  justify-items: start;
+  gap: 4px;
+  padding-top: 4px;
+  overflow-wrap: anywhere;
+}
+
+.order-line-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.order-line-links .order-refund-link {
+  margin-left: 0;
+}
+
+.order-line-links .order-refund-link,
+.order-line-action {
+  padding: 4px 0;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.order-line-action {
+  border: 0;
+  background: none;
+  color: var(--text-4c6de2);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.order-line-action.is-danger {
+  color: var(--text-96384a);
+}
+
+.order-line-action:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.order-tracking {
+  color: var(--text-77809a);
+  user-select: all;
+}
+
+.order-number {
+  color: var(--text-1b2c5d);
+  font-size: 13px;
+}
+
+.order-deliver-to {
+  margin-top: 16px;
+  color: var(--text-4c5878);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.order-deliver-to p {
+  margin: 0;
+}
+
+.order-deliver-to a {
+  color: var(--text-4c6de2);
+}
+
+.order-ship-form {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 .order-delivery-address {
@@ -4688,11 +4778,6 @@ textarea:focus-visible {
   color: var(--text-1b2646);
   font-size: 22px;
   letter-spacing: -0.6px;
-}
-
-.seller-order-status {
-  width: 140px;
-  min-width: 140px;
 }
 
 .seller-table-secondary {

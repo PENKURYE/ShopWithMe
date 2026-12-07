@@ -6,7 +6,7 @@ export default function SellerSalesPage() {
   const { t } = usePreferences();
   return (
     <SellerShell title={t('sellerSales.title')} description={t('sellerSales.subtitle')}>
-      <SellerOrdersTable salesMode />
+      <SellerOrdersTable />
     </SellerShell>
   );
 }

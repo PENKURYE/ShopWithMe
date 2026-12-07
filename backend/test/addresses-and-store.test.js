@@ -91,7 +91,7 @@ function fakeDb() {
   return db;
 }
 
-const homeAddress = (line1 = '1 Main St') => ({ label: 'Home', line1, city: 'Phnom Penh', country: 'Cambodia', zip: '12000' });
+const homeAddress = (line1 = '1 Main St') => ({ label: 'Home', line1, city: 'Phnom Penh', country: 'Cambodia', zip: '12000', phone: '012 345 678' });
 
 function loadAddressControllers(db) {
   const addresses = loadWithMocks('controllers/addressController.js', { 'config/prisma.js': db });

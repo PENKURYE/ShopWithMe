@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import { activeTotal, canCancel, formatAddress, hasRefundRequest } from '@shopwithme/shared';
+import OrderTracking from '../components/OrderTracking';
 import { api } from '../lib/api';
 import { useRequireAuth } from '../lib/useRequireAuth';
 import { usePreferences } from '../lib/PreferencesContext';
@@ -29,6 +31,8 @@ export default function OrdersPage() {
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
+  const [cancellingId, setCancellingId] = useState('');
+  const [cancelError, setCancelError] = useState({}); // { orderId, message }
   const orderPlaced = typeof router.query.placed === 'string'
     && orders.some((order) => order.id === router.query.placed);
 
@@ -48,6 +52,26 @@ export default function OrdersPage() {
       })
       .finally(() => setLoading(false));
   }, [user?.id]);
+
+  async function cancelItem(order, item) {
+    if (!window.confirm(t('delivery.cancelBuyerConfirm', { title: item.product?.title || t('orders.product') }))) return;
+    setCancellingId(item.id);
+    setCancelError({});
+    try {
+      await api.cancelOrderItem(item.id);
+    } catch (err) {
+      setCancelError({ orderId: order.id, message: err?.response?.data?.error || t('delivery.updateError') });
+    }
+    // Reload after a refusal too: the seller may have shipped the item meanwhile.
+    try {
+      const { data } = await api.myOrders();
+      setOrders(data.orders);
+    } catch (err) {
+      setLoadError(err?.response?.data?.error || t('orders.loadError'));
+    } finally {
+      setCancellingId('');
+    }
+  }
 
   if (!ready) {
     return <div className="commerce-page"><div className="utility-empty-state" role="status">{t('orders.loading')}</div></div>;
@@ -94,24 +118,36 @@ export default function OrdersPage() {
                 </div>
                 <div className="order-item-list">
                   {order.items.map((item) => (
-                    <div className="order-item-row" key={item.id}>
-                      <span>{item.product?.title || t('orders.product')} × {item.quantity}{item.sellerId && <Link className="order-refund-link" href={{ pathname: '/support', query: { compose: '1', sellerId: item.sellerId, orderId: order.id, productId: item.productId, subject: t('product.questionAbout', { title: item.product?.title || t('orders.yourOrder') }) } }}>{t('product.contactSeller')}</Link>}</span>
-                      <span className="order-item-price">${(Number(item.unitPrice) * item.quantity).toFixed(2)}{order.status !== 'CANCELLED' && item.status !== 'CANCELLED' && <Link className="order-refund-link" href={`/refunds?orderItem=${item.id}`}>{t('orders.requestRefund')}</Link>}</span>
+                    <div className="order-line" key={item.id}>
+                      <div className="order-line-copy">
+                        <span>{item.product?.title || t('orders.product')} × {item.quantity}</span>
+                        <OrderTracking item={item} />
+                        {hasRefundRequest(item) && <Link className="order-line-action" href="/refunds">{t('delivery.refundRequested')}</Link>}
+                        <span className="order-line-links">
+                          {item.sellerId && <Link className="order-refund-link" href={{ pathname: '/support', query: { compose: '1', sellerId: item.sellerId, orderId: order.id, productId: item.productId, subject: t('product.questionAbout', { title: item.product?.title || t('orders.yourOrder') }) } }}>{t('product.contactSeller')}</Link>}
+                          {item.status !== 'CANCELLED' && <Link className="order-refund-link" href={`/refunds?orderItem=${item.id}`}>{t('orders.requestRefund')}</Link>}
+                          {canCancel(item, 'buyer') && (
+                            <button type="button" className="order-line-action is-danger" disabled={Boolean(cancellingId)} onClick={() => cancelItem(order, item)}
+                              aria-label={`${t('delivery.cancelItem')}: ${item.product?.title || t('orders.product')}`}>{t('delivery.cancelItem')}</button>
+                          )}
+                        </span>
+                      </div>
+                      <span className={`order-status ${statusClass[item.status] || 'is-pending'}`}>{statusLabel(item.status)}</span>
+                      <strong>${(Number(item.unitPrice) * item.quantity).toFixed(2)}</strong>
                     </div>
                   ))}
                 </div>
+                {cancelError.orderId === order.id && <p className="commerce-error" role="alert">{cancelError.message}</p>}
                 {order.address && (
                   <p className="order-delivery-address">
                     {t('orders.deliveringTo', {
-                      address: [order.address.line1, order.address.line2, order.address.city, order.address.state, order.address.zip, order.address.country]
-                        .filter(Boolean)
-                        .join(', '),
+                      address: formatAddress(order.address),
                     })}
                   </p>
                 )}
                 <div className="order-card-bottom">
-                  <span>{t('orders.items', { count: order.items.reduce((quantity, item) => quantity + item.quantity, 0) })}</span>
-                  <strong>${Number(order.totalAmount).toFixed(2)}</strong>
+                  <span>{t('orders.items', { count: order.items.reduce((quantity, item) => (item.status === 'CANCELLED' ? quantity : quantity + item.quantity), 0) })}</span>
+                  <strong>${activeTotal(order.items).toFixed(2)}</strong>
                 </div>
               </article>
             ))}

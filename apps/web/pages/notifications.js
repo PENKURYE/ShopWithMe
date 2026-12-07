@@ -8,6 +8,8 @@ function destination(notification) {
   if (notification.resourceType === 'supportTicket') return `/support?ticket=${notification.resourceId}`;
   if (notification.resourceType === 'refundRequest') return '/refunds';
   if (notification.resourceType === 'warrantyClaim') return '/warranties';
+  if (notification.resourceType === 'order') return '/orders';
+  if (notification.resourceType === 'sale') return '/seller/orders';
   return '/notifications';
 }
 

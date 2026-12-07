@@ -132,6 +132,8 @@ model Address {
   state     String?
   country   String
   zip       String
+  // Required for new addresses; null only on rows saved before v1.4.
+  phone     String?
   isDefault Boolean @default(false)
   // Deleting an address archives it; archived rows stay so past orders keep their address.
   archivedAt DateTime?
@@ -168,6 +170,8 @@ model OrderItem {
   status                    String  @default("PENDING")
   refundReservedAmountMinor Int     @default(0)
   refundReservedQuantity    Int     @default(0)
+  courier                   String?
+  trackingNumber            String?
 
   warrantyEntitlement WarrantyEntitlement?
   refundRequests      RefundRequest[]

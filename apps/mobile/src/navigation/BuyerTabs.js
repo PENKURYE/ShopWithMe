@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import MarketplaceStack from './MarketplaceStack';
 import ProfileStack from './ProfileStack';
 import CartScreen from '../screens/CartScreen';
 import OrdersScreen from '../screens/OrdersScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
-import { api } from '../services/api';
+import { useUnreadCount } from './useUnreadCount';
 import { useTabOptions } from './navStyles';
 import { usePreferences } from '../context/PreferencesContext';
 
@@ -15,12 +15,7 @@ const TAB_ICONS = { Marketplace: 'marketplace', Cart: 'cart', Orders: 'orders', 
 export default function BuyerTabs() {
   const tabScreenOptions = useTabOptions(TAB_ICONS);
   const { t } = usePreferences();
-  const [unreadCount, setUnreadCount] = useState(0);
-  // shortcut: badge refreshes on tab/screen change only; add polling or push if users need live counts.
-  const refreshUnread = useCallback(() => {
-    api.myNotifications().then(({ data }) => setUnreadCount(data.unreadCount)).catch(() => {});
-  }, []);
-  useEffect(refreshUnread, [refreshUnread]);
+  const { unreadCount, refreshUnread } = useUnreadCount();
 
   return (
     <Tab.Navigator screenOptions={tabScreenOptions} screenListeners={{ state: refreshUnread }}>

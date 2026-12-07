@@ -71,9 +71,10 @@ function Field({ id, field, value, error, onChange }) {
   );
 }
 
-const emptyAddress = { label: 'Home', line1: '', line2: '', city: '', state: '', country: '', zip: '' };
+const emptyAddress = { label: 'Home', line1: '', line2: '', city: '', state: '', country: '', zip: '', phone: '' };
 const addressInputs = [
   { name: 'label', labelKey: 'address.labelShort', max: 160, autoComplete: 'off' },
+  { name: 'phone', labelKey: 'address.phone', max: 20, required: true, type: 'tel', autoComplete: 'tel' },
   { name: 'line1', labelKey: 'address.line1', max: 160, required: true, autoComplete: 'address-line1' },
   { name: 'line2', labelKey: 'address.line2', max: 160, autoComplete: 'address-line2' },
   { name: 'city', labelKey: 'address.city', max: 160, required: true, autoComplete: 'address-level2' },
@@ -171,6 +172,7 @@ function AddressBook() {
                   {address.isDefault && <span className="seller-status-badge seller-status--published">{t('profile.default')}</span>}
                 </strong>
                 <span>{[address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')}</span>
+                {address.phone && <span>{address.phone}</span>}
               </div>
               <div className="profile-address-actions">
                 <button type="button" className="seller-button seller-button--quiet" onClick={() => openForm(address)} disabled={busy}>{t('common.edit')}</button>

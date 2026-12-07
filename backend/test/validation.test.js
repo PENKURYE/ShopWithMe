@@ -8,7 +8,7 @@ const fullStore = {
 };
 
 test('address validation requires line1, city, country and zip, naming the field', () => {
-  const base = { line1: '1 Main St', city: 'Town', country: 'KH', zip: '12000' };
+  const base = { line1: '1 Main St', city: 'Town', country: 'KH', zip: '12000', phone: '012 345 678' };
   for (const field of ['line1', 'city', 'country', 'zip']) {
     const result = validateShippingAddress({ ...base, [field]: '  ' });
     assert.equal(result.field, field);
@@ -18,8 +18,8 @@ test('address validation requires line1, city, country and zip, naming the field
 });
 
 test('address validation trims, defaults the label, turns blank optionals into null and caps length', () => {
-  const { address } = validateShippingAddress({ line1: ' 1 Main St ', city: ' Town ', country: ' KH ', zip: ' 12000 ', line2: '   ', state: '', label: ' ' });
-  assert.deepEqual(address, { line1: '1 Main St', city: 'Town', country: 'KH', zip: '12000', line2: null, state: null, label: 'Home' });
+  const { address } = validateShippingAddress({ line1: ' 1 Main St ', city: ' Town ', country: ' KH ', zip: ' 12000 ', line2: '   ', state: '', label: ' ', phone: ' 012 345 678 ' });
+  assert.deepEqual(address, { line1: '1 Main St', city: 'Town', country: 'KH', zip: '12000', line2: null, state: null, label: 'Home', phone: '012 345 678' });
   const long = validateShippingAddress({ line1: 'x'.repeat(161), city: 'T', country: 'K', zip: '1' });
   assert.equal(long.field, 'line1');
   assert.match(long.error, /160 characters/);
