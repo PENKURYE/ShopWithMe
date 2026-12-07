@@ -881,7 +881,6 @@ module.exports = {
   'sellerApp.productsListed': "បានដាក់លក់ផលិតផល {count}",
   'sellerApp.priceStock': "${price} · ស្តុក៖ {stock}",
   'sellerApp.noProducts': "មិនទាន់មានផលិតផល — បន្ថែមផលិតផលដំបូងរបស់អ្នក!",
-  'sellerApp.buyer': "អ្នកទិញ៖ {name}",
   'sellerApp.noSales': "មិនទាន់មានការលក់ទេ។",
   'sellerApp.imageLibraryError': "មិនអាចបើកបណ្ណាល័យរូបភាពរបស់អ្នកបានទេ។",
   'sellerApp.requiredFields': "ត្រូវការចំណងជើង ការពិពណ៌នា និងតម្លៃ។",

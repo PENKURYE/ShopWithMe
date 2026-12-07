@@ -881,7 +881,6 @@ module.exports = {
   'sellerApp.productsListed': "{count} product(s) listed",
   'sellerApp.priceStock': "${price} · Stock: {stock}",
   'sellerApp.noProducts': "No products yet — add your first one!",
-  'sellerApp.buyer': "Buyer: {name}",
   'sellerApp.noSales': "No sales yet.",
   'sellerApp.imageLibraryError': "Could not open your image library.",
   'sellerApp.requiredFields': "Title, description and price are required.",

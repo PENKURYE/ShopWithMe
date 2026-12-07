@@ -2,6 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { api } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { notificationTarget } from '../services/orderSupport';
 import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
@@ -12,6 +13,7 @@ import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 export default function NotificationsScreen({ navigation }) {
   const { type, t } = usePreferences();
+  const { mode } = useAuth();
   const styles = useThemedStyles(createStyles);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -50,7 +52,7 @@ export default function NotificationsScreen({ navigation }) {
         setError(requestError?.response?.data?.error || t('notifications.markOneError'));
       }
     }
-    const target = notificationTarget(notification);
+    const target = notificationTarget(notification, mode);
     if (target) navigation.navigate(target.screen, target.params);
   }
 
