@@ -26,11 +26,31 @@ function createApiClient({ baseURL, getToken }) {
     return config;
   });
 
+  let sessionEnded = null;
+  instance.interceptors.response.use(undefined, async (error) => {
+    // Login answers 401 for a wrong password, which says nothing about a login already saved.
+    const rejected = error.response?.status === 401 && error.config?.url !== '/auth/login';
+    const sent = rejected && error.config?.headers?.Authorization;
+    // A late reply to a request sent before the login changed says nothing about the new login.
+    if (sent && sent === `Bearer ${await getToken()}`) await sessionEnded?.();
+    throw error;
+  });
+
   return {
+    // Calls handler when the server no longer accepts the saved login. Returns a function that removes it.
+    onSessionEnded: (handler) => {
+      sessionEnded = handler;
+      return () => { if (sessionEnded === handler) sessionEnded = null; };
+    },
+
     // Auth
     register: (data) => instance.post('/auth/register', data),
     login: (data) => instance.post('/auth/login', data),
     me: (config) => instance.get('/auth/me', config),
+    updateProfile: (data) => instance.put('/auth/me', data),
+    changePassword: (data) => instance.put('/auth/password', data),
+    forgotPassword: (email) => instance.post('/auth/forgot-password', { email }),
+    resetPassword: (data) => instance.post('/auth/reset-password', data),
 
     // Seller
     becomeSeller: (data) => instance.post('/sellers/become', data),

@@ -436,14 +436,14 @@ model PasswordReset {
 - API calls: `forgotPassword(email)`, `resetPassword({ email, code, password })`, `changePassword({ currentPassword, password })`, `updateProfile({ fullName, phone })`
 - `api.onSessionEnded(handler)` → a function that removes the handler. It is called when a reply is 401 **and** the request's token is still the saved one. The original error is still thrown.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `the apps and the server accept the same passwords`: compare with `validatePassword` for 7, 8, 72 and 73 letters, 24 and 25 Khmer characters, and 8 emoji.
   - `a 401 for the saved login ends the session`.
   - `a late 401 for an older login is ignored`: the saved token changes while the request is running.
   - `a wrong password at login doesn't end a session`: no token was sent.
   - `every v1.4.1 key has a Khmer translation`.
-- [ ] **Step 2:** Run `npm --prefix apps/mobile test`. The new tests fail.
-- [ ] **Step 3: Implement,** and add these keys in English and Khmer:
+- [x] **Step 2:** Run `npm --prefix apps/mobile test`. The new tests fail.
+- [x] **Step 3: Implement,** and add these keys in English and Khmer:
 
 | Key | English |
 |---|---|
@@ -474,8 +474,8 @@ model PasswordReset {
 | `profile.passwordError` | Could not change your password. |
 | `common.save` | Save |
 
-- [ ] **Step 4:** `npm --prefix apps/mobile test` passes.
-- [ ] **Step 5: Commit:** `feat(shared): account calls, ended logins and wording`
+- [x] **Step 4:** `npm --prefix apps/mobile test` passes.
+- [x] **Step 5: Commit:** `feat(shared): account calls, ended logins and wording`
 
 ### Task 5: Web
 
