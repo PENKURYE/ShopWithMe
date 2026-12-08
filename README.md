@@ -35,11 +35,11 @@ npm run dev                  # http://localhost:4000
 
 Requires a running PostgreSQL instance and an existing `shopwithme` database. For a local PostgreSQL server, set `DATABASE_URL` in `backend/.env` to `postgresql://postgres:<password>@localhost:5432/shopwithme?schema=public` (URL-encode special characters in the password), create the database, then run the migrations.
 
-The previous local SQLite schema and migration history are retained under `backend/prisma/sqlite`. To copy its data into a freshly migrated, empty PostgreSQL database, run `npm run prisma:generate:sqlite` and then `npm run migrate:sqlite-to-postgres` from `backend`. The copy is transactional, verifies table counts, refuses to write into a non-empty PostgreSQL database, and leaves the SQLite database unchanged.
+The previous local SQLite schema and migration history are retained under `backend/prisma/sqlite`. To copy its data into a freshly migrated, empty PostgreSQL database, run `npm run prisma:generate:sqlite` and then `npm run migrate:sqlite-to-postgres` from `backend`. The copy is transactional, verifies table counts, refuses to write into a non-empty PostgreSQL database, and leaves the SQLite database unchanged. The migrations add the category Other, which counts as data: delete that row before the copy, and run `npm run seed` afterwards.
 
 The additive `customer_care_modules` migration is included in both the PostgreSQL and SQLite migration tracks. Apply the migration for the database you actually run before using warranty, refund, or support endpoints; the normal PostgreSQL setup command above applies pending migrations.
 
-The additive `buyer_address_management` migration (`Address.archivedAt`, `Address.createdAt`) exists only in the PostgreSQL track; the retained SQLite track was not updated. The same is true of `order_delivery` (`Address.phone`, `OrderItem.courier`, `OrderItem.trackingNumber`) and `account_basics` (`User.tokenVersion`, `PasswordReset`).
+The additive `buyer_address_management` migration (`Address.archivedAt`, `Address.createdAt`) exists only in the PostgreSQL track; the retained SQLite track was not updated. The same is true of `order_delivery` (`Address.phone`, `OrderItem.courier`, `OrderItem.trackingNumber`) `account_basics` (`User.tokenVersion`, `PasswordReset`) and `browse_search` (`Product.priceAmount`, a number PostgreSQL calculates from `price`, and the category Other).
 
 **Email for password resets** is set in `backend/.env`:
 
@@ -81,7 +81,7 @@ Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` before starting Expo. The exampl
 ## Core features included
 
 - **Auth**: register/login, JWT-based sessions. People can reset a forgotten password with a 6-digit code sent by email, change their password, and edit their name and phone in Profile (web and mobile). Changing or resetting the password logs out every other device. New passwords need at least 8 characters; older, shorter ones still log in
-- **Marketplace**: browse/search products, product detail pages
+- **Marketplace**: browse every product 20 at a time, filter by category and price, sort, and search, on web and mobile. Search looks in the name, brand, description, category (English or Khmer) and store name, ignores capitals, and shows name matches first. On web, the page address holds the search, filters and sort, so links can be shared
 - **Cart**: add/update/remove items
 - **Checkout**: cart → order, with per-item seller snapshot (so sellers see only their own sales); the buyer's default address is preselected
 - **Address book**: buyers add, edit, set a default, and remove delivery addresses from their profile (web and mobile). Removing archives the address: it disappears from lists and checkout, and past orders keep it. Editing an address that an order already uses saves the change as a new address, so past orders are unchanged. Every address needs a phone number; an address saved before v1.4 without one gets it at checkout, saved to the same address, so earlier orders using it show the phone too. Up to 20 active addresses per buyer; the first one becomes the default
@@ -106,9 +106,11 @@ Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` before starting Expo. The exampl
 - **Email handling**: registration stores trimmed lowercase email addresses, and login trims and lowercases email input before lookup.
 - **Refund reservations**: a request reserves its requested quantity and amount. Partial approval releases only the unapproved amount and keeps the requested quantity reserved; rejection or eligible cancellation releases both. Approval does not execute a payment, and reservations remain consumed after provider-confirmed refunds to prevent duplicate refunds.
 - **Seller category counts**: counts include all listings (draft, published, and unpublished), as stated in the category view.
-- **Marketplace sorting**: the default is newest; there is no popularity metric or “Popular” sort.
+- **Marketplace sorting**: the default is newest, or best match with a search; there is no popularity metric or “Popular” sort.
+- **Product categories**: a product needs a category to be published; drafts don't. Products published before v1.4.5 without one stay on sale, and their stock can still be changed. To add a category, add it to `backend/prisma/seed.js` and run `npm run seed`. Give it a Khmer name in `packages/shared/src/i18n` (`CATEGORY_KEYS`, `en.js`, `km.js`) and in `KHMER_CATEGORIES` in `backend/src/utils/catalogQuery.js`.
+- **Search limits**: no spelling correction, synonyms or suggestions. It uses the first 100 characters and 8 words. Every search reads all products on sale; speeds with 10,000 products are in `TEST_SCENARIO_RESULTS.md`.
 
-Run the focused regression tests with `npm test` from `backend` and `apps/mobile`. They cover server authorization and state rules, address book and store setup rules, plus mobile API configuration and checkout confirmation.
+Run the focused regression tests with `npm test` from `backend`, `apps/web` and `apps/mobile`. They cover server authorization and state rules, address book and store setup rules, plus mobile API configuration and checkout confirmation.
 - **Push and email notifications, live courier tracking, seller payouts**: not implemented. Order and support notifications are in-app only; the only emails are for password resets and changes.
 - **Account gaps**: the email address can't be changed, and it isn't confirmed at sign-up, so someone who mistyped it can't reset their password.
 - **Limits on tries**: login, sign-up and code limits (`backend/src/middleware/limits.js`) are counted in memory, for one server, and reset when it restarts. Behind a proxy, Express must also be told to trust it (`trust proxy`), or every visitor counts as one connection.

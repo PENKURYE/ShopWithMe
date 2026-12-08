@@ -315,6 +315,72 @@ async function prod() {
     return check(r.data.items?.length === 10 && r.data.total === 25 && sr.data.items?.length === 10 && sr.data.total === 25,
       `public: ${r.data.items?.length} items total ${r.data.total}; seller: ${sr.data.items?.length} total ${sr.data.total}`);
   });
+  const search = (params) => api('GET', `/products?${new URLSearchParams(params)}`);
+  await row('PROD-13', 'Search places, capitals, word order, Khmer and %', 'each search finds its product only', async () => {
+    const s = await seller(); const tag = `Find${run}`;
+    const { storeName } = await db.sellerProfile.findUnique({ where: { userId: s.user.id } });
+    const toys = await db.category.findUnique({ where: { name: 'Toys' } });
+    await product(s, { title: `${tag} Red Shoe`, brand: 'Nike', categoryId: toys.id });
+    await product(s, { title: `${tag} ទូរស័ព្ទថ្មី` });
+    await product(s, { title: `${tag} 100% cotton` });
+    const wanted = {
+      [`${tag.toUpperCase()} NIKE red`]: 'Red Shoe', [`${tag} toys`]: 'Red Shoe', [`${tag} ប្រដាប់ក្មេងលេង`]: 'Red Shoe',
+      [`${tag} ទូរស័ព្ទ`]: 'ទូរស័ព្ទថ្មី', [`${tag} %`]: '100% cotton',
+    };
+    const wrong = [];
+    for (const [q, title] of Object.entries(wanted)) {
+      const { data } = await search({ q });
+      if (data.total !== 1 || !data.items[0].title.endsWith(title)) wrong.push(`${q}: ${data.total}`);
+    }
+    const store = await search({ q: storeName });
+    if (store.data.total !== 3) wrong.push(`store: ${store.data.total}`);
+    return check(!wrong.length, wrong.join('; ') || `${Object.keys(wanted).length + 1} searches correct`);
+  });
+  await row('PROD-14', 'Name match before a newer description match', 'name first', async () => {
+    const s = await seller(); const tag = `Rank${run}`;
+    await product(s, { title: `${tag} lamp` });
+    await product(s, { title: 'Shade', description: `fits ${tag} lamp` });
+    const { data } = await search({ q: `${tag} lamp` });
+    return check(data.items.map((x) => x.title).join('|') === `${tag} lamp|Shade`, data.items.map((x) => x.title).join(' | '));
+  });
+  await row('PROD-15', 'Prices sort and filter as numbers', '9, 25, 100; 25 in one range only', async () => {
+    const s = await seller(); const tag = `Cost${run}`;
+    for (const price of [100, 9, 25]) await product(s, { title: `${tag} ${price}`, price });
+    const prices = async (params) => (await search({ q: tag, sort: 'price-low', ...params })).data.items.map((x) => Number(x.price)).join();
+    const got = [await prices({}), await prices({ sort: 'price-high' }), await prices({ belowPrice: 25 }), await prices({ minPrice: 25, belowPrice: 100 })];
+    return check(got.join(' / ') === '9,25,100 / 100,25,9 / 9 / 25', got.join(' / '));
+  });
+  await row('PROD-16', 'Every page of a 45-product search', 'each product once, name matches first', async () => {
+    const s = await seller(); const tag = `Walk${run}`;
+    for (let i = 0; i < 45; i++) await product(s, i % 2 ? { title: `${tag} ${i}` } : { title: `Part ${i}`, description: `for ${tag}` });
+    const seen = []; const sizes = [];
+    for (let page = 1; page <= 4; page++) {
+      const { data } = await search({ q: tag, page });
+      sizes.push(data.items.length); seen.push(...data.items);
+    }
+    const names = seen.map((x) => x.title.startsWith(tag));
+    return check(sizes.join() === '20,20,5,0' && new Set(seen.map((x) => x.id)).size === 45 && names.lastIndexOf(true) === 21 && names.indexOf(false) === 22,
+      `pages ${sizes.join()}, ${new Set(seen.map((x) => x.id)).size} different products, ${names.lastIndexOf(true) + 1} name matches first`);
+  });
+  await row('PROD-17', 'Category counts match the list', 'count = total for each category', async () => {
+    const wrong = []; let checked = 0;
+    for (const filter of [{}, { q: `Cost${run}` }, { q: 'item', minPrice: 5, belowPrice: 25 }]) {
+      const { data } = await api('GET', `/products/categories?${new URLSearchParams(filter)}`);
+      for (const c of [...data.categories, { count: data.total }]) {
+        const { data: list } = await search({ ...filter, ...(c.name ? { category: c.name } : {}), pageSize: 1 });
+        checked++;
+        if (list.total !== c.count) wrong.push(`${c.name || 'all'} ${c.count} != ${list.total}`);
+      }
+    }
+    return check(!wrong.length, wrong.join('; ') || `${checked} counts equal`);
+  });
+  await row('PROD-18', 'Odd addresses', '200 for all', async () => {
+    const odd = ['q=a&q=b', 'page=1e300', 'page=-1', 'pageSize=abc', 'minPrice=abc', 'minPrice=1e999', 'belowPrice[]=5', 'q=%25', 'q[a]=b', 'q=%00', 'sort=toString', 'category=a&category=b', 'category=constructor', 'categoryId=x'];
+    const got = [];
+    for (const query of odd) for (const route of ['/products', '/products/categories']) got.push([`${route}?${query}`, (await api('GET', `${route}?${query}`)).status]);
+    const bad = got.filter(([, status]) => status !== 200);
+    return check(!bad.length, bad.map((x) => x.join(' ')).join('; ') || `${got.length} addresses returned 200`);
+  });
 }
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d4948445200000001000000010806000000' + '1f15c4890000000d49444154789c6300010000000500010d0a2db40000000049454e44ae426082', 'hex');

@@ -402,17 +402,17 @@ The server rule and both forms go in one commit. Otherwise publishing from the p
 
 **Files:** Modify `run-scenarios.js`, `TEST_SCENARIO_RESULTS.md`, `README.md`.
 
-- [ ] **Step 1: Scenarios,** on `shopwithme_test` after `npx prisma migrate deploy` there. Never use the dev database.
+- [x] **Step 1: Scenarios,** on `shopwithme_test` after `npx prisma migrate deploy` there. Never use the dev database.
   - PROD-13: capitals, word order, Khmer text, brand, store and category are all found, and `%` finds only a product with `%` in it.
   - PROD-14: a name match comes before a newer description match.
   - PROD-15: prices 9, 25 and 100 sort correctly, and 25 is in one range only.
   - PROD-16: going through every page of a 45-product search, with both kinds of match, shows each product once.
   - PROD-17: each category count equals the list's total for the same search and price.
   - PROD-18: the odd addresses in Review Focus 3 all return 200.
-- [ ] **Step 2: Speed.** Add products to the test database until 10,000 are on sale. Time a common word, a rare word, a Khmer word, a price sort, the last page and the counts, 20 times each. If the slowest typical time (median) is above 300 ms, add a `pg_trgm` index in a second migration and measure again. Remove the added products afterwards. Record the numbers either way.
-- [ ] **Step 3: Run all scenarios** and record the real results, including any failures.
-- [ ] **Step 4: Update the README:** browsing and search, the category rule, how to add a category, the new migration, and what search doesn't do.
-- [ ] **Step 5: Final check.** All three test suites, the web build and both mobile bundles pass.
-- [ ] **Step 6: Commit:** `docs: v1.4.5 browsing and search, with scenario results`
+- [x] **Step 2: Speed.** Add products to the test database until 10,000 are on sale. Time a common word, a rare word, a Khmer word, a price sort, the last page and the counts, 20 times each. If the slowest typical time (median) is above 300 ms, add a `pg_trgm` index in a second migration and measure again. Remove the added products afterwards. Record the numbers either way.
+- [x] **Step 3: Run all scenarios** and record the real results, including any failures.
+- [x] **Step 4: Update the README:** browsing and search, the category rule, how to add a category, the new migration, and what search doesn't do.
+- [x] **Step 5: Final check.** All three test suites, the web build and both mobile bundles pass.
+- [x] **Step 6: Commit:** `docs: v1.4.5 browsing and search, with scenario results`
 - [ ] **Step 7: One separate reviewer** checks the whole branch. Fix what matters, each with a failing test first where one is possible.
 - [ ] **Step 8: Ask the owner** to try it and approve the merge into `master`.

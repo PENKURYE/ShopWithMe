@@ -1,6 +1,43 @@
 # ShopWithMe: Test Scenario Results
 
-First run on 2026-11-30 against `ShopWithMe_test_scenarios.md`. API scenarios were rerun for v1.4 (2026-12-08) and v1.4.1 (2026-12-09), newest first below. Everything after those two sections is the original run.
+First run on 2026-11-30 against `ShopWithMe_test_scenarios.md`. API scenarios were rerun for v1.4 (2026-12-08), v1.4.1 (2026-12-09) and v1.4.5 (2026-12-09), newest first below. Everything after those three sections is the original run.
+
+## v1.4.5 rerun (2026-12-09, API scenarios only)
+
+| Result | Count |
+|---|---|
+| PASS | 109 |
+| FAIL | 2 (SUP-02, SEC-04: unchanged, see v1.4 below) |
+| DECISION | 4 (unchanged) |
+| N/A | 3 (unchanged) |
+
+**New scenarios**
+- **PROD-13:** capitals, word order, Khmer text, brand, store and category are all found, and `%` finds only a product with `%` in it.
+- **PROD-14:** a name match comes before a newer description match.
+- **PROD-15:** prices 9, 25 and 100 sort as numbers, and 25 is in one range only.
+- **PROD-16:** the pages of a 45-product search show each product once, with the 22 name matches first.
+- **PROD-17:** 24 category counts equal the list's total for the same search and price.
+- **PROD-18:** 28 odd addresses all return 200.
+
+**Speed with 10,000 products on sale** (20 requests each, on the development computer, including the API)
+
+| Request | Median | Slowest |
+|---|---|---|
+| First page, no search | 19 ms | 70 ms |
+| Common word | 36 ms | 39 ms |
+| Two words | 73 ms | 77 ms |
+| Rare word | 73 ms | 119 ms |
+| No match | 64 ms | 72 ms |
+| Khmer word | 108 ms | 117 ms |
+| Price sort | 13 ms | 14 ms |
+| Common word, price sort | 46 ms | 49 ms |
+| Last page | 71 ms | 88 ms |
+| Common word, last page | 32 ms | 40 ms |
+| Counts | 6 ms | 11 ms |
+| Counts, common word | 24 ms | 32 ms |
+| Worst case: 8 one-letter words | 599 ms | 1,329 ms |
+
+Every planned search is under the 300 ms limit, so no text index was added. The worst case is above it, but a `pg_trgm` index wouldn't help there, because it needs at least three letters. The added products were removed afterwards.
 
 ## v1.4.1 rerun (2026-12-09, API scenarios only)
 
