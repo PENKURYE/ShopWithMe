@@ -502,13 +502,13 @@ Each phase leaves the app working:
 - `watchPayment(api, orderId, onChange)` → `stop()`. Asks every 3 seconds, ends on `PAID`, `CANCELLED` or `PROBLEM`, and continues after a network error.
 - API calls `payOrder`, `paymentStatus`, `cancelOrder`
 
-- [ ] **Step 1: Write the failing tests** for the three functions: it stops after a final status and after `stop()`, never asks twice at once, and ignores an answer that arrives after `stop()`.
-- [ ] **Step 2: Checkout** has the KHQR and Card choice, KHQR first, and "Pay $45.00". It then goes to `payUrl`.
-- [ ] **Step 3: `/payment?order=…`** shows checking, received, declined, expired or a problem, with Try again, change method and Cancel order. The status is announced to screen readers.
-- [ ] **Step 4: Orders** shows "Waiting for payment", the time left, Pay now and Cancel order.
-- [ ] **Step 5: Add `PAYMENTS="test"`** to the owner's `backend/.env`, changing nothing else there.
-- [ ] **Step 6: Check in a browser** on the test database: pay, decline, try again, change method, Back from the payment page, refresh, expiry while waiting, and opening another buyer's order. Repeat in Khmer, dark mode and at phone width.
-- [ ] **Step 7:** Tests and build pass. **Commit:** `feat(web): pay by KHQR or card`
+- [x] **Step 1: Write the failing tests** for the three functions: it stops after a final status and after `stop()`, never asks twice at once, and ignores an answer that arrives after `stop()`.
+- [x] **Step 2: Checkout** has the KHQR and Card choice, KHQR first, and "Pay $45.00". It then goes to `payUrl`.
+- [x] **Step 3: `/payment?order=…`** shows checking, received, declined, expired or a problem, with Try again, change method and Cancel order. The status is announced to screen readers.
+- [x] **Step 4: Orders** shows "Waiting for payment", the time left, Pay now and Cancel order.
+- [x] **Step 5: Add `PAYMENTS="test"`** to the owner's `backend/.env`, changing nothing else there.
+- [x] **Step 6: Check in a browser** on the test database: pay, decline, try again, change method, Back from the payment page, refresh, expiry while waiting, and opening another buyer's order. Repeat in Khmer, dark mode and at phone width.
+- [x] **Step 7:** Tests and build pass. **Commit:** `feat(web): pay by KHQR or card`
 
 ### Task 5: Mobile checkout and payment result
 

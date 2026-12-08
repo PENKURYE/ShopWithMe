@@ -3134,6 +3134,62 @@ textarea:focus-visible {
   padding: 20px;
 }
 
+.payment-panel {
+  display: grid;
+  max-width: 460px;
+  gap: 14px;
+  margin: 0 auto;
+  padding: 26px;
+  text-align: center;
+}
+
+.payment-panel h1 {
+  margin: 0;
+  color: var(--text-121b3e);
+  font-size: 22px;
+}
+
+.payment-panel p {
+  margin: 6px 0 0;
+  color: var(--text-707a94);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.payment-panel .commerce-error {
+  color: var(--text-96384a);
+}
+
+.payment-panel .checkout-form {
+  text-align: left;
+}
+
+.payment-panel .order-line-action {
+  min-height: 43px;
+  font-size: 13px;
+  text-align: center;
+}
+
+.order-payment {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 14px;
+  margin-top: 12px;
+  color: var(--text-303b5b);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.order-payment > span {
+  margin-right: auto;
+}
+
+.order-payment .commerce-primary-button {
+  text-decoration: none;
+}
+
 .order-success-message {
   margin: 0 0 14px;
   padding: 12px 14px;

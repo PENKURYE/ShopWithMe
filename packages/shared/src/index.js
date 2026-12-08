@@ -4,6 +4,7 @@ module.exports = {
   ...require('./marketplace'),
   ...require('./catalog'),
   ...require('./orders'),
+  ...require('./payments'),
   ...require('./preferences'),
   ...require('./i18n'),
 };

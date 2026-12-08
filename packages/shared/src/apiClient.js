@@ -86,6 +86,9 @@ function createApiClient({ baseURL, getToken }) {
 
     // Orders
     checkout: (data) => instance.post('/orders/checkout', data),
+    payOrder: (id, data) => instance.post(`/orders/${id}/pay`, data),
+    paymentStatus: (id) => instance.get(`/orders/${id}/payment`),
+    cancelOrder: (id) => instance.post(`/orders/${id}/cancel`),
     myAddresses: () => instance.get('/orders/addresses'),
 
     // Buyer address book
