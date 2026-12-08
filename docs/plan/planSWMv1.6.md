@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement the build tasks one by one. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Design approved by the owner on 2026-12-09: approach A (ABA PayWay), sellers adding their own KHQR to receive payouts, and the seven choices at the end of the design. The owner wants the build to start in a new session, at Task 1, on the branch `v1.6-payments`. No code has been written.
+**Status:** Design approved by the owner on 2026-12-09: approach A (ABA PayWay), sellers adding their own KHQR to receive payouts, and the seven choices at the end of the design. The owner wants the build to start in a new session, at Task 1, on the branch `v1.6-payments`. Built in Tasks 1 to 10. Open: the Expo Go check and the PayWay sandbox.
 
 **Goal:** Buyers really pay, by card or KHQR. Refunds really send money back, and the owner knows what each seller is owed.
 
@@ -608,7 +608,7 @@ Each phase leaves the app working:
 
 **Files:** Modify `run-scenarios.js`, `TEST_SCENARIO_RESULTS.md`, `README.md`.
 
-- [ ] **Step 1: Scenarios** on `shopwithme_test`. The races run 10 rounds each.
+- [x] **Step 1: Scenarios** on `shopwithme_test`. The races run 10 rounds each.
   - PAY-01: pay, and the seller sees the order only then.
   - PAY-02: payment and expiry together. Either Paid with stock taken, or cancelled with stock returned and the money refunded.
   - PAY-03: payment and Cancel order together, with the same two outcomes.
@@ -623,10 +623,10 @@ Each phase leaves the app working:
   - OUT-01: the same payout recorded 5 times at once is saved once.
   - OUT-02: a refund and a payout at the same moment: the next payout is right.
   - OUT-03: admin routes and KHQR pictures refuse everyone else.
-- [ ] **Step 2: Run all scenarios** and record the real results, including any failures.
-- [ ] **Step 3: Security check** of the new routes: access, the payment page's header, secrets in logs and replies, and test mode in production.
-- [ ] **Step 4: Update the README:** payment settings, test mode, the owner account, how payouts and failed refunds work, the new migration, and what must be done before real payments.
-- [ ] **Step 5: Final check.** All three test suites, the web build and both mobile bundles pass.
-- [ ] **Step 6: Commit:** `docs: v1.6 payments, with scenario results`
+- [x] **Step 2: Run all scenarios** and record the real results, including any failures.
+- [x] **Step 3: Security check** of the new routes: access, the payment page's header, secrets in logs and replies, and test mode in production.
+- [x] **Step 4: Update the README:** payment settings, test mode, the owner account, how payouts and failed refunds work, the new migration, and what must be done before real payments.
+- [x] **Step 5: Final check.** All three test suites, the web build and both mobile bundles pass.
+- [x] **Step 6: Commit:** `docs: v1.6 payments, with scenario results`
 - [ ] **Step 7: One separate reviewer** checks the whole branch with the Review Focus above. Fix what matters, each with a failing test first where one is possible.
 - [ ] **Step 8: Ask the owner** to try it and approve the merge into `master`.

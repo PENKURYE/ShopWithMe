@@ -39,7 +39,7 @@ The previous local SQLite schema and migration history are retained under `backe
 
 The additive `customer_care_modules` migration is included in both the PostgreSQL and SQLite migration tracks. Apply the migration for the database you actually run before using warranty, refund, or support endpoints; the normal PostgreSQL setup command above applies pending migrations.
 
-The additive `buyer_address_management` migration (`Address.archivedAt`, `Address.createdAt`) exists only in the PostgreSQL track; the retained SQLite track was not updated. The same is true of `order_delivery` (`Address.phone`, `OrderItem.courier`, `OrderItem.trackingNumber`) `account_basics` (`User.tokenVersion`, `PasswordReset`) and `browse_search` (`Product.priceAmount`, a number PostgreSQL calculates from `price`, and the category Other).
+The additive `buyer_address_management` migration (`Address.archivedAt`, `Address.createdAt`) exists only in the PostgreSQL track; the retained SQLite track was not updated. The same is true of `order_delivery` (`Address.phone`, `OrderItem.courier`, `OrderItem.trackingNumber`) `account_basics` (`User.tokenVersion`, `PasswordReset`), `browse_search` (`Product.priceAmount`, a number PostgreSQL calculates from `price`, and the category Other) and `payments` (the payment, refund and payout tables).
 
 **Email for password resets** is set in `backend/.env`:
 
@@ -48,6 +48,24 @@ The additive `buyer_address_management` migration (`Address.archivedAt`, `Addres
 - Without `SMTP_URL`, "Forgot password?" says it is unavailable. Everything else works.
 
 `SIGNUP_LIMIT` (optional, default 20) is how many sign-up requests one connection can make per hour. The scenario runner needs it higher.
+
+**Payments** are set in `backend/.env`. Restart the backend after a change.
+
+| Setting | Meaning |
+|---|---|
+| `PAYMENTS="test"` | Shows a pretend payment page with Pay and Fail buttons. No money moves. Refused when `NODE_ENV=production`. |
+| `PAYMENTS="payway"` | Uses ABA PayWay. Needs `PAYWAY_URL`, `PAYWAY_MERCHANT_ID`, `PAYWAY_API_KEY` and `PAYWAY_REFUND_KEY` from ABA. `.env.example` explains each one. Never share or commit the keys. |
+| `PAYMENTS` empty | Buyers can't check out. |
+| `COMMISSION_PERCENT` | The shop's share of each sale, from 0 to 100 (default 0). It is saved on each item when it is paid, so a change affects only later orders. |
+| `API_PUBLIC_URL` | The backend's address on the internet, for PayWay's messages. Leave it empty on your own computer. The server then asks PayWay itself, at least once a minute. |
+
+**The owner account.** The owner pays sellers and solves failed refunds. Register normally, then run this from `backend`:
+
+```bash
+npm run make-admin -- you@example.com
+```
+
+Reload the website. **More → Owner payments** now appears.
 
 ### 2. Shared package
 
@@ -84,8 +102,11 @@ Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` before starting Expo. The exampl
 - **Marketplace**: browse every product 20 at a time, filter by category and price, sort, and search, on web and mobile. Search looks in the name, brand, description, category (English or Khmer) and store name, ignores capitals, and shows name matches first. On web, the page address holds the search, filters and sort, so links can be shared
 - **Cart**: add/update/remove items
 - **Checkout**: cart → order, with per-item seller snapshot (so sellers see only their own sales); the buyer's default address is preselected
+- **Payments**: buyers pay by KHQR or card, on web and mobile. Card details are typed on the payment company's page and never reach this server. Stock is reserved for 30 minutes. Then the order is cancelled, unless the money arrived. Sellers see an order only after it is paid. A buyer can have 3 unpaid orders at a time
+- **Refunds**: cancelling a paid item, or a seller approving a request for money, sends the money back. The request becomes Refunded only after the payment company confirms it
+- **Payouts**: sellers add their KHQR or bank account under Seller Center → Earnings, and see there what is waiting, ready and paid. An item is ready 7 days after it was marked delivered
 - **Address book**: buyers add, edit, set a default, and remove delivery addresses from their profile (web and mobile). Removing archives the address: it disappears from lists and checkout, and past orders keep it. Editing an address that an order already uses saves the change as a new address, so past orders are unchanged. Every address needs a phone number; an address saved before v1.4 without one gets it at checkout, saved to the same address, so earlier orders using it show the phone too. Up to 20 active addresses per buyer; the first one becomes the default
-- **Order delivery**: sellers see the delivery address and phone for their own orders, and mark their items paid, shipped (with optional courier and tracking number) or delivered, on web and mobile. Buyers see each item's status and tracking, and can cancel an item while it is pending
+- **Order delivery**: sellers see the delivery address and phone for their own orders, and mark their items paid, shipped (with optional courier and tracking number) or delivered, on web and mobile. Buyers see each item's status and tracking, and can cancel an item until it is shipped
 - **Order alerts**: in-app notifications for new orders, shipping, delivery and cancellations
 - **After-sales**: purchase-time warranty coverage snapshots, buyer warranty claims, refund requests/review, and linked seller conversations
 - **Customer service**: buyer/seller support tickets, messages, private attachments, internal notes, staff assignment, and in-app notifications
@@ -94,27 +115,51 @@ Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` before starting Expo. The exampl
 
 ## What's stubbed / left for you to build out
 
-- **Payments**: checkout creates an `Order` but doesn't call a payment processor. Refund requests can be reviewed and approved, but execution remains unavailable until checkout stores provider payment references and a payment adapter/webhook confirms refunds. A refund is never marked `REFUNDED` merely because a seller approved it.
+- **ABA PayWay has not been tried yet.** `backend/src/payments/payway.js` was written from ABA's public documents and tested against a local copy of their replies. Everything else was tested with the pretend company. See "Before real payments" below.
+- **Payments in one currency**: prices and payments are in US dollars.
 - **Address details**: country is free text (no list until launch markets are known). Address and store phones use a loose placeholder check (digits, spaces, `+`, `-`, parentheses; 7–20 characters) in `backend/src/utils/storeValidation.js`, to be replaced by a real phone library for international sales. Store logos remain URLs; there is no logo upload. Addresses entered inline at checkout are still saved to the buyer's address book without the 20-address limit.
 - **File storage**: product images are saved under `backend/uploads` (up to 10 images, 5 MB each, JPEG/PNG/WebP/GIF content checked); support evidence is kept separately under the ignored, authenticated `backend/private-uploads` directory. Product image upload is available on web and mobile. These local directories are suitable for development only; production should use persistent private object storage.
 - **Seller data migration**: the `seller_center` Prisma migration adds product SKU/brand/pricing/status/inventory fields, store contact/address fields, and per-seller order-item status.
 - **Reviews**: not available in the web/mobile UI or API. The legacy `Review` model remains in the schema, but product detail pages explicitly identify reviews as unavailable and the product API does not expose review data.
 - **Mobile support**: buyers have refund, warranty, support and notification screens in the mobile app. Sellers can update orders and read notifications there, but handle refunds, warranties, support and product editing on the web.
 - **Support staff scope**: store owners can access all of their store's tickets; active staff can access only tickets assigned to them. Only the owner can assign tickets or manage staff access. The store owner is a valid assignee.
-- **Order status**: items move Pending → Paid (optional) → Shipped → Delivered; the rules are in `backend/src/utils/orderStatus.js`. Sellers can cancel until delivery, buyers only while pending, and Delivered and Cancelled are final. Cancelling returns stock, and is refused while the item has an open or approved refund request. Shipping skips an item while its refund request is undecided, or when an approved refund covers its whole quantity. "Paid" is the seller's own note, not proof of payment. Seller changes update only that seller's items; the parent order shows the least advanced non-cancelled item status, or `CANCELLED` when every item is cancelled.
+- **Order status**: items move Pending → Paid → Shipped → Delivered; the rules are in `backend/src/utils/orderStatus.js`. Sellers can cancel until delivery, buyers until shipping, and Delivered and Cancelled are final. Cancelling returns stock, and is refused while the item has an open or approved refund request. Shipping skips an item while its refund request is undecided, or when an approved refund covers its whole quantity. Only the payment company's answer makes an order Paid. Orders from before v1.6 keep the old rules: the seller marks them paid, and they never move money. Seller changes update only that seller's items; the parent order shows the least advanced non-cancelled item status, or `CANCELLED` when every item is cancelled.
 - **Support status**: buyer or seller replies reopen `RESOLVED` tickets. `CLOSED` is terminal; start a new ticket instead of reopening it.
 - **Email handling**: registration stores trimmed lowercase email addresses, and login trims and lowercases email input before lookup.
-- **Refund reservations**: a request reserves its requested quantity and amount. Partial approval releases only the unapproved amount and keeps the requested quantity reserved; rejection or eligible cancellation releases both. Approval does not execute a payment, and reservations remain consumed after provider-confirmed refunds to prevent duplicate refunds.
+- **Refund reservations**: a request reserves its requested quantity and amount. Partial approval releases only the unapproved amount and keeps the requested quantity reserved; rejection or eligible cancellation releases both. Reservations remain consumed after a refund, to prevent a second one.
 - **Seller category counts**: counts include all listings (draft, published, and unpublished), as stated in the category view.
 - **Marketplace sorting**: the default is newest, or best match with a search; there is no popularity metric or “Popular” sort.
 - **Product categories**: a product needs a category to be published; drafts don't. Products published before v1.4.5 without one stay on sale, and their stock can still be changed. To add a category, add it to `backend/prisma/seed.js` and run `npm run seed`. Give it a Khmer name in `packages/shared/src/i18n` (`CATEGORY_KEYS`, `en.js`, `km.js`) and in `KHMER_CATEGORIES` in `backend/src/utils/catalogQuery.js`.
 - **Search limits**: no spelling correction, synonyms or suggestions. It uses the first 100 characters and 8 words. Every search reads all products on sale; speeds with 10,000 products are in `TEST_SCENARIO_RESULTS.md`.
 
 Run the focused regression tests with `npm test` from `backend`, `apps/web` and `apps/mobile`. They cover server authorization and state rules, address book and store setup rules, plus mobile API configuration and checkout confirmation.
-- **Push and email notifications, live courier tracking, seller payouts**: not implemented. Order and support notifications are in-app only; the only emails are for password resets and changes.
+- **Push and email notifications, live courier tracking, automatic payouts to sellers**: not implemented. Order and support notifications are in-app only; the only emails are for password resets and changes.
 - **Account gaps**: the email address can't be changed, and it isn't confirmed at sign-up, so someone who mistyped it can't reset their password.
 - **Limits on tries**: login, sign-up and code limits (`backend/src/middleware/limits.js`) are counted in memory, for one server, and reset when it restarts. Behind a proxy, Express must also be told to trust it (`trust proxy`), or every visitor counts as one connection.
 - **Token refresh on role change**: becoming a seller re-issues a token client-side already. Logins last 7 days (`JWT_EXPIRES_IN`) and end early when the password changes, because every request checks the account's `tokenVersion`.
+
+## Payouts and failed refunds
+
+On **Owner payments**:
+
+1. **To pay** lists the sellers with money ready. Scan the KHQR, or use the bank details, with your banking app. Check that the app shows the same account name. If the details changed in the last 7 days, the page warns you; ask the seller if you are not sure.
+2. Send the amount shown. Then type the bank's reference and press **Record payout**. The app records the payout; it doesn't send the money.
+3. **Needs attention** lists refunds that the payment company refused, for example because your balance there was too low. Add to the balance and press **Try again**, or send the money another way and press **I sent the money**. Refunds more than 30 days after the payment always appear here.
+4. Payments with a wrong amount are also listed there. The order stays unpaid and its stock stays reserved. Solve these with ABA.
+
+A refund after a seller was paid is taken from their next payout. If they owe more than they earned, nothing is paid until later sales cover it.
+
+The server repeats unfinished payment work every minute, so it must keep running. After a restart it continues where it stopped.
+
+## Before real payments
+
+- Register for ABA's sandbox, add the keys to `backend/.env`, and do Task 9, Steps 3 and 4 in `docs/plan/planSWMv1.6.md`. The questions to answer are under "Not certain yet" there.
+- Sign the merchant agreement with ABA, and ask them to turn on refunds and allow your web addresses.
+- Host the backend with HTTPS, and set `API_PUBLIC_URL`, `CLIENT_URL` and `NODE_ENV=production`.
+- Keep `backend/private-uploads` on permanent storage. It holds sellers' KHQR pictures.
+- Make database backups.
+- Decide the commission before the first sale. With 0%, you pay ABA's fee on every sale yourself.
+- Ask a local adviser about holding money for sellers, and about tax.
 
 ## Tech choices (and why)
 

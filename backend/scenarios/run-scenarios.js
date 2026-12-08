@@ -854,6 +854,243 @@ async function ref() {
   });
 }
 
+// --- Payments: this process does the timer's work itself, like a second server on the same database. ---
+const { runPaymentWork } = require('../src/payments/timer');
+const { settle } = require('../src/payments/payments');
+const company = require('../src/payments/testProvider');
+
+const ROUNDS = 10;
+const HOUR = 60 * 60_000;
+const ago = (ms) => new Date(Date.now() - ms);
+// Runs `round` ten times. It returns [right, outcome].
+async function rounds(round) {
+  const outcomes = {}; let bad = 0;
+  for (let i = 0; i < ROUNDS; i += 1) {
+    const [right, outcome] = await round();
+    if (!right) bad += 1;
+    const key = `${right ? '' : 'WRONG '}${outcome}`; outcomes[key] = (outcomes[key] || 0) + 1;
+  }
+  return check(!bad, `${ROUNDS - bad}/${ROUNDS} rounds right: ${JSON.stringify(outcomes)}`);
+}
+// This process has its own connection to the pretend company, and it can be unreachable too. A lost refund answer is
+// only for the server.
+async function control(settings) {
+  company.control({ unreachable: Boolean(settings.unreachable) });
+  const r = await api('POST', '/payments/test/control', { body: settings });
+  if (r.status !== 200) throw new Error(`control failed: ${short(r)}`);
+}
+const paymentsOf = (orderId) => db.payment.findMany({ where: { orderId }, orderBy: { createdAt: 'asc' } });
+const stockOf = async (p) => (await db.product.findUnique({ where: { id: p.id } })).stock;
+
+async function pays() {
+  const s = await seller();
+  const open = async (stock = 10) => {
+    const b = await user(); const p = await product(s, { stock });
+    const order = await buy(b, [[p.id, 1]], { unpaid: true });
+    const [payment] = await paymentsOf(order.id);
+    await fetch(`${API}/payments/${payment.code}`);
+    return { b, p, order, payment };
+  };
+  const press = (payment) => fetch(`${API}/payments/test/${payment.code}`, { method: 'POST', body: new URLSearchParams({ result: 'pay' }) });
+  const expire = (order, ms = 1) => db.order.update({ where: { id: order.id }, data: { payBy: ago(ms) } });
+  // The buyer has the goods, or no payment, or the money back.
+  const fair = async ({ p, order }) => {
+    await expire(order, 2 * HOUR);
+    await runPaymentWork(); // the last check, an hour after closing
+    const { status } = await db.order.findUnique({ where: { id: order.id } });
+    let kept = 0;
+    for (const payment of await paymentsOf(order.id)) {
+      if ((await company.check(payment)).status === 'PAID') {
+        if (status === 'CANCELLED') await refunded({ paymentId: payment.id });
+        kept += payment.amountMinor - (await company.check(payment)).refundedMinor;
+      }
+    }
+    const stock = await stockOf(p);
+    return [status === 'PAID' ? kept === 1000 && stock === 9 : status === 'CANCELLED' && kept === 0 && stock === 10, `${status}, kept ${kept} cents, stock ${stock}`];
+  };
+
+  await row('PAY-01', 'Pay an order', 'seller sees it only after payment', async () => {
+    const { b, order, payment } = await open();
+    const seen = async () => ids((await api('GET', '/orders/sales', { token: s.token })).data).includes(order.id);
+    const before = await seen();
+    await press(payment);
+    const state = await api('GET', `/orders/${order.id}/payment`, { token: b.token });
+    return check(!before && state.data.status === 'PAID' && await seen(), `in sales before=${before}; ${state.data.status}; in sales after=${await seen()}`);
+  });
+  await row('PAY-02', 'Race: payment and time up', 'goods, or nothing paid, or money back', () => rounds(async () => {
+    const o = await open();
+    await expire(o.order);
+    await Promise.all([press(o.payment), runPaymentWork()]);
+    return fair(o);
+  }));
+  await row('PAY-03', 'Race: payment and Cancel order', 'goods, or nothing paid, or money back', () => rounds(async () => {
+    const o = await open();
+    const later = new Promise((resolve) => { setTimeout(resolve, Math.random() * 12); });
+    await Promise.all([later.then(() => press(o.payment)), api('POST', `/orders/${o.order.id}/cancel`, { token: o.b.token })]);
+    await api('GET', `/orders/${o.order.id}/payment`, { token: o.b.token });
+    return fair(o);
+  }));
+  await row('PAY-04', 'Race: two buyers, one last item', 'one payment page', () => rounds(async () => {
+    const p = await product(s, { stock: 1 }); const buyers = [await user(), await user()];
+    for (const x of buyers) await api('POST', '/cart', { token: x.token, body: { productId: p.id, quantity: 1 } });
+    const rs = await Promise.all(buyers.map((x) => api('POST', '/orders/checkout', { token: x.token, body: { ...how, shippingAddress: addr } })));
+    const pages = rs.filter((r) => r.data.payUrl).length;
+    return [pages === 1 && await stockOf(p) === 0, `${rs.map((r) => r.status).sort()}, ${pages} page`];
+  }));
+  await row('PAY-05', '20 confirmations at once', 'one seller alert', () => rounds(async () => {
+    const { b, order, payment } = await open();
+    await press(payment);
+    await Promise.all(Array.from({ length: 20 }, (_, i) => (i % 2 ? settle(payment.id) : api('GET', `/orders/${order.id}/payment`, { token: b.token }))));
+    const alerts = await db.notification.count({ where: { recipientId: s.user.id, type: 'NEW_ORDER', resourceId: order.id } });
+    const { status } = await db.order.findUnique({ where: { id: order.id } });
+    return [status === 'PAID' && alerts === 1, `${status}, ${alerts} alert`];
+  }));
+  await row('PAY-06', 'Both tries are paid', 'one is refunded', async () => {
+    const { b, order, payment } = await open();
+    const again = await api('POST', `/orders/${order.id}/pay`, { token: b.token, body: { method: 'CARD', client: 'web' } });
+    // As if the first form arrived at the company just after we closed it.
+    fs.unlinkSync(path.join(require('os').tmpdir(), 'shopwithme-test-payments', payment.tranId));
+    company.act(payment, 'pay');
+    await pay(b, order, again.data.payUrl);
+    await expire(order, 2 * HOUR);
+    await runPaymentWork();
+    const back = await refunded({ payment: { orderId: order.id } });
+    const { status } = await db.order.findUnique({ where: { id: order.id } });
+    return check(status === 'PAID' && back.length === 1 && back[0].paymentId === payment.id && back[0].amountMinor === 1000, `order ${status}; refunds ${back.length}, of the first payment=${back[0]?.paymentId === payment.id}`);
+  });
+  await row('PAY-07', 'Company unreachable when time is up', 'stock reserved, then solved', async () => {
+    const { p, order } = await open();
+    await expire(order);
+    await control({ unreachable: true });
+    try { await runPaymentWork(); } finally {
+      var during = [(await db.order.findUnique({ where: { id: order.id } })).status, await stockOf(p)];
+      await control({ unreachable: false });
+    }
+    await runPaymentWork();
+    const after = [(await db.order.findUnique({ where: { id: order.id } })).status, await stockOf(p)];
+    return check(during.join() === 'PENDING,9' && after.join() === 'CANCELLED,10', `unreachable: ${during}; after: ${after}`);
+  });
+  await row('PAY-08', 'Five checkouts at once, then a fourth unpaid order', 'one order; fourth refused', async () => {
+    const b = await user(); const p = await product(s);
+    const add = () => api('POST', '/cart', { token: b.token, body: { productId: p.id, quantity: 1 } });
+    const checkout = () => api('POST', '/orders/checkout', { token: b.token, body: { ...how, shippingAddress: addr } });
+    await add();
+    const first = (await Promise.all([1, 2, 3, 4, 5].map(checkout))).map((r) => r.status).sort();
+    const made = await db.order.count({ where: { buyerId: b.user.id } });
+    const more = [];
+    for (let i = 0; i < 3; i += 1) { await add(); more.push((await checkout()).status); }
+    return check(made === 1 && first.filter((code) => code === 201).length === 1 && !first.some((code) => code >= 500) && more.join() === '201,201,409' && await stockOf(p) === 7, `five at once: ${first}; next three: ${more}; stock ${await stockOf(p)}`);
+  });
+
+  const paidOrder = async (count = 1) => {
+    const b = await user(); const products = [];
+    for (let i = 0; i < count; i += 1) products.push(await product(s));
+    const order = await buy(b, products.map((p) => [p.id, 1]));
+    const [payment] = await paymentsOf(order.id);
+    return { b, order, payment, items: await db.orderItem.findMany({ where: { orderId: order.id } }) };
+  };
+  const cancel = (b, item) => api('PATCH', `/orders/items/${item.id}/cancel`, { token: b.token });
+  await row('REF-14', 'Race: a paid item is cancelled twice', 'one refund', () => rounds(async () => {
+    const { b, payment, items: [item] } = await paidOrder();
+    const codes = (await Promise.all([cancel(b, item), cancel(b, item)])).map((r) => r.status).sort();
+    const back = await refunded({ paymentId: payment.id });
+    const { refundedMinor } = await company.check(payment);
+    return [codes.join() === '200,409' && back.length === 1 && refundedMinor === 1000, `${codes}, ${back.length} refund, ${refundedMinor} cents`];
+  }));
+  for (const [nextRefund, when] of [['LOST_BEFORE', 'before'], ['LOST_AFTER', 'after']]) {
+    await row(`REF-15${when === 'before' ? 'a' : 'b'}`, `Refund answer lost ${when} the money was sent`, 'sent once', async () => {
+      const { b, payment, items: [item] } = await paidOrder();
+      await control({ nextRefund });
+      await cancel(b, item);
+      let refund;
+      for (let i = 0; i < 50 && refund?.status !== 'SENDING'; i += 1) {
+        await new Promise((resolve) => { setTimeout(resolve, 50); });
+        refund = await db.refundTransaction.findFirst({ where: { paymentId: payment.id } });
+      }
+      await new Promise((resolve) => { setTimeout(resolve, 300); });
+      const unknown = (await db.refundTransaction.findFirst({ where: { paymentId: payment.id } })).status;
+      await db.refundTransaction.update({ where: { id: refund.id }, data: { sentAt: ago(3 * 60_000) } });
+      await runPaymentWork(); await runPaymentWork();
+      const back = await refunded({ paymentId: payment.id });
+      const { refundedMinor } = await company.check(payment);
+      return check(unknown === 'SENDING' && back.length === 1 && refundedMinor === 1000, `without answer: ${unknown}; then ${back[0]?.status}, ${refundedMinor} of 1000 cents`);
+    });
+  }
+  await row('REF-16', 'Race: two refunds for one payment', 'both arrive', () => rounds(async () => {
+    const { b, payment, items } = await paidOrder(2);
+    await Promise.all(items.map((item) => cancel(b, item)));
+    for (let i = 0; i < 20 && await db.refundTransaction.count({ where: { paymentId: payment.id, status: { not: 'CONFIRMED' } } }); i += 1) {
+      await runPaymentWork();
+      await new Promise((resolve) => { setTimeout(resolve, 50); });
+    }
+    const back = await db.refundTransaction.findMany({ where: { paymentId: payment.id } });
+    const { refundedMinor } = await company.check(payment);
+    return [back.length === 2 && back.every((r) => r.status === 'CONFIRMED') && refundedMinor === 2000, `${back.map((r) => r.status)}, ${refundedMinor} cents`];
+  }));
+}
+
+async function out() {
+  const owner = await user('owner');
+  await db.user.update({ where: { id: owner.user.id }, data: { isAdmin: true } });
+  const khqr = () => {
+    const form = new FormData();
+    Object.entries({ method: 'KHQR', accountName: 'SCENARIO', currentPassword: 'Passw0rd!23' }).forEach(([name, value]) => form.set(name, value));
+    form.set('khqr', new Blob([PNG], { type: 'image/png' }), 'k.png');
+    return form;
+  };
+  // A seller with payout details and one item of $10 that is ready to be paid out.
+  const sale = async (s) => {
+    const b = await user(); const p = await product(s);
+    const order = await buy(b, [[p.id, 1]]);
+    await db.orderItem.updateMany({ where: { orderId: order.id }, data: { status: 'DELIVERED', deliveredAt: ago(8 * 24 * HOUR) } });
+    return { b, item: await db.orderItem.findFirst({ where: { orderId: order.id } }) };
+  };
+  const ready = async () => {
+    const s = await seller();
+    const r = await api('PUT', '/sellers/payout-details', { token: s.token, form: khqr() });
+    if (r.status !== 200) throw new Error(`payout details failed: ${short(r)}`);
+    return { s, ...await sale(s) };
+  };
+  const payout = (s, amountMinor) => api('POST', '/admin/payouts', { token: owner.token, body: { sellerId: s.user.id, amountMinor, reference: 'R1' } });
+  const earnings = async (s) => (await api('GET', '/sellers/earnings', { token: s.token })).data;
+
+  await row('OUT-01', 'Race: one payout recorded 5 times', 'saved once', () => rounds(async () => {
+    const { s } = await ready();
+    const codes = (await Promise.all([1, 2, 3, 4, 5].map(() => payout(s, 1000)))).map((r) => r.status).sort();
+    const saved = await db.payout.count({ where: { sellerId: s.user.id } });
+    const { readyMinor, paidOutMinor } = await earnings(s);
+    return [codes.join() === '201,409,409,409,409' && saved === 1 && readyMinor === 0 && paidOutMinor === 1000, `${codes}, saved ${saved}`];
+  }));
+  await row('OUT-02', 'Race: a refund and a payout', 'the next payout is right', () => rounds(async () => {
+    const { s, b, item } = await ready();
+    const later = new Promise((resolve) => { setTimeout(resolve, Math.random() * 12); });
+    const [request, first] = await Promise.all([
+      later.then(() => api('POST', '/refunds', { token: b.token, body: refundBody(item.id, { requestedAmount: '4.00' }) })),
+      payout(s, 1000),
+    ]);
+    const approved = await api('PATCH', `/refunds/seller/${request.data.refund?.id}`, { token: s.token, body: { status: 'APPROVED' } });
+    const back = await refunded({ refundRequestId: request.data.refund?.id });
+    await sale(s);
+    const next = (await earnings(s)).readyMinor;
+    const second = await payout(s, next);
+    const { paidOutMinor, readyMinor } = await earnings(s);
+    return [approved.status === 200 && back.length === 1 && second.status === 201 && paidOutMinor === 1600 && readyMinor === 0, `first payout ${first.status}, next ${next} cents, total ${paidOutMinor} of 1600`];
+  }));
+  await row('OUT-03', 'Others use the owner pages or a KHQR picture', '401 or 403, file not public', async () => {
+    const { s, b } = await ready(); const other = await seller();
+    const routes = [['GET', '/admin/payments'], ['POST', '/admin/payouts'], ['GET', `/admin/sellers/${s.user.id}/khqr`], ['POST', '/admin/refunds/x/retry'], ['POST', '/admin/refunds/x/done']];
+    const codes = [];
+    for (const token of [undefined, b.token, s.token, other.token]) for (const [method, url] of routes) codes.push((await api(method, url, { token, body: method === 'POST' ? {} : undefined })).status);
+    const { khqrKey } = await db.payoutDetails.findUnique({ where: { sellerId: s.user.id } });
+    const open = []; for (const url of [`/uploads/${khqrKey}`, `/private-uploads/${khqrKey}`, `/uploads/..%2fprivate-uploads%2f${khqrKey}`]) open.push((await fetch(ORIGIN + url)).status);
+    const own = [(await api('GET', '/sellers/payout-details/khqr', { token: s.token })).status, (await api('GET', '/sellers/payout-details/khqr', { token: other.token })).status, (await api('GET', `/admin/sellers/${s.user.id}/khqr`, { token: owner.token })).status];
+    return check(codes.slice(0, 5).every((c) => c === 401) && codes.slice(5).every((c) => c === 403) && !open.includes(200) && own.join() === '200,404,200', `nobody ${codes.slice(0, 5)}; buyer and sellers ${[...new Set(codes.slice(5))]}; public addresses ${open}; own, other seller, owner: ${own}`);
+  });
+  for (const { khqrKey } of await db.payoutDetails.findMany({ where: { accountName: 'SCENARIO', khqrKey: { not: null } } })) {
+    fs.rmSync(path.join(__dirname, '..', 'private-uploads', khqrKey), { force: true });
+  }
+}
+
 async function war() {
   const s = await seller(); const b = await user();
   const p = await product(s);
@@ -1062,7 +1299,7 @@ async function sec() {
   const devTotal = (await db.product.count({ where: { status: 'PUBLISHED', isActive: true } }));
   if (probe.data.total !== devTotal) throw new Error(`Backend at ${API} is not using shopwithme_test (API total ${probe.data.total} vs test DB ${devTotal})`);
   console.log(`Running against ${API} / db ${name}, run id ${run}\n`);
-  for (const section of [auth, sell, prod, img, cart, chk, ord, ref, war, sup, sec]) {
+  for (const section of [auth, sell, prod, img, cart, chk, ord, ref, pays, out, war, sup, sec]) {
     try { await section(); } catch (e) { console.log(`ERROR    section ${section.name} setup: ${e.message}`); results.push({ id: `${section.name}-setup`, verdict: 'ERROR', actual: e.message }); }
   }
   for (const u of createdUploads.filter(Boolean)) {
