@@ -141,6 +141,8 @@ If this wasn't you, use "Forgot password?" on the login page to take your accoun
 
 // Ends every existing login and any reset code. `user` is the row just read: if its password changed since, nothing happens.
 async function setPassword(tx, user, passwordHash) {
+  // Before the user row, as in resetPassword: opposite orders make the database cancel one of two requests at once.
+  await tx.passwordReset.updateMany({ where: { userId: user.id }, data: { codeHash: null } });
   const changed = await tx.user.updateMany({
     where: { id: user.id, passwordHash: user.passwordHash },
     data: { passwordHash, tokenVersion: { increment: 1 } },
@@ -148,7 +150,6 @@ async function setPassword(tx, user, passwordHash) {
   if (!changed.count) {
     throw Object.assign(new Error('Your password was just changed. Please log in again.'), { status: 409 });
   }
-  await tx.passwordReset.updateMany({ where: { userId: user.id }, data: { codeHash: null } });
   await audit(tx, user.id, 'USER', user.id, 'PASSWORD_CHANGED');
   return tx.user.findUnique({ where: { id: user.id }, include: { sellerProfile: true } });
 }

@@ -6,7 +6,7 @@ First run on 2026-11-30 against `ShopWithMe_test_scenarios.md`. API scenarios we
 
 | Result | Count |
 |---|---|
-| PASS | 102 |
+| PASS | 103 |
 | FAIL | 2 (SUP-02, SEC-04: unchanged, see v1.4 below) |
 | DECISION | 4 (unchanged) |
 | N/A | 3 (unchanged) |
@@ -20,6 +20,7 @@ First run on 2026-11-30 against `ShopWithMe_test_scenarios.md`. API scenarios we
 - **AUTH-10:** the right code sent twice at once works once.
 - **AUTH-11:** changing the password ends the other login and keeps this one.
 - **AUTH-12:** a profile edit can't change the email or seller status.
+- **AUTH-13:** a reset and a password change at the same moment: one wins and the other gets 400 or 409. This first exposed a database deadlock that returned 500; it is fixed in `authController.js`.
 
 The server log had no `passwordHash`, and no code outside the printed emails.
 

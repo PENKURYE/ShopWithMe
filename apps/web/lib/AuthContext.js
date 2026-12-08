@@ -42,7 +42,7 @@ export function AuthProvider({ children }) {
   const login = async (email, password) => startSession(await api.login({ email, password }));
   const register = async (payload) => startSession(await api.register(payload));
   const resetPassword = async (payload) => startSession(await api.resetPassword(payload));
-  const changePassword = async (payload) => startSession(await api.changePassword(payload));
+  const changePassword = (payload) => api.changePassword(payload, startSession);
 
   async function updateProfile(payload) {
     const { data } = await api.updateProfile(payload);

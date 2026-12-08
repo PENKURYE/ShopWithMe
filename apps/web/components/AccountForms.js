@@ -26,6 +26,7 @@ export default function AccountForms() {
   const { user, updateProfile, changePassword } = useAuth();
   const { t } = usePreferences();
   const [open, setOpen] = useState(null); // 'profile' | 'password'
+  const [lastOpen, setLastOpen] = useState(null); // its button gets the keyboard focus back when the form closes
   const [values, setValues] = useState({});
   const [errors, setErrors] = useState({}); // by field name, or `form`
   const [savedKey, setSavedKey] = useState('');
@@ -34,6 +35,7 @@ export default function AccountForms() {
 
   function openForm(name) {
     setOpen(name);
+    setLastOpen(name);
     setValues(name === 'profile' ? { fullName: user.fullName, phone: user.phone || '' } : { currentPassword: '', password: '' });
     setErrors({});
     setSavedKey('');
@@ -63,7 +65,7 @@ export default function AccountForms() {
         {savedKey && <p className="seller-alert seller-alert--success" role="status">{t(savedKey)}</p>}
         <div className="account-forms-buttons">
           {Object.entries(FORMS).map(([name, { titleKey }]) => (
-            <button key={name} type="button" className="seller-button" onClick={() => openForm(name)}>{t(titleKey)}</button>
+            <button key={name} type="button" className="seller-button" autoFocus={name === lastOpen} onClick={() => openForm(name)}>{t(titleKey)}</button>
           ))}
         </div>
       </div>
@@ -73,8 +75,8 @@ export default function AccountForms() {
   return (
     <form className="account-forms" onSubmit={save} aria-labelledby="account-form-heading">
       <h3 id="account-form-heading">{t(form.titleKey)}</h3>
-      {form.fields.map((field) => (
-        <Field key={field.name} id={`account-${field.name}`} field={field} value={values[field.name]} error={errors[field.name]}
+      {form.fields.map((field, index) => (
+        <Field key={field.name} id={`account-${field.name}`} field={field} value={values[field.name]} error={errors[field.name]} autoFocus={index === 0}
           onChange={(value) => setValues((current) => ({ ...current, [field.name]: value }))} />
       ))}
       {form.noteKey && <p className="account-forms-note">{t(form.noteKey)}</p>}

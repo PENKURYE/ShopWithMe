@@ -161,6 +161,15 @@ async function auth() {
     const [there, here] = [await meStatus(other.data.token), await meStatus(r.data.token)];
     return check(r.status === 200 && there === 401 && here === 200, `change ${r.status}, other login ${there}, this device ${here}`);
   });
+  await row('AUTH-13', 'Reset and password change at once, 5 rounds', 'one wins each time, never 500', async () => {
+    const rounds = [];
+    for (let i = 0; i < 5; i++) {
+      const u = await withCode();
+      const change = api('PUT', '/auth/password', { token: u.token, body: { currentPassword: 'Passw0rd!23', password: 'New password 2' } });
+      rounds.push((await Promise.all([u.reset('123456'), change])).map((r) => r.status));
+    }
+    return check(rounds.every((r) => r.filter((s) => s === 200).length === 1 && !r.includes(500)), `reset/change: ${rounds.map((r) => r.join('/')).join(', ')}`);
+  });
   await row('AUTH-12', 'Profile edit ignores other fields', 'name and phone change; email and isSeller do not', async () => {
     const u = await user();
     const r = await api('PUT', '/auth/me', { token: u.token, body: { fullName: 'New Name', phone: '012 345 678', email: 'other@scenario.test', isSeller: true } });

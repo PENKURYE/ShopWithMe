@@ -1,7 +1,7 @@
 import { usePreferences } from '../lib/PreferencesContext';
 
 // One labelled input with its server-side error shown underneath.
-export default function Field({ id, field, value, error, onChange }) {
+export default function Field({ id, field, value, error, onChange, autoFocus }) {
   const { t } = usePreferences();
   const Input = field.multiline ? 'textarea' : 'input';
   return (
@@ -14,6 +14,7 @@ export default function Field({ id, field, value, error, onChange }) {
         onChange={(event) => onChange(event.target.value)}
         maxLength={field.max}
         required={field.required}
+        autoFocus={autoFocus}
         autoComplete={field.autoComplete}
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : undefined}

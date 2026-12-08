@@ -313,6 +313,19 @@ test('a code lasts 15 minutes and five tries, and the sixth fails even with the 
   assert.equal((await reset(person.email, next)).status, 200);
 });
 
+test('a guess counted on an old code is never compared with a newer one', async (t) => {
+  const { hashCode, checkCode } = require('../src/utils/passwordReset');
+  const fresh = { codeHash: hashCode('racer', '222222'), attempts: 0 };
+  const row = await db.passwordReset.create({ data: { userId: 'racer', codeHash: hashCode('racer', '111111'), expiresAt: new Date(Date.now() + 60000) } });
+  const count = db.passwordReset.updateMany;
+  t.mock.method(db.passwordReset, 'updateMany', async (args) => {
+    const result = await count(args);
+    await db.passwordReset.update({ where: { userId: row.userId }, data: fresh }); // a new code arrives right after counting
+    return result;
+  });
+  assert.equal(await checkCode(db, 'racer', '222222'), null);
+});
+
 test('codes can be sent once a minute and 10 times a day', async () => {
   const person = await account();
   await codeFor(person);

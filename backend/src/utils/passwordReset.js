@@ -32,14 +32,16 @@ async function issueCode(db, userId) {
 // Returns the code's hash if the code is right, else null. The try is counted before comparing, so many guesses sent
 // at once can't get past the limit. Don't call this in a transaction: a rollback would give the try back.
 async function checkCode(db, userId, code) {
+  const { codeHash } = await db.passwordReset.findUnique({ where: { userId } }) || {};
+  if (!codeHash) return null;
+  // Naming the code here means a guess can't be counted on one code and compared with a newer one.
   const counted = await db.passwordReset.updateMany({
-    where: { userId, codeHash: { not: null }, expiresAt: { gt: new Date() }, attempts: { lt: MAX_TRIES } },
+    where: { userId, codeHash, expiresAt: { gt: new Date() }, attempts: { lt: MAX_TRIES } },
     data: { attempts: { increment: 1 } },
   });
   if (!counted.count) return null;
-  const { codeHash } = await db.passwordReset.findUnique({ where: { userId } });
   const given = hashCode(userId, code);
-  return codeHash && crypto.timingSafeEqual(Buffer.from(codeHash), Buffer.from(given)) ? codeHash : null;
+  return crypto.timingSafeEqual(Buffer.from(codeHash), Buffer.from(given)) ? codeHash : null;
 }
 
 module.exports = { hashCode, issueCode, checkCode };

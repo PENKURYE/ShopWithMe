@@ -51,6 +51,35 @@ test('a late 401 for an older login is ignored', async () => {
   assert.deepEqual(ended, []);
 });
 
+test('a 401 that arrives before the new login is saved waits for it', async () => {
+  const saved = { token: 'old' };
+  const api = createApiClient({ baseURL: 'http://example.invalid/api', getToken: async () => saved.token });
+  const ended = [];
+  api.onSessionEnded(() => ended.push(saved.token));
+  const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+  let changeStatus = 200;
+  api.raw.defaults.adapter = async (config) => {
+    if (config.url === '/auth/password') await pause(20);
+    const status = config.url === '/auth/password' ? changeStatus : 401;
+    const response = { status, data: { token: 'new' }, headers: {}, config };
+    if (status === 200) return response;
+    throw Object.assign(new Error(String(status)), { config, response });
+  };
+  const save = async ({ data }) => { await pause(20); saved.token = data.token; };
+
+  const change = api.changePassword({}, save);
+  await assert.rejects(api.getCart());
+  await change;
+  assert.deepEqual(ended, []);
+
+  // A refused change leaves the login as it was, so a 401 still counts, and the change itself never waits for itself.
+  for (changeStatus of [400, 401]) {
+    ended.length = 0;
+    await Promise.all([assert.rejects(api.changePassword({}, save)), assert.rejects(api.getCart())]);
+    assert.ok(ended.length > 0, String(changeStatus));
+  }
+});
+
 test("a wrong password at login doesn't end a session", async () => {
   for (const saved of [null, 'still logged in']) {
     const { api, ended } = rejectedClient(saved);
@@ -77,7 +106,7 @@ test('account calls use the right routes', async () => {
   };
   await api.forgotPassword('a@example.com');
   await api.resetPassword({ email: 'a@example.com', code: '012345', password: 'new password' });
-  await api.changePassword({ currentPassword: 'old', password: 'new password' });
+  await api.changePassword({ currentPassword: 'old', password: 'new password' }, () => {});
   await api.updateProfile({ fullName: 'Dara', phone: '' });
   assert.deepEqual(seen, [
     ['post', '/auth/forgot-password', { email: 'a@example.com' }],

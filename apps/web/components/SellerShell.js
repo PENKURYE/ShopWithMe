@@ -53,7 +53,7 @@ export default function SellerShell({ children, title, description, action }) {
     else if (!user.isSeller && router.pathname === '/seller/support') {
       api.sellerSupportStaff()
         .then(() => setSupportAccess(true))
-        .catch(() => router.replace('/profile'));
+        .catch((err) => { if (err?.response?.status !== 401) router.replace('/profile'); }); // 401 goes to login, see AuthContext
     } else if (!user.isSeller) {
       setSupportAccess(false);
       router.replace('/profile');

@@ -524,5 +524,5 @@ model PasswordReset {
 - [x] **Step 3: Update the README:** the new account features, `SMTP_URL`, `MAIL_FROM` and `SIGNUP_LIMIT`, how to find a printed code, how to use Gmail with an app password, the new migration, and the limits' one-server and `trust proxy` notes. Correct the line about shorter-lived tokens.
 - [x] **Step 4: Final check.** All three test suites and the web build pass. Search the test backend's log for `passwordHash` and for any code outside a printed email.
 - [x] **Step 5: Commit:** `docs: v1.4.1 account basics and scenario results`
-- [ ] **Step 6: One separate reviewer** checks the whole branch. Fix what matters, each with a failing test first.
+- [x] **Step 6: One separate reviewer** checks the whole branch. Fix what matters, each with a failing test first.
 - [ ] **Step 7: Ask the owner** to try it and approve the merge into `master`.
