@@ -20,10 +20,12 @@ model User {
   phone        String?
   avatarUrl    String?
   isSeller     Boolean  @default(false)
+  tokenVersion Int      @default(0) // goes up when the password changes, which ends older logins
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
   sellerProfile                SellerProfile?
+  passwordReset                PasswordReset?
   addresses                    Address[]
   products                     Product[]               @relation("SellerProducts")
   cartItems                    CartItem[]
@@ -50,6 +52,18 @@ model User {
   staffMemberships             SellerStaffMembership[] @relation("SellerMembershipStaff")
   assignmentsMade              SupportAssignment[]     @relation("AssignmentActor")
   assignmentsReceived          SupportAssignment[]     @relation("AssignmentRecipient")
+}
+
+// At most one reset code per account; see src/utils/passwordReset.js.
+model PasswordReset {
+  userId       String    @id
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash     String?
+  expiresAt    DateTime?
+  attempts     Int       @default(0)
+  lastSentAt   DateTime?
+  dayStartedAt DateTime  @default(now())
+  sentToday    Int       @default(0)
 }
 
 model SellerProfile {

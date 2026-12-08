@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement the build tasks one by one. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Design approved by the owner on 2026-12-08, including the six choices at the end of the design. Build tasks are added. **Building has not started: wait for the owner's go-ahead.**
+**Status:** Design approved by the owner on 2026-12-08, including the six choices at the end of the design. Being built on `v1.4.1-account-basics`.
 
 **Goal:** People can recover, protect and correct their own account, on web and mobile.
 
@@ -332,10 +332,10 @@ model PasswordReset {
 - `validatePassword(input)` → `{ password }` or `{ error, field: 'password' }`. Passwords are never trimmed.
 - `validateProfile(body)` → `{ data: { fullName, phone } }` or `{ error, field }`. Both are trimmed; a blank phone becomes `null`.
 - `signToken(user)` also puts `tokenVersion` in the token
-- `setPassword(tx, user, password)` in `authController.js` → the updated user. `user` is the row just read.
+- `setPassword(tx, user, passwordHash)` in `authController.js` → the updated user. `user` is the row just read.
 - `PUT /api/auth/password` → `{ token, user }`, and `PUT /api/auth/me` → `{ user }`, with `sellerProfile` included like `GET /me`
 
-- [ ] **Step 1: Write the failing tests** in `account.test.js`. Run the real app over HTTP with a stand-in database, as `security.test.js` does.
+- [x] **Step 1: Write the failing tests** in `account.test.js`. Run the real app over HTTP with a stand-in database, as `security.test.js` does.
   - `new passwords need 8 characters and at most 72 bytes`: 7 characters fail; 8 pass; 72 letters pass and 73 fail; 24 Khmer characters pass and 25 fail; a number fails. `register` returns 400 with `field: 'password'`.
   - `an existing short password can still log in`: 200.
   - `changing the password ends other logins`: the old token gets 401 from `GET /api/auth/me`, and the returned one gets 200.
@@ -345,14 +345,14 @@ model PasswordReset {
   - `two password changes at once`: the second finds the password already changed, gets 409 and changes nothing.
   - `editing a profile changes only name and phone`: sending `email`, `isSeller`, `tokenVersion` and `id` has no effect. A 101-character name, a blank name and phone `'abc'` each return 400 with the field.
   - `no reply contains passwordHash or tokenVersion`: register, login, me, and both `PUT` routes.
-- [ ] **Step 2:** Run `npm --prefix backend test`. The new tests fail.
-- [ ] **Step 3: Apply the migration.** Ask the owner to stop the backend dev server first, because Windows locks the Prisma client. Create the SQL with `npx prisma migrate diff`, as in v1.4, in `migrations/20261209090000_account_basics`. It must contain only one `ADD COLUMN`, one `CREATE TABLE` and its foreign key. Apply it with `npx prisma migrate deploy` to `shopwithme`, then run `npx prisma generate`. Never reset the database.
-- [ ] **Step 4: Implement.**
+- [x] **Step 2:** Run `npm --prefix backend test`. The new tests fail.
+- [x] **Step 3: Apply the migration.** Ask the owner to stop the backend dev server first, because Windows locks the Prisma client. Create the SQL with `npx prisma migrate diff`, as in v1.4, in `migrations/20261209090000_account_basics`. It must contain only one `ADD COLUMN`, one `CREATE TABLE` and its foreign key. Apply it with `npx prisma migrate deploy` to `shopwithme`, then run `npx prisma generate`. Never reset the database.
+- [x] **Step 4: Implement.**
   - `requireAuth` reads `{ tokenVersion: true }` for the user and returns 401 `Invalid or expired token` if the user is missing or `(payload.tokenVersion ?? 0)` is different. A database error must go to `next`, not become a 401, or a short outage would log everyone out.
-  - `setPassword` hashes the password, then uses `updateMany` with the user's `id` and the `passwordHash` just read, adding 1 to `tokenVersion`. If nothing was updated, throw a 409. It also clears any reset code and writes an `audit` record (`entityType 'USER'`, `action 'PASSWORD_CHANGED'`).
+  - `setPassword` gets an already hashed password, so the slow hashing happens outside the transaction. It uses `updateMany` with the user's `id` and the `passwordHash` just read, adding 1 to `tokenVersion`. If nothing was updated, throw a 409. It also clears any reset code and writes an `audit` record (`entityType 'USER'`, `action 'PASSWORD_CHANGED'`).
   - `login` compares against a fixed dummy hash when the email is unknown.
-- [ ] **Step 5:** Give the old tests' stand-in users a `tokenVersion`. `npm --prefix backend test` passes.
-- [ ] **Step 6: Commit:** `feat(api): password rules, profile editing and ending old logins`
+- [x] **Step 5:** Give the old tests' stand-in users a `tokenVersion`. `npm --prefix backend test` passes.
+- [x] **Step 6: Commit:** `feat(api): password rules, profile editing and ending old logins`
 
 ### Task 2: Email and reset codes
 
