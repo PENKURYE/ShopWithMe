@@ -377,13 +377,13 @@ The server rule and both forms go in one commit. Otherwise publishing from the p
 
 **Produces:** `readCatalogUrl(query)` → `{ q, filters, sort }`, and `catalogUrl({ q, filters, sort })` → the path. Reading what was written gives the same values. Unknown values become the defaults.
 
-- [ ] **Step 1: Write the failing tests** for `catalogUrl.js`: every filter there and back, "Home & Living", Khmer text, a custom price, defaults giving `/`, and odd or repeated values.
-- [ ] **Step 2: The address is the only place the search, filters and sort are kept.** Changing one uses `router.push` with `shallow: true` and `scroll: false`. The text being typed in the search box stays in the page until it is submitted. Wait for `router.isReady` before the first load, so a shared link doesn't load the unfiltered list first.
-- [ ] **Step 3: Loading.** Give each load a number, and ignore a reply whose number isn't the latest. A filter change cancels a running "Load more". Load the categories with the same search and price.
-- [ ] **Step 4: Screen.** All categories with counts and simple icons, "Showing 20 of 134", Load more, Try again and Clear filters. After Load more, the keyboard focus stays on the button, and screen readers hear the new "Showing" text. The price window's number comes from the server 300 ms after the last change.
-- [ ] **Step 5: Check in a browser** against a test backend on `shopwithme_test`, using a production build on port 3100: every filter and sort, Load more to the last page, Back from a product, refresh, a shared link, and a delayed older reply. Repeat in Khmer, in dark mode and at phone width, in all three views.
-- [ ] **Step 6:** `npm --prefix apps/web test` and `npm --prefix apps/web run build` pass.
-- [ ] **Step 7: Commit:** `feat(web): browse, filter and search the whole shop`
+- [x] **Step 1: Write the failing tests** for `catalogUrl.js`: every filter there and back, "Home & Living", Khmer text, a custom price, defaults giving `/`, and odd or repeated values.
+- [x] **Step 2: The address is the only place the search, filters and sort are kept.** Changing one uses `router.push` with `shallow: true` and `scroll: false`. The text being typed in the search box stays in the page until it is submitted. Wait for `router.isReady` before the first load, so a shared link doesn't load the unfiltered list first.
+- [x] **Step 3: Loading.** Give each load a number, and ignore a reply whose number isn't the latest. A filter change cancels a running "Load more". Load the categories with the same search and price.
+- [x] **Step 4: Screen.** All categories with counts and simple icons, "Showing 20 of 134", Load more, Try again and Clear filters. After Load more, the keyboard focus stays on the button, and screen readers hear the new "Showing" text. The price window's number comes from the server 300 ms after the last change.
+- [x] **Step 5: Check in a browser** against a test backend on `shopwithme_test`, using a production build on port 3100: every filter and sort, Load more to the last page, Back from a product, refresh, a shared link, and a delayed older reply. Repeat in Khmer, in dark mode and at phone width, in all three views.
+- [x] **Step 6:** `npm --prefix apps/web test` and `npm --prefix apps/web run build` pass.
+- [x] **Step 7: Commit:** `feat(web): browse, filter and search the whole shop`
 
 ### Task 5: Mobile marketplace
 

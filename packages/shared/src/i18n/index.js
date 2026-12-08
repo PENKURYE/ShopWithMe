@@ -35,7 +35,7 @@ const CATEGORY_KEYS = {
 
 // A category without a key shows its name as written.
 function categoryLabelKey(name) {
-  return CATEGORY_KEYS[name] || null;
+  return Object.hasOwn(CATEGORY_KEYS, name) ? CATEGORY_KEYS[name] : null;
 }
 
 module.exports = { LOCALES, translate, pickLocale, categoryLabelKey };

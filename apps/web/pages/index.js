@@ -1,18 +1,14 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/router';
 import GlassSelect from '../components/GlassSelect';
 import { api, assetUrl } from '../lib/api';
+import { catalogUrl, readCatalogUrl } from '../lib/catalogUrl';
 import {
-  PRICE_OPTIONS, SORT_OPTIONS, PRICE_SLIDER_MAX, PRICE_SLIDER_STEP, formatBudget, filterProducts, sortProducts, splitFeatured,
+  DEFAULT_FILTERS, PRICE_OPTIONS, PRICE_SLIDER_MAX, PRICE_SLIDER_STEP, activeFilterCount, activeSort, countProducts,
+  createCatalog, formatBudget, sortOptions, splitFeatured,
 } from '@shopwithme/shared';
 import { usePreferences } from '../lib/PreferencesContext';
-
-const categoryFilters = [
-  { value: 'all', labelKey: 'category.all', icon: 'all' },
-  { value: 'Electronics', labelKey: 'category.electronics', icon: 'electronics' },
-  { value: 'Fashion', labelKey: 'category.fashion', icon: 'fashion' },
-  { value: 'Home & Living', labelKey: 'category.home', icon: 'home' },
-];
 
 const priceScale = [0, 125, 250, PRICE_SLIDER_MAX];
 
@@ -25,39 +21,44 @@ function SearchIcon() {
   );
 }
 
-function CategoryIcon({ name }) {
-  if (name === 'electronics') {
-    return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <rect x="3" y="4" width="18" height="13" rx="2" />
-        <path d="M8 21h8m-4-4v4" />
-      </svg>
-    );
-  }
-
-  if (name === 'fashion') {
-    return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="m16 3 5 3-2.5 5-3-1.5V21h-7V9.5L5.5 11 3 6l5-3 2 2h4l2-2Z" />
-      </svg>
-    );
-  }
-
-  if (name === 'home') {
-    return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="m3 10 9-7 9 7" />
-        <path d="M5 9v12h14V9M9 21v-7h6v7" />
-      </svg>
-    );
-  }
-
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+const categoryIcons = {
+  all: (
+    <>
       <rect x="3.5" y="3.5" width="7" height="7" rx="1.5" />
       <rect x="13.5" y="3.5" width="7" height="7" rx="1.5" />
       <rect x="3.5" y="13.5" width="7" height="7" rx="1.5" />
       <rect x="13.5" y="13.5" width="7" height="7" rx="1.5" />
+    </>
+  ),
+  Beauty: <path d="M12 3c3.5 4.2 6 7.4 6 11a6 6 0 0 1-12 0c0-3.6 2.5-6.8 6-11Zm-2.5 12a2.7 2.7 0 0 0 2.5 2.5" />,
+  Electronics: (
+    <>
+      <rect x="3" y="4" width="18" height="13" rx="2" />
+      <path d="M8 21h8m-4-4v4" />
+    </>
+  ),
+  Fashion: <path d="m16 3 5 3-2.5 5-3-1.5V21h-7V9.5L5.5 11 3 6l5-3 2 2h4l2-2Z" />,
+  'Home & Living': <path d="m3 10 9-7 9 7M5 9v12h14V9M9 21v-7h6v7" />,
+  Sports: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 3v18M3 12h18M5.6 5.6a9 9 0 0 1 0 12.8M18.4 5.6a9 9 0 0 0 0 12.8" />
+    </>
+  ),
+  Toys: (
+    <>
+      <rect x="3" y="12" width="9" height="9" rx="1.5" />
+      <rect x="12" y="12" width="9" height="9" rx="1.5" />
+      <rect x="7.5" y="3" width="9" height="9" rx="1.5" />
+    </>
+  ),
+  Other: <path d="M4 4h7.5L21 13.5 13.5 21 4 11.5V4Zm4.2 4.2h.1" />,
+};
+
+function CategoryIcon({ name }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {Object.hasOwn(categoryIcons, name) ? categoryIcons[name] : categoryIcons.Other}
     </svg>
   );
 }
@@ -185,24 +186,30 @@ function FeaturedProducts({ products }) {
 }
 
 export default function Home() {
-  const [products, setProducts] = useState([]);
+  const router = useRouter();
+  // The address is the only place the submitted search, the filters and the sort are kept.
+  const request = readCatalogUrl(router.query);
+  const { q, filters, sort } = request;
+  const address = catalogUrl(request);
+  const [catalogState, setCatalogState] = useState({ items: [], categories: [], categoriesTotal: 0, loading: true });
+  const catalog = useMemo(() => createCatalog(api, setCatalogState), []);
+  const {
+    items: products, total, hasMore, loading, error, loadingMore, moreError, categories, categoriesTotal,
+  } = catalogState;
   const [query, setQuery] = useState('');
-  const [category, setCategory] = useState('all');
-  const [sort, setSort] = useState('newest');
-  const [priceRange, setPriceRange] = useState('any');
-  // Applied range filters the grid; the draft follows the slider until "Show N products".
-  const [customRange, setCustomRange] = useState({ min: 0, max: PRICE_SLIDER_MAX });
+  // The draft follows the slider until OK.
   const [draftRange, setDraftRange] = useState({ min: 0, max: PRICE_SLIDER_MAX });
+  const [draftCount, setDraftCount] = useState(null);
   const [budgetOpen, setBudgetOpen] = useState(false);
-  const { viewMode: view, setViewMode: changeView, t } = usePreferences();
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { viewMode: view, setViewMode: changeView, t, categoryLabel } = usePreferences();
   const [categoryMenuOpen, setCategoryMenuOpen] = useState(false);
   const [activeCategoryIndex, setActiveCategoryIndex] = useState(0);
   const categoryFilterRef = useRef(null);
   const categoryTriggerRef = useRef(null);
   const categoryOptionRefs = useRef([]);
   const budgetDialogRef = useRef(null);
+  const showingRef = useRef(null);
+  const loadMoreClicked = useRef(false);
 
   // Native modal dialog gives us the backdrop, Esc-to-close, focus trap and focus return for free.
   useEffect(() => {
@@ -212,32 +219,58 @@ export default function Home() {
     if (!budgetOpen && dialog.open) dialog.close();
   }, [budgetOpen]);
 
-  const loadProducts = useCallback(async (searchTerm = '') => {
-    setLoading(true);
-    setError('');
-    try {
-      const { data } = await api.listProducts(searchTerm ? { q: searchTerm } : {});
-      setProducts(data.items || []);
-    } catch (requestError) {
-      setError(requestError?.response?.data?.error || t('marketplace.loadError'));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  // The router has no query until it is ready; loading earlier would show the whole shop first.
+  useEffect(() => {
+    if (router.isReady) catalog.load(request);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `address` stands for `request`, a new object each time
+  }, [router.isReady, address, catalog]);
 
   useEffect(() => {
-    loadProducts();
-  }, [loadProducts]);
+    setQuery(q);
+  }, [q]);
 
-  const categoryOptions = useMemo(() => categoryFilters.map((option) => ({
-    ...option,
-    label: t(option.labelKey),
-    count: option.value === 'all'
-      ? products.length
-      : products.filter((product) => product.category?.name === option.value).length,
-  })), [products, t]);
-  const selectedCategoryIndex = Math.max(0, categoryOptions.findIndex((option) => option.value === category));
-  const selectedCategory = categoryOptions[selectedCategoryIndex];
+  // The last page removes the Load more button, which would drop the keyboard focus.
+  useEffect(() => {
+    if (!hasMore && loadMoreClicked.current && document.activeElement === document.body) {
+      showingRef.current?.focus({ preventScroll: true });
+    }
+    loadMoreClicked.current = false;
+  }, [hasMore]);
+
+  useEffect(() => {
+    setDraftCount(null);
+    if (!budgetOpen) return undefined;
+    let current = true;
+    const timer = setTimeout(async () => {
+      try {
+        const count = await countProducts(api, { q, filters: { category: filters.category, price: 'custom', ...draftRange } });
+        if (current) setDraftCount(count);
+      } catch {
+        // Only a hint: OK still works without the number.
+      }
+    }, 300);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [budgetOpen, draftRange, q, filters.category]);
+
+  function change(changes) {
+    const next = catalogUrl({ ...request, ...changes });
+    if (next === address) catalog.refresh(); // the same search again: no extra Back step
+    else router.push(next, undefined, { shallow: true, scroll: false });
+  }
+
+  function changeFilters(changes) {
+    change({ filters: { ...filters, ...changes } });
+  }
+
+  const categoryOptions = [
+    { value: 'all', label: t('category.all'), count: categoriesTotal },
+    ...categories.map(({ name, count }) => ({ value: name, label: categoryLabel(name), count })),
+  ];
+  const selectedCategoryIndex = Math.max(0, categoryOptions.findIndex((option) => option.value === filters.category));
+  const selectedCategoryLabel = filters.category === 'all' ? t('category.all') : categoryLabel(filters.category);
 
   useEffect(() => {
     if (!categoryMenuOpen) return undefined;
@@ -251,16 +284,6 @@ export default function Home() {
   useEffect(() => {
     if (categoryMenuOpen) categoryOptionRefs.current[activeCategoryIndex]?.focus();
   }, [categoryMenuOpen, activeCategoryIndex]);
-
-  const visibleProducts = useMemo(() => sortProducts(
-    filterProducts(products, { category, price: priceRange, ...customRange }),
-    sort,
-  ), [products, category, priceRange, customRange, sort]);
-
-  const draftCount = useMemo(
-    () => filterProducts(products, { category, price: 'custom', ...draftRange }).length,
-    [products, category, draftRange],
-  );
 
   // Each handle is clamped against the other so min never passes max.
   function setDraftMin(value) {
@@ -276,33 +299,28 @@ export default function Home() {
   // "Custom range" only becomes the active filter on OK; until then the previous range stays applied.
   function handlePriceRangeChange(value) {
     if (value === 'custom') {
-      setDraftRange(customRange);
+      setDraftRange({ min: filters.min, max: filters.max });
       setBudgetOpen(true);
       return;
     }
-    setPriceRange(value);
-    setBudgetOpen(false);
+    changeFilters({ price: value });
   }
 
   function applyBudget() {
-    setCustomRange(draftRange);
-    setPriceRange('custom');
+    changeFilters({ price: 'custom', ...draftRange });
     setBudgetOpen(false);
   }
 
   const priceRangeOptions = PRICE_OPTIONS.map((range) => ({
     ...range,
-    label: range.value === 'custom' && priceRange === 'custom'
-      ? `${formatBudget(customRange.min)} – ${formatBudget(customRange.max)}`
+    label: range.value === 'custom' && filters.price === 'custom'
+      ? `${formatBudget(filters.min)} – ${formatBudget(filters.max)}`
       : t(`price.${range.value}`),
   }));
 
   function handleSearch(event) {
     event.preventDefault();
-    setCategory('all');
-    setPriceRange('any');
-    setBudgetOpen(false);
-    loadProducts(query.trim());
+    change({ q: query.trim() });
   }
 
   function handleCategoryKeyDown(event) {
@@ -348,7 +366,7 @@ export default function Home() {
   }
 
   function selectCategory(value) {
-    setCategory(value);
+    if (value !== filters.category) changeFilters({ category: value });
     setCategoryMenuOpen(false);
     categoryTriggerRef.current?.focus();
   }
@@ -397,14 +415,14 @@ export default function Home() {
               ref={categoryTriggerRef}
               className="category-filter-trigger"
               type="button"
-              aria-label={t('marketplace.categoryFilter', { name: selectedCategory.label })}
+              aria-label={t('marketplace.categoryFilter', { name: selectedCategoryLabel })}
               aria-haspopup="menu"
               aria-expanded={categoryMenuOpen}
               aria-controls="marketplace-category-menu"
               onClick={toggleCategoryMenu}
             >
-              <span className="category-filter-trigger-icon"><CategoryIcon name={selectedCategory.icon} /></span>
-              <span className="category-filter-trigger-label">{selectedCategory.label}</span>
+              <span className="category-filter-trigger-icon"><CategoryIcon name={filters.category} /></span>
+              <span className="category-filter-trigger-label">{selectedCategoryLabel}</span>
               <ChevronIcon className={`category-filter-chevron${categoryMenuOpen ? ' is-open' : ''}`} />
             </button>
             <div
@@ -415,7 +433,7 @@ export default function Home() {
               aria-hidden={!categoryMenuOpen}
             >
               {categoryOptions.map((option, index) => {
-                const isSelected = option.value === category;
+                const isSelected = option.value === filters.category;
                 return (
                   <button
                     className={`category-filter-option${isSelected ? ' is-selected' : ''}`}
@@ -427,7 +445,7 @@ export default function Home() {
                     key={option.value}
                     onClick={() => selectCategory(option.value)}
                   >
-                    <span className="category-filter-option-icon"><CategoryIcon name={option.icon} /></span>
+                    <span className="category-filter-option-icon"><CategoryIcon name={option.value} /></span>
                     <span className="category-filter-option-label">{option.label}</span>
                     <span className="category-filter-option-count">{option.count}</span>
                     <span className="category-filter-option-check"><CheckIcon /></span>
@@ -440,7 +458,7 @@ export default function Home() {
             className="marketplace-sort-select marketplace-price-select"
             label={t('marketplace.filterByPrice')}
             icon="price"
-            value={priceRange}
+            value={filters.price}
             onChange={handlePriceRangeChange}
             options={priceRangeOptions}
           />
@@ -448,9 +466,9 @@ export default function Home() {
             className="marketplace-sort-select"
             label={t('marketplace.sortProducts')}
             icon="sort"
-            value={sort}
-            onChange={setSort}
-            options={SORT_OPTIONS.map(({ value }) => ({ value, label: t(`sort.${value}`) }))}
+            value={activeSort(sort, q)}
+            onChange={(value) => change({ sort: value === sortOptions(q)[0] ? '' : value })}
+            options={sortOptions(q).map((value) => ({ value, label: t(`sort.${value}`) }))}
           />
           <div className="view-switcher" role="radiogroup" aria-label={t('marketplace.productView')}>
             {viewOptions.map((option) => (
@@ -528,7 +546,7 @@ export default function Home() {
             </div>
             <div className="budget-actions">
               <span className="budget-count" role="status">
-                {t('budget.match', { count: draftCount })}
+                {draftCount === null ? '…' : t('budget.match', { count: draftCount })}
               </span>
               <button className="budget-cancel" type="button" onClick={() => setBudgetOpen(false)}>{t('common.cancel')}</button>
               <button className="auth-submit budget-apply" type="button" onClick={applyBudget}>{t('common.ok')}</button>
@@ -537,15 +555,18 @@ export default function Home() {
         </dialog>
 
         {error ? (
-          <div className="marketplace-message error-message" role="alert">{error}</div>
-        ) : loading ? (
+          <div className="marketplace-message">
+            <p className="error-message" role="alert">{error.response?.data?.error || t('marketplace.loadError')}</p>
+            <button className="seller-button seller-button--primary" type="button" onClick={catalog.refresh}>{t('common.tryAgain')}</button>
+          </div>
+        ) : loading && !products.length ? (
           <div className="marketplace-message" role="status">{t('marketplace.loading')}</div>
-        ) : visibleProducts.length ? (
+        ) : products.length ? (
           view === 'featured' ? (
-            <FeaturedProducts products={visibleProducts} />
+            <FeaturedProducts products={products} />
           ) : (
             <div className={view === 'list' ? 'product-list' : 'product-grid'}>
-              {visibleProducts.map((product) => (
+              {products.map((product) => (
                 <ProductCard key={product.id} product={product} variant={view === 'list' ? 'list' : 'grid'} />
               ))}
             </div>
@@ -553,8 +574,30 @@ export default function Home() {
         ) : (
           <div className="empty-state" role="status">
             <EmptyCartIllustration />
-            <h2>{t(products.length ? 'marketplace.noMatch' : query.trim() ? 'marketplace.noResults' : 'marketplace.noProducts')}</h2>
-            <p>{t(products.length || query.trim() ? 'marketplace.tryAnother' : 'marketplace.checkBack')}</p>
+            <h2>{t(activeFilterCount(filters) ? 'marketplace.noMatch' : q ? 'marketplace.noResults' : 'marketplace.noProducts')}</h2>
+            <p>{t(activeFilterCount(filters) || q ? 'marketplace.tryAnother' : 'marketplace.checkBack')}</p>
+            {activeFilterCount(filters) > 0 && (
+              <button className="seller-button seller-button--primary" type="button" onClick={() => change({ filters: DEFAULT_FILTERS })}>
+                {t('marketplace.clearFilters')}
+              </button>
+            )}
+          </div>
+        )}
+        {products.length > 0 && (
+          <div className="marketplace-more">
+            <p ref={showingRef} tabIndex={-1} role="status">{t('marketplace.showing', { shown: products.length, total })}</p>
+            {moreError && <p className="error-message" role="alert">{t('marketplace.loadMoreError')}</p>}
+            {hasMore && (
+              // Not disabled while loading, because that would drop the keyboard focus. A second click does nothing.
+              <button
+                className="seller-button seller-button--primary"
+                type="button"
+                aria-disabled={loadingMore}
+                onClick={() => { loadMoreClicked.current = true; catalog.loadMore(); }}
+              >
+                {t(loadingMore ? 'marketplace.loadingMore' : moreError ? 'common.tryAgain' : 'marketplace.loadMore')}
+              </button>
+            )}
           </div>
         )}
       </section>
