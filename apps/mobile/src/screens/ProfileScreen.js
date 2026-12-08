@@ -5,6 +5,7 @@ import {
 import { useFocusEffect } from '@react-navigation/native';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import AccountForms from '../components/AccountForms';
 import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
@@ -299,6 +300,7 @@ export default function ProfileScreen({ navigation }) {
           <View style={styles.flex}>
             <Text style={styles.name} numberOfLines={1}>{user?.fullName}</Text>
             <Text style={styles.email} numberOfLines={1}>{user?.email}</Text>
+            {!!user?.phone && <Text style={styles.email}>{user.phone}</Text>}
           </View>
         </View>
         {user?.isSeller ? (
@@ -306,6 +308,7 @@ export default function ProfileScreen({ navigation }) {
         ) : !showStoreSetup && (
           <Button title={t('profile.becomeSeller')} onPress={() => setShowStoreSetup(true)} style={styles.accountAction} />
         )}
+        <AccountForms />
       </GlassCard>
 
       {!user?.isSeller && showStoreSetup && (

@@ -1,6 +1,28 @@
 # ShopWithMe: Test Scenario Results
 
-First run on 2026-11-30 against `ShopWithMe_test_scenarios.md`. API scenarios rerun on 2026-12-08 for v1.4; the section below has those results. Everything after it is the original run.
+First run on 2026-11-30 against `ShopWithMe_test_scenarios.md`. API scenarios were rerun for v1.4 (2026-12-08) and v1.4.1 (2026-12-09), newest first below. Everything after those two sections is the original run.
+
+## v1.4.1 rerun (2026-12-09, API scenarios only)
+
+| Result | Count |
+|---|---|
+| PASS | 103 |
+| FAIL | 2 (SUP-02, SEC-04: unchanged, see v1.4 below) |
+| DECISION | 4 (unchanged) |
+| N/A | 3 (unchanged) |
+
+**Now passing**
+- **SEC-05:** ten wrong passwords return 401 and the eleventh returns 429.
+
+**New scenarios**
+- **AUTH-08:** a reset with the right code ends the old login, and the new password works.
+- **AUTH-09:** 20 wrong codes sent at once count as 5 tries, and the right code then fails.
+- **AUTH-10:** the right code sent twice at once works once.
+- **AUTH-11:** changing the password ends the other login and keeps this one.
+- **AUTH-12:** a profile edit can't change the email or seller status.
+- **AUTH-13:** a reset and a password change at the same moment: one wins and the other gets 400 or 409. This first exposed a database deadlock that returned 500; it is fixed in `authController.js`.
+
+The server log had no `passwordHash`, and no code outside the printed emails.
 
 ## v1.4 rerun (2026-12-08, API scenarios only)
 
@@ -40,10 +62,10 @@ The script's seller setup was also updated, because store addresses have been re
 - **Web (section 11):** checked in headless Microsoft Edge during the Phase 2 testing, logged out, as a buyer, and as a seller.
 - **Mobile (section 12):** checked with the unit tests and the navigation files. No device or emulator was available.
 
-To rerun: start a backend on the test database, then run the scenarios.
+To rerun: start (or restart) a backend on the test database, then run the scenarios.
 ```bash
 # from backend/  (DATABASE_URL = the .env URL with the database name changed to shopwithme_test)
-DATABASE_URL="postgresql://postgres:<pw>@localhost:5434/shopwithme_test?schema=public" PORT=4100 node src/server.js
+DATABASE_URL="postgresql://postgres:<pw>@localhost:5434/shopwithme_test?schema=public" PORT=4100 SIGNUP_LIMIT=1000 SMTP_URL=print node src/server.js
 node scenarios/run-scenarios.js                 # all sections
 node scenarios/run-scenarios.js --only=CART,CHK # selected sections
 ```

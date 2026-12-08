@@ -11,7 +11,7 @@ const app = require('../src/app');
 const { signToken } = require('../src/utils/auth');
 
 const token = signToken({ id: 'seller-1', email: 'seller@example.com', isSeller: true });
-const seller = { isSeller: true, sellerProfile: { userId: 'seller-1' } };
+const seller = { tokenVersion: 0, isSeller: true, sellerProfile: { userId: 'seller-1' } };
 let server;
 let origin;
 

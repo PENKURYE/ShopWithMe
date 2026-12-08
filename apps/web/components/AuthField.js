@@ -22,7 +22,7 @@ const icons = {
   ),
 };
 
-export default function AuthField({ label, icon, id, type, ...inputProps }) {
+export default function AuthField({ label, icon, id, type, hint, error, ...inputProps }) {
   const { t } = usePreferences();
   const generatedId = useId();
   const inputId = id || generatedId;
@@ -36,7 +36,13 @@ export default function AuthField({ label, icon, id, type, ...inputProps }) {
         <svg className="auth-field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           {icons[icon]}
         </svg>
-        <input {...inputProps} id={inputId} type={isPassword && passwordVisible ? 'text' : type} />
+        <input
+          {...inputProps}
+          id={inputId}
+          type={isPassword && passwordVisible ? 'text' : type}
+          aria-invalid={error ? true : undefined}
+          aria-describedby={error || hint ? `${inputId}-note` : undefined}
+        />
         {isPassword && (
           <button
             className="auth-password-toggle"
@@ -65,6 +71,9 @@ export default function AuthField({ label, icon, id, type, ...inputProps }) {
           </button>
         )}
       </span>
+      {error
+        ? <p className="auth-error" id={`${inputId}-note`} role="alert">{error}</p>
+        : hint && <p className="auth-hint" id={`${inputId}-note`}>{hint}</p>}
     </div>
   );
 }

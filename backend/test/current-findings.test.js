@@ -73,7 +73,7 @@ test('registration and login normalize email before persistence and lookup', asy
 
   const registerResponse = response();
   await loaded.module.register({
-    body: { email: '  BUYER@Example.COM  ', password: 'pass', fullName: 'Buyer' },
+    body: { email: '  BUYER@Example.COM  ', password: 'password', fullName: 'Buyer' },
   }, registerResponse);
   assert.equal(created.email, 'buyer@example.com');
   assert.equal(registerResponse.statusCode, 201);

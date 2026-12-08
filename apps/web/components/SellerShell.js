@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { useAuth } from '../lib/AuthContext';
 import { useState } from 'react';
 import { api } from '../lib/api';
-import { loginHref } from '../lib/useRequireAuth';
+import { loginHref } from '../lib/safeNextPath';
 import { usePreferences } from '../lib/PreferencesContext';
 
 const sections = [
@@ -53,7 +53,7 @@ export default function SellerShell({ children, title, description, action }) {
     else if (!user.isSeller && router.pathname === '/seller/support') {
       api.sellerSupportStaff()
         .then(() => setSupportAccess(true))
-        .catch(() => router.replace('/profile'));
+        .catch((err) => { if (err?.response?.status !== 401) router.replace('/profile'); }); // 401 goes to login, see AuthContext
     } else if (!user.isSeller) {
       setSupportAccess(false);
       router.replace('/profile');

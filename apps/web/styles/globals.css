@@ -2352,6 +2352,19 @@ textarea:focus-visible {
   font-size: 13px;
 }
 
+.auth-hint {
+  margin: 0;
+  color: var(--text-6d7691);
+  font-size: 12px;
+}
+
+.auth-forgot {
+  align-self: flex-end;
+  color: var(--text-3262f4);
+  font-size: 13px;
+  font-weight: 650;
+}
+
 .auth-submit {
   display: inline-flex;
   width: 100%;
@@ -2410,13 +2423,35 @@ textarea:focus-visible {
   text-align: center;
 }
 
-.auth-switch a {
+.auth-switch--split {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.auth-switch button {
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+}
+
+.auth-switch a,
+.auth-switch button:enabled {
   color: var(--text-3262f4);
   font-weight: 700;
   text-decoration: none;
 }
 
-.auth-switch a:hover {
+.auth-switch button:disabled {
+  color: inherit;
+  cursor: default;
+}
+
+.auth-switch a:hover,
+.auth-switch button:enabled:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -4807,6 +4842,7 @@ textarea:focus-visible {
 
 .seller-account-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 13px;
   margin-bottom: 14px;
@@ -4825,14 +4861,52 @@ textarea:focus-visible {
   font-size: 17px;
 }
 
-.seller-account-card h2 {
+.seller-account-copy {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.seller-account-copy h2 {
   margin: 0;
   color: var(--text-202b4a);
   font-size: 15px;
 }
 
-.seller-account-card p {
+.seller-account-copy p {
   margin: 5px 0 0;
+  color: var(--text-7d86a0);
+  font-size: 11px;
+}
+
+.account-forms {
+  display: grid;
+  flex-basis: 100%;
+  gap: 13px;
+}
+
+.account-forms h3,
+.account-forms .seller-alert {
+  margin: 0;
+}
+
+.account-forms h3 {
+  color: var(--text-202b4a);
+  font-size: 14px;
+}
+
+.account-forms .seller-form-actions {
+  margin-top: 0;
+}
+
+.account-forms-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+
+.account-forms-note {
+  margin: 0;
   color: var(--text-7d86a0);
   font-size: 11px;
 }

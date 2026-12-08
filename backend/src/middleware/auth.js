@@ -1,7 +1,7 @@
 const { verifyToken } = require('../utils/auth');
 const prisma = require('../config/prisma');
 
-// Verifies the JWT and attaches { id, email, isSeller } to req.user
+// Verifies the JWT, checks that no password change has ended it, and attaches { id, email, isSeller } to req.user
 function requireAuth(req, res, next) {
   const header = req.headers.authorization || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : null;
@@ -10,13 +10,21 @@ function requireAuth(req, res, next) {
     return res.status(401).json({ error: 'Missing authentication token' });
   }
 
+  const reject = () => res.status(401).json({ error: 'Invalid or expired token' });
+  let payload;
   try {
-    const payload = verifyToken(token);
-    req.user = { id: payload.sub, email: payload.email, isSeller: payload.isSeller };
-    next();
+    payload = verifyToken(token);
   } catch (err) {
-    return res.status(401).json({ error: 'Invalid or expired token' });
+    return reject();
   }
+
+  // A database failure goes to next(), not 401: the apps log out on 401.
+  prisma.user.findUnique({ where: { id: payload.sub }, select: { tokenVersion: true } }).then((user) => {
+    // Tokens from before v1.4.1 have no version and count as 0.
+    if (!user || user.tokenVersion !== (payload.tokenVersion ?? 0)) return reject();
+    req.user = { id: payload.sub, email: payload.email, isSeller: payload.isSeller };
+    return next();
+  }).catch(next);
 }
 
 function requireSeller(req, res, next) {

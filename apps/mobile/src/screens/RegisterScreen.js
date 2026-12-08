@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Alert } from 'react-native';
+import { passwordProblem } from '@shopwithme/shared';
 import { useAuth } from '../context/AuthContext';
 import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
@@ -16,14 +17,20 @@ export default function RegisterScreen() {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [passwordError, setPasswordError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   async function handleRegister() {
+    const problem = passwordProblem(password);
+    setPasswordError(problem ? t(problem) : '');
+    if (problem) return;
     setSubmitting(true);
     try {
       await register({ fullName, email, password });
     } catch (err) {
-      Alert.alert(t('auth.registerFailed'), err?.response?.data?.error || t('auth.tryAgain'));
+      const data = err?.response?.data;
+      if (data?.field === 'password') setPasswordError(data.error);
+      else Alert.alert(t('auth.registerFailed'), data?.error || t('auth.tryAgain'));
     } finally {
       setSubmitting(false);
     }
@@ -47,7 +54,16 @@ export default function RegisterScreen() {
           value={email}
           onChangeText={setEmail}
         />
-        <TextField label={t('auth.password')} icon="lock" placeholder={t('auth.password')} secureTextEntry value={password} onChangeText={setPassword} />
+        <TextField
+          label={t('auth.password')}
+          icon="lock"
+          placeholder={t('auth.password')}
+          secureTextEntry
+          value={password}
+          onChangeText={setPassword}
+          hint={t('auth.passwordRule')}
+          error={passwordError}
+        />
         <Button title={t('auth.createAccount')} onPress={handleRegister} loading={submitting} style={styles.submit} />
         <Text style={styles.hint}>
           {t('auth.hint')}

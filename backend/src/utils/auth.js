@@ -3,7 +3,7 @@ const bcrypt = require('bcryptjs');
 
 function signToken(user) {
   return jwt.sign(
-    { sub: user.id, email: user.email, isSeller: user.isSeller },
+    { sub: user.id, email: user.email, isSeller: user.isSeller, tokenVersion: user.tokenVersion },
     process.env.JWT_SECRET,
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );

@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
+import { passwordProblem } from '@shopwithme/shared';
 import AuthField from '../../components/AuthField';
+import AuthMark from '../../components/AuthMark';
 import { useAuth } from '../../lib/AuthContext';
 import { safeNextPath } from '../../lib/safeNextPath';
 import { usePreferences } from '../../lib/PreferencesContext';
@@ -14,17 +16,22 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [passwordError, setPasswordError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   async function handleSubmit(e) {
     e.preventDefault();
-    setSubmitting(true);
+    const problem = passwordProblem(password);
+    setPasswordError(problem ? t(problem) : '');
     setError('');
+    if (problem) return;
+    setSubmitting(true);
     try {
       await register({ fullName, email, password });
       router.push(safeNextPath(router.query.next));
     } catch (err) {
-      setError(err?.response?.data?.error || t('auth.registerFailed'));
+      const data = err?.response?.data;
+      (data?.field === 'password' ? setPasswordError : setError)(data?.error || t('auth.registerFailed'));
     } finally {
       setSubmitting(false);
     }
@@ -33,19 +40,7 @@ export default function RegisterPage() {
   return (
     <div className="auth-page">
       <section className="auth-card" aria-labelledby="create-account-title">
-        <div className="auth-card-mark" aria-hidden="true">
-          <svg viewBox="0 0 40 40" fill="none">
-            <defs>
-              <linearGradient id="auth-bag-gradient" x1="7" y1="5" x2="33" y2="36" gradientUnits="userSpaceOnUse">
-                <stop stopColor="#8497FF" />
-                <stop offset="1" stopColor="#2785FF" />
-              </linearGradient>
-            </defs>
-            <path d="M12.5 14V11a7.5 7.5 0 0 1 15 0v3" stroke="#5578FF" strokeWidth="2.8" strokeLinecap="round" />
-            <path d="M8 14.5h24l2 19H6l2-19Z" fill="url(#auth-bag-gradient)" />
-            <path d="M12 18v10" stroke="white" strokeOpacity=".38" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-        </div>
+        <AuthMark />
         <h1 id="create-account-title">{t('auth.registerTitle')}</h1>
         <p className="auth-subtitle">{t('auth.registerSubtitle')}</p>
 
@@ -81,6 +76,8 @@ export default function RegisterPage() {
             placeholder={t('auth.newPasswordPlaceholder')}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
+            hint={t('auth.passwordRule')}
+            error={passwordError}
             required
           />
           {error && <p className="auth-error" role="alert">{error}</p>}
