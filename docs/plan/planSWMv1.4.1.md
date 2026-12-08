@@ -377,7 +377,7 @@ model PasswordReset {
 3. `checkCode` first adds 1 to `attempts` with `updateMany`, requiring a code, a future expiry and `attempts` below 5. This runs **outside** the password transaction, so a failed try stays counted. Only then does it compare the hashes, with `crypto.timingSafeEqual`.
 4. Reset then runs one transaction: clear the code with `updateMany`, requiring the same `codeHash`, and call `setPassword`. If the code was already cleared, return the normal code error.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `a known and an unknown email get the same reply`: same status and body. Only the known one is emailed. `' SOK@Example.com '` finds the account.
   - `the reply does not wait for the email`: a send that never finishes still gets 200.
   - `a failed email is logged without the code` and the next request still works.
@@ -388,14 +388,14 @@ model PasswordReset {
   - `a weak new password doesn't use up a try`: 400 with `field: 'password'`, and `attempts` is unchanged.
   - `codes are printed only when SMTP_URL is print and the server is not live`: with it empty, or `print` in production, forgot returns 503 and prints nothing.
   - `both password emails are sent`: a change and a reset each send "Your ShopWithMe password was changed".
-- [ ] **Step 2:** Run `npm --prefix backend test`. The new tests fail.
-- [ ] **Step 3: Implement.**
+- [x] **Step 2:** Run `npm --prefix backend test`. The new tests fail.
+- [x] **Step 3: Implement.**
   - Pass `to` to `nodemailer` as `{ name: '', address: email }`. A plain string with a comma in it would send to two people.
   - Emails are plain text, English first and then Khmer. Code subject: `Your ShopWithMe code`, without the code itself, so it doesn't show on a locked phone.
   - A password change still works when email isn't available. It just sends nothing.
-- [ ] **Step 4:** Add `SMTP_URL="print"` and `MAIL_FROM="ShopWithMe <no-reply@example.com>"` to `.env.example` with a one-line explanation, and the same two lines to the local `backend/.env`.
-- [ ] **Step 5:** `npm --prefix backend test` passes.
-- [ ] **Step 6: Commit:** `feat(api): reset a forgotten password with an emailed code`
+- [x] **Step 4:** Add `SMTP_URL="print"` and `MAIL_FROM="ShopWithMe <no-reply@example.com>"` to `.env.example` with a one-line explanation, and the same two lines to the local `backend/.env`.
+- [x] **Step 5:** `npm --prefix backend test` passes.
+- [x] **Step 6: Commit:** `feat(api): reset a forgotten password with an emailed code`
 
 ### Task 3: Limits on tries
 

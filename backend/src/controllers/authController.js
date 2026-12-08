@@ -2,6 +2,8 @@ const prisma = require('../config/prisma');
 const { hashPassword, comparePassword, signToken } = require('../utils/auth');
 const { validatePassword, validateProfile } = require('../utils/accountRules');
 const { audit } = require('../utils/moduleEvents');
+const { emailAvailable, sendEmail, sendInBackground } = require('../utils/mailer');
+const { issueCode, checkCode } = require('../utils/passwordReset');
 
 // Compared when the email is unknown, so login takes as long as for a real account.
 const DUMMY_HASH = '$2a$10$g42de1sBZNdOUQ6I/wNOD.yvMSCjKWPotTPBbbm8IXeLY.xUqfDju';
@@ -75,7 +77,66 @@ async function changePassword(req, res) {
   if (error) return res.status(400).json({ error, field });
   const passwordHash = await hashPassword(password);
   const updated = await prisma.$transaction((tx) => setPassword(tx, user, passwordHash));
+  sendPasswordChanged(user.email);
   res.json({ token: signToken(updated), user: sanitize(updated) });
+}
+
+async function forgotPassword(req, res) {
+  if (!emailAvailable()) return res.status(503).json({ error: 'Password reset is unavailable right now. Please try again later.' });
+  // Replies before looking for the account, so neither the reply nor its timing shows whether it exists.
+  res.json({ message: 'If this email has an account, we sent a code.' });
+  const email = normalizeEmail(req.body.email);
+  sendInBackground(async () => {
+    const user = email && await prisma.user.findUnique({ where: { email } });
+    const code = user && await issueCode(prisma, user.id);
+    if (code) await sendEmail({ to: user.email, subject: 'Your ShopWithMe code', text: codeEmail(code) });
+  });
+}
+
+async function resetPassword(req, res) {
+  const { password, error, field } = validatePassword(req.body.password);
+  if (error) return res.status(400).json({ error, field });
+  const badCode = () => res.status(400).json({ error: 'That code is wrong or has expired.', field: 'code' });
+  const email = normalizeEmail(req.body.email);
+  const code = typeof req.body.code === 'string' ? req.body.code.trim() : '';
+  if (!email || !/^\d{6}$/.test(code)) return badCode();
+  const user = await prisma.user.findUnique({ where: { email } });
+  const codeHash = user && await checkCode(prisma, user.id, code);
+  if (!codeHash) return badCode();
+
+  const passwordHash = await hashPassword(password);
+  const updated = await prisma.$transaction(async (tx) => {
+    const used = await tx.passwordReset.updateMany({ where: { userId: user.id, codeHash }, data: { codeHash: null } });
+    return used.count ? setPassword(tx, user, passwordHash) : null;
+  });
+  if (!updated) return badCode(); // used by another request, or replaced by a newer code
+  sendPasswordChanged(user.email);
+  res.json({ token: signToken(updated), user: sanitize(updated) });
+}
+
+function codeEmail(code) {
+  return `Your ShopWithMe password reset code is ${code}
+
+It works for 15 minutes. Never share it with anyone.
+If you didn't ask for it, ignore this email.
+
+លេខកូដកំណត់ពាក្យសម្ងាត់ ShopWithMe ថ្មីរបស់អ្នកគឺ ${code}
+
+លេខកូដនេះប្រើបានរយៈពេល 15 នាទី។ កុំប្រាប់លេខកូដនេះទៅអ្នកណាឡើយ។
+បើអ្នកមិនបានស្នើសុំទេ សូមកុំខ្វល់ពីអ៊ីមែលនេះ។`;
+}
+
+function sendPasswordChanged(to) {
+  if (!emailAvailable()) return;
+  sendInBackground(() => sendEmail({
+    to,
+    subject: 'Your ShopWithMe password was changed',
+    text: `Your ShopWithMe password was changed, and your other devices were logged out.
+If this wasn't you, use "Forgot password?" on the login page to take your account back.
+
+ពាក្យសម្ងាត់ ShopWithMe របស់អ្នកត្រូវបានប្តូរ ហើយឧបករណ៍ផ្សេងទៀតត្រូវបានចាកចេញពីគណនី។
+បើមិនមែនជាអ្នកទេ សូមប្រើ «ភ្លេចពាក្យសម្ងាត់?» នៅទំព័រចូលគណនី ដើម្បីយកគណនីរបស់អ្នកមកវិញ។`,
+  }));
 }
 
 // Ends every existing login and any reset code. `user` is the row just read: if its password changed since, nothing happens.
@@ -101,4 +162,4 @@ function normalizeEmail(email) {
   return typeof email === 'string' ? email.trim().toLowerCase() : '';
 }
 
-module.exports = { register, login, me, updateMe, changePassword, normalizeEmail };
+module.exports = { register, login, me, updateMe, changePassword, forgotPassword, resetPassword, normalizeEmail };
