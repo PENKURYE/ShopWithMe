@@ -45,9 +45,12 @@ const undecidedRefunds = {
   select: { id: true },
 };
 
-// Ship skips these. An approved refund for part of the quantity doesn't hold the rest.
+// Ship skips these. Needs item.order. An approved refund for part of the quantity doesn't hold the rest. In a paid order,
+// neither does one for part of the price: the buyer still paid for the item, and it can't be cancelled any more.
 function isShippingHeld(item) {
-  return item.refundRequests.length > 0 || item.refundReservedQuantity >= item.quantity;
+  if (item.refundRequests.length > 0) return true;
+  if (item.refundReservedQuantity < item.quantity) return false;
+  return !item.order.payBy || item.refundReservedAmountMinor >= toMinor(item.unitPrice) * item.quantity;
 }
 
 function httpError(status, message) {

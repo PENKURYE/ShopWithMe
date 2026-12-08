@@ -280,6 +280,7 @@ Before launch, also ask a local adviser about holding money for sellers, taxes, 
 | What does PayWay return when a KHQR payer pays in riel? | Sandbox |
 | Which key signs PayWay's messages? The documents say only "secret key". The code expects the API key. A message we can't verify is refused, and the server still asks PayWay itself. | Ask ABA, or the first message after hosting |
 | What does PayWay say when we close a payment that was already paid, declined or expired? | Sandbox |
+| Does PayWay's page send the buyer's browser to another web address right after the form? Our payment page would block that. | Sandbox |
 
 PayWay's rules here come from its public documents, read on 2026-12-09. Nothing has been tried against PayWay yet.
 
@@ -572,7 +573,8 @@ Each phase leaves the app working:
   - Item earned = `(line − refunds) − commission on that rest`. Every refund transaction counts from the moment it is created, including `FAILED` and `MANUAL`, because the buyer is owed it.
   - Item owed = earned − its `PayoutItem` amounts.
   - Ready = delivered at least 7 days ago with no undecided refund request, or already paid out before.
-- `POST /api/admin/payouts` with `{ sellerId, amountMinor, reference }` locks the seller, calculates again, and returns 409 if the amount changed or isn't above zero.
+- `POST /api/admin/payouts` with `{ sellerId, items, paidOutMinor, reference }`, as the page showed them, locks the seller and returns 409 if another payout was recorded since. Changed after the review: the owner sends the money first, so a changed amount must not stop the record.
+- `POST /api/admin/payments/:id/done` marks a wrong amount as solved and cancels the order. Added after the review.
 - `GET /api/admin/payments` → `{ toPay, attention }`, and the KHQR, retry and done routes from the design
 - `npm run make-admin -- someone@example.com` in `backend`
 
@@ -628,5 +630,5 @@ Each phase leaves the app working:
 - [x] **Step 4: Update the README:** payment settings, test mode, the owner account, how payouts and failed refunds work, the new migration, and what must be done before real payments.
 - [x] **Step 5: Final check.** All three test suites, the web build and both mobile bundles pass.
 - [x] **Step 6: Commit:** `docs: v1.6 payments, with scenario results`
-- [ ] **Step 7: One separate reviewer** checks the whole branch with the Review Focus above. Fix what matters, each with a failing test first where one is possible.
+- [x] **Step 7: One separate reviewer** checks the whole branch with the Review Focus above. Fix what matters, each with a failing test first where one is possible.
 - [ ] **Step 8: Ask the owner** to try it and approve the merge into `master`.

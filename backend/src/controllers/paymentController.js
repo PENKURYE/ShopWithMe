@@ -68,7 +68,10 @@ async function cancelOrder(req, res) {
   const order = await findOrder(req);
   if (!order) return notFound(res);
   const result = await withCompany(res, () => closeUnpaid(order.id, req.user.id));
-  if (result) res.json({ status: paymentState(await findOrder(req)) });
+  if (!result) return;
+  const status = paymentState(await findOrder(req));
+  if (status === 'PROBLEM') return res.status(409).json({ error: 'We received a different amount for this order. We are solving it.' });
+  res.json({ status });
 }
 
 const ENTITIES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };

@@ -260,13 +260,17 @@ async function office(t, items, seed = {}) {
   return {
     db, request, a, b, buyer, owner,
     get: async () => (await request(owner, 'GET', '/api/admin/payments')).body,
-    pay: (body = {}) => request(owner, 'POST', '/api/admin/payouts', { sellerId: 'seller-a', amountMinor: 2020, reference: ' FT123 ', ...body }),
+    // Records what the page shows. `shown` is a page opened earlier.
+    async pay(body = {}, shown) {
+      const { sellerId, items, paidOutMinor } = (shown || (await this.get()).toPay).find((row) => row.sellerId === 'seller-a') || { sellerId: 'seller-a', items: { a: 1 }, paidOutMinor: 0 };
+      return request(owner, 'POST', '/api/admin/payouts', { sellerId, items, paidOutMinor, reference: ' FT123 ', ...body });
+    },
   };
 }
 
 test('only the owner can use the admin routes, checked on every request', async (t) => {
   const s = await office(t, [line('a')]);
-  const routes = [['GET', '/payments'], ['POST', '/payouts'], ['GET', '/sellers/seller-a/khqr'], ['POST', '/refunds/x/retry'], ['POST', '/refunds/x/done']];
+  const routes = [['GET', '/payments'], ['POST', '/payouts'], ['GET', '/sellers/seller-a/khqr'], ['POST', '/refunds/x/retry'], ['POST', '/refunds/x/done'], ['POST', '/payments/x/done']];
   for (const [method, url] of routes) {
     for (const [user, status] of [[null, 401], [s.buyer, 403], [s.a, 403]]) {
       assert.equal((await s.request(user, method, `/api/admin${url}`, method === 'POST' ? {} : undefined)).status, status, url);
@@ -293,7 +297,7 @@ test('the owner sees who to pay, and records it once', async (t) => {
   assert.deepEqual(toPay.map((row) => [row.sellerId, row.storeName, row.readyMinor, row.details?.accountNumber]), [['seller-a', 'Store A', 2020, '000 123'], ['seller-b', 'Store B', 2020, undefined]]);
   assert.equal(toPay[0].details.khqrKey, undefined);
 
-  const answers = await Promise.all([s.pay(), s.pay()]);
+  const answers = await Promise.all([s.pay({}, toPay), s.pay({}, toPay)]);
   assert.deepEqual(answers.map((res) => res.status).sort(), [201, 409]);
   assert.deepEqual(s.db.store.payout.map((p) => [p.sellerId, p.amountMinor, p.reference, p.createdById]), [['seller-a', 2020, 'FT123', 'owner']]);
   assert.deepEqual(s.db.store.payoutItem.map((i) => [i.payoutId, i.orderItemId, i.amountMinor]), [[s.db.store.payout[0].id, 'a', 2020]]);
@@ -308,22 +312,33 @@ test('the owner sees who to pay, and records it once', async (t) => {
   assert.equal((await s.request(s.buyer, 'GET', '/api/sellers/earnings')).status, 403);
 });
 
-test('a payout takes an earlier refund into account and is refused when the amount changed', async (t) => {
+test('a payout takes an earlier refund into account', async (t) => {
   const s = await office(t, [line('a'), line('b')], {
     payoutItem: [{ payoutId: 'p', orderItemId: 'a', amountMinor: 2020 }], refundTransaction: [refundOf('a', 1010)],
   });
-  assert.equal((await s.pay()).status, 409);
-  assert.equal((await s.pay({ amountMinor: 1010 })).status, 201);
+  assert.equal((await s.pay()).body.payout.amountMinor, 1010);
   assert.deepEqual(s.db.store.payoutItem.slice(1).map((i) => [i.orderItemId, i.amountMinor]), [['a', -1010], ['b', 2020]]);
+});
+
+test('money that was sent can be recorded, whatever became ready or was refunded meanwhile', async (t) => {
+  const s = await office(t, [line('a'), line('b', { deliveredAt: ago(DAY) })]);
+  const { toPay } = await s.get();
+  Object.assign(s.db.store.orderItem[1], { deliveredAt: ago(8 * DAY) });
+  s.db.store.refundTransaction.push(refundOf('a', 1010));
+  assert.equal((await s.pay({}, toPay)).body.payout.amountMinor, 2020);
+  const [next] = (await s.get()).toPay;
+  assert.deepEqual([next.readyMinor, next.items, next.paidOutMinor], [1010, { a: -1010, b: 2020 }, 2020]);
+  assert.equal((await s.pay({}, toPay)).status, 409, 'the same page again');
 });
 
 test('a payout needs an amount above zero, a reference and payout details', async (t) => {
   const s = await office(t, [line('a'), line('c', { sellerId: 'seller-b' })], {});
-  for (const body of [{ reference: ' ' }, { reference: 'x'.repeat(101) }, { amountMinor: '2020' }, { amountMinor: 0 }, { amountMinor: -5 }, { amountMinor: 20.2 }, { sellerId: 5 }]) {
+  for (const body of [{ reference: ' ' }, { reference: 'x'.repeat(101) }, { items: { a: '2020' } }, { items: {} }, { items: null }, { items: 5 }, { items: { a: 0 } }, { items: { a: -5 } }, { items: { a: 20.2 } }, { items: { a: 2 ** 31 } }, { sellerId: 5 }]) {
     assert.equal((await s.pay(body)).status, 400, JSON.stringify(body));
   }
   assert.equal((await s.pay({ sellerId: 'seller-b' })).status, 409, 'no payout details');
   assert.equal((await s.pay({ sellerId: 'nobody' })).status, 409);
+  for (const items of [{ a: 2020, c: 2020 }, { nothing: 5 }]) assert.equal((await s.pay({ items })).status, 409, 'not their items');
   assert.equal(s.db.store.payout.length, 0);
 });
 
@@ -341,6 +356,38 @@ test('failed refunds and wrong amounts wait for the owner', async (t) => {
   const found = (await s.get()).attention;
   assert.deepEqual(found.refunds.map((r) => [r.id, r.orderId, r.title, r.amountMinor, r.failureReason, r.buyer.email]), [['r1', 'new', 'Shirt', 1010, 'The balance is too low', 'buyer-1@example.com']]);
   assert.deepEqual(found.payments.map((p) => [p.id, p.orderId, p.amountMinor, p.details, p.code]), [['pay-2', 'unpaid', 4040, 'Expected 4040, received 4000', undefined]]);
+});
+
+test('a refund without an answer for a day is shown, and can not be sent by hand', async (t) => {
+  const s = await attention(t);
+  for (const status of ['PENDING', 'SENDING']) {
+    Object.assign(s.db.store.refundTransaction[0], { status, createdAt: ago(DAY - 1) });
+    assert.deepEqual((await s.get()).attention.refunds, []);
+    s.db.store.refundTransaction[0].createdAt = ago(DAY + 1);
+    assert.deepEqual((await s.get()).attention.refunds.map((r) => [r.id, r.status]), [['r1', status]]);
+    assert.equal((await s.request(s.owner, 'POST', '/api/admin/refunds/r1/done', { reference: 'x' })).status, 409);
+  }
+  for (const status of ['CONFIRMED', 'MANUAL']) {
+    s.db.store.refundTransaction[0].status = status;
+    assert.deepEqual((await s.get()).attention.refunds, []);
+  }
+});
+
+test('a solved wrong amount cancels the order and returns its stock once', async (t) => {
+  const s = await attention(t);
+  s.db.store.orderItem.push(line('u', { orderId: 'unpaid', status: 'PENDING', deliveredAt: null }));
+  Object.assign(s.db.store.product[0], { trackInventory: true, stock: 3 });
+  const solve = (id = 'pay-2') => s.request(s.owner, 'POST', `/api/admin/payments/${id}/done`);
+  assert.equal((await solve('pay-1')).status, 409, 'a right payment');
+  assert.deepEqual((await Promise.all([solve(), solve()])).map((res) => res.status).sort(), [200, 409]);
+  const order = s.db.store.order.find((row) => row.id === 'unpaid');
+  assert.deepEqual([s.db.store.payment[1].status, order.status, s.db.store.product[0].stock], ['SOLVED', 'CANCELLED', 5]);
+  assert.equal(s.db.store.auditEvent.filter((e) => e.actorId === 'owner' && e.entityId === 'pay-2').length, 1);
+  assert.deepEqual((await s.get()).attention.payments, []);
+  // The company still says it was paid.
+  require('../src/payments/testProvider').act(s.db.store.payment[1], 'pay');
+  await require('../src/payments/payments').settle('pay-2');
+  assert.deepEqual([s.db.store.payment[1].status, s.db.store.refundTransaction.length], ['SOLVED', 1]);
 });
 
 test('retry works only for a failed refund', async (t) => {

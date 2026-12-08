@@ -131,6 +131,7 @@ function createApiClient({ baseURL, getToken }) {
     recordPayout: (data) => instance.post('/admin/payouts', data),
     retryRefund: (id) => instance.post(`/admin/refunds/${id}/retry`),
     finishRefund: (id, reference) => instance.post(`/admin/refunds/${id}/done`, { reference }),
+    solvePayment: (id) => instance.post(`/admin/payments/${id}/done`),
 
     // Support and notifications
     mySupportTickets: () => instance.get('/support/mine'),

@@ -78,7 +78,7 @@ function orderDb(...items) {
     order: [{ id: 'order-1', buyerId: 'buyer-1', status: 'PENDING' }],
     product: items.map(([id, sellerId, , extra]) => product(`p-${id}`, sellerId, { title: id, trackInventory: extra?.trackInventory ?? true })),
     orderItem: items.map(([id, sellerId, status, extra]) => ({
-      id, sellerId, status, orderId: 'order-1', productId: `p-${id}`, quantity: 2, unitPrice: '10.00', refundReservedQuantity: extra?.reserved ?? 0, courier: null, trackingNumber: null,
+      id, sellerId, status, orderId: 'order-1', productId: `p-${id}`, quantity: 2, unitPrice: '10.00', refundReservedQuantity: extra?.reserved ?? 0, refundReservedAmountMinor: extra?.amount ?? 0, courier: null, trackingNumber: null,
       refundRequests: (extra?.refunds || []).map((refundStatus) => ({ status: refundStatus })),
     })),
   });
@@ -259,6 +259,20 @@ test('shipping skips items whose refund is undecided or covers all of them', asy
     Asked: 'PENDING', Reviewing: 'PAID', FullyRefunded: 'PENDING', PartlyRefunded: 'SHIPPED', Rejected: 'SHIPPED', Plain: 'SHIPPED',
   });
   assert.equal(db.store.notification[0].body, 'PartlyRefunded, Rejected, Plain. Courier: J&T.');
+});
+
+test('in a paid order, a refund of part of the price does not stop the shipment', async (t) => {
+  // Each item is 2 × 10.00, and both pieces are in the request.
+  const db = orderDb(
+    ['Part', 'seller-a', 'PAID', { reserved: 2, amount: 500, refunds: ['APPROVED'] }],
+    ['Whole', 'seller-a', 'PAID', { reserved: 2, amount: 2000, refunds: ['APPROVED'] }],
+    ['Undecided', 'seller-a', 'PAID', { reserved: 2, amount: 500, refunds: ['SUBMITTED'] }],
+  );
+  Object.assign(db.store.order[0], { payBy: new Date(), paidAt: new Date(), status: 'PAID' });
+  const orders = controller(t, db);
+  assert.deepEqual((await call(orders.mySales, sellerA)).body.items.map((item) => item.shippingHeld), [false, true, true]);
+  assert.equal((await call(orders.updateOrderStatus, { ...sellerA, params: { id: 'order-1' }, body: { status: 'SHIPPED' } })).statusCode, 200);
+  assert.deepEqual(statuses(db), { Part: 'SHIPPED', Whole: 'PAID', Undecided: 'PAID' });
 });
 
 test('shipping only held items is refused with the reason, but they can still be marked paid', async (t) => {

@@ -12,6 +12,7 @@ const PAY_MINUTES = 30;
 const RETRY_MINUTES = 3; // the payment company accepts nothing shorter
 const METHODS = ['CARD', 'KHQR'];
 const CLIENTS = ['web', 'mobile'];
+const FINAL = ['PAID', 'MISMATCH', 'SOLVED']; // never asked about again
 
 const httpError = (status, message) => Object.assign(new Error(message), { status });
 const lockOrder = (tx, orderId) => tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR NO KEY UPDATE`;
@@ -67,13 +68,13 @@ async function markPaid(tx, order) {
 // Throws when there is no clear answer.
 async function settle(paymentId, { closed = false } = {}) {
   const asked = await prisma.payment.findUnique({ where: { id: paymentId } });
-  if (!asked || ['PAID', 'MISMATCH'].includes(asked.status)) return;
+  if (!asked || FINAL.includes(asked.status)) return;
   const answer = await getProvider(asked.provider).check(asked);
 
   const extra = await prisma.$transaction(async (tx) => {
     await lockOrder(tx, asked.orderId);
     const payment = await tx.payment.findUnique({ where: { id: paymentId }, include: { order: true } });
-    if (['PAID', 'MISMATCH'].includes(payment.status)) return null;
+    if (FINAL.includes(payment.status)) return null;
     const save = (data) => tx.payment.update({ where: { id: paymentId }, data });
 
     if (answer.status === 'PAID') {
@@ -107,8 +108,12 @@ async function closePayment(payment) {
   await settle(payment.id, { closed: true });
 }
 
+// Also closes payments that were declined: the buyer may have tried again on the company's page.
 async function closeOpenPayments(orderId) {
-  for (const payment of await prisma.payment.findMany({ where: { orderId, status: 'OPEN' } })) await closePayment(payment);
+  const payments = await prisma.payment.findMany({
+    where: { orderId, OR: [{ status: 'OPEN' }, { status: 'CLOSED', openedAt: { not: null }, checkedAt: null }] },
+  });
+  for (const payment of payments) await closePayment(payment);
 }
 
 function refuseUnlessPayable(order) {

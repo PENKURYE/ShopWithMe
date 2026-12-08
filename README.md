@@ -145,7 +145,8 @@ On **Owner payments**:
 1. **To pay** lists the sellers with money ready. Scan the KHQR, or use the bank details, with your banking app. Check that the app shows the same account name. If the details changed in the last 7 days, the page warns you; ask the seller if you are not sure.
 2. Send the amount shown. Then type the bank's reference and press **Record payout**. The app records the payout; it doesn't send the money.
 3. **Needs attention** lists refunds that the payment company refused, for example because your balance there was too low. Add to the balance and press **Try again**, or send the money another way and press **I sent the money**. Refunds more than 30 days after the payment always appear here.
-4. Payments with a wrong amount are also listed there. The order stays unpaid and its stock stays reserved. Solve these with ABA.
+4. Payments with a wrong amount are also listed there. The order stays unpaid and its stock stays reserved. Return the money with ABA's help, then press **Mark as solved**. The order is cancelled and its stock returns.
+5. Refunds that still have no clear answer after a day appear there too, without buttons. Ask ABA about these. Don't send the money yourself, or the buyer may get it twice.
 
 A refund after a seller was paid is taken from their next payout. If they owe more than they earned, nothing is paid until later sales cover it.
 

@@ -195,7 +195,7 @@ model Payment {
   client       String // web, mobile
   amountMinor  Int
   currency     String    @default("USD")
-  status       String    @default("OPEN") // OPEN, PAID, CLOSED, MISMATCH
+  status       String    @default("OPEN") // OPEN, PAID, CLOSED, MISMATCH, SOLVED (a mismatch the owner solved)
   openedAt     DateTime?
   checkedAt    DateTime?
   paidAt       DateTime?

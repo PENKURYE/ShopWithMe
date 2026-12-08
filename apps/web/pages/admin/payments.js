@@ -95,7 +95,7 @@ export default function AdminPaymentsPage() {
             <h2>{t('admin.toPay')}</h2>
             <p className="admin-hint">{t('admin.toPayHint')}</p>
             {!data.toPay.length && <p>{t('admin.nothingToPay')}</p>}
-            {data.toPay.map(({ sellerId, storeName, email, readyMinor, details }) => {
+            {data.toPay.map(({ sellerId, storeName, email, readyMinor, paidOutMinor, items, details }) => {
               const amount = signedMoney(readyMinor);
               const recent = details && Date.now() - new Date(details.updatedAt) < WEEK;
               return (
@@ -111,7 +111,7 @@ export default function AdminPaymentsPage() {
                         {details.method === 'BANK' && <p>{t('payout.accountNumber')}: <strong>{details.accountNumber}</strong></p>}
                         <p className={recent ? 'refund-payment-warning' : undefined}>{t(recent ? 'admin.changedRecently' : 'admin.changed', { date: new Date(details.updatedAt).toLocaleString() })}</p>
                         <ReferenceForm key={readyMinor} label={t('admin.record')} confirm={t('admin.recordConfirm', { amount, name: details.accountName })} disabled={busy}
-                          onSave={(reference) => run(() => api.recordPayout({ sellerId, amountMinor: readyMinor, reference }), t('admin.recorded'))} />
+                          onSave={(reference) => run(() => api.recordPayout({ sellerId, items, paidOutMinor, reference }), t('admin.recorded'))} />
                       </>
                     )}
                   </div>
@@ -125,18 +125,19 @@ export default function AdminPaymentsPage() {
             {!data.attention.refunds.length && !data.attention.payments.length && <p>{t('admin.noAttention')}</p>}
             {data.attention.refunds.map((refund) => {
               const amount = signedMoney(refund.amountMinor);
+              const failed = refund.status === 'FAILED';
               return (
                 <article className="admin-card" key={refund.id}>
                   <div className="admin-card-copy">
-                    <h3>{t('admin.refundFailed', { amount })}</h3>
+                    <h3>{t(failed ? 'admin.refundFailed' : 'admin.refundStuck', { amount })}</h3>
                     <p>{t('pay.order', { id: shortId(refund.orderId) })}{refund.title ? ` · ${refund.title}` : ''}</p>
                     <p>{refund.buyer.fullName} · {refund.buyer.email}</p>
                     <p>{t('admin.companyNumber', { id: refund.tranId })}</p>
-                    <p className="refund-payment-warning">{refund.failureReason}</p>
-                    <p className="admin-hint">{t('admin.refundHint')}</p>
-                    <button className="seller-button seller-button--quiet" type="button" disabled={busy} onClick={() => run(() => api.retryRefund(refund.id), t('admin.retried'))}>{t('common.tryAgain')}</button>
+                    {failed && <p className="refund-payment-warning">{refund.failureReason}</p>}
+                    <p className="admin-hint">{t(failed ? 'admin.refundHint' : 'admin.refundStuckHint')}</p>
+                    {failed && <><button className="seller-button seller-button--quiet" type="button" disabled={busy} onClick={() => run(() => api.retryRefund(refund.id), t('admin.retried'))}>{t('common.tryAgain')}</button>
                     <ReferenceForm label={t('admin.markSent')} confirm={t('admin.markSentConfirm', { amount, name: refund.buyer.fullName })} disabled={busy}
-                      onSave={(reference) => run(() => api.finishRefund(refund.id, reference), t('admin.recorded'))} />
+                      onSave={(reference) => run(() => api.finishRefund(refund.id, reference), t('admin.recorded'))} /></>}
                   </div>
                 </article>
               );
@@ -150,6 +151,8 @@ export default function AdminPaymentsPage() {
                   <p>{t('admin.companyNumber', { id: payment.tranId })}</p>
                   {payment.details && <p className="refund-payment-warning">{payment.details}</p>}
                   <p className="admin-hint">{t('admin.wrongAmountHint')}</p>
+                  <button className="seller-button seller-button--quiet" type="button" disabled={busy}
+                    onClick={() => window.confirm(t('admin.solvedConfirm')) && run(() => api.solvePayment(payment.id), t('admin.recorded'))}>{t('admin.solved')}</button>
                 </div>
               </article>
             ))}

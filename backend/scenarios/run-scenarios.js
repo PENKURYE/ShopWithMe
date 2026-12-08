@@ -1051,40 +1051,43 @@ async function out() {
     if (r.status !== 200) throw new Error(`payout details failed: ${short(r)}`);
     return { s, ...await sale(s) };
   };
-  const payout = (s, amountMinor) => api('POST', '/admin/payouts', { token: owner.token, body: { sellerId: s.user.id, amountMinor, reference: 'R1' } });
+  // What the owner's page shows for a seller, and recording it.
+  const shown = async (s) => (await api('GET', '/admin/payments', { token: owner.token })).data.toPay.find((r) => r.sellerId === s.user.id);
+  const payout = ({ sellerId, items, paidOutMinor }) => api('POST', '/admin/payouts', { token: owner.token, body: { sellerId, items, paidOutMinor, reference: 'R1' } });
   const earnings = async (s) => (await api('GET', '/sellers/earnings', { token: s.token })).data;
 
   await row('OUT-01', 'Race: one payout recorded 5 times', 'saved once', () => rounds(async () => {
-    const { s } = await ready();
-    const codes = (await Promise.all([1, 2, 3, 4, 5].map(() => payout(s, 1000)))).map((r) => r.status).sort();
+    const { s } = await ready(); const page = await shown(s);
+    const codes = (await Promise.all([1, 2, 3, 4, 5].map(() => payout(page)))).map((r) => r.status).sort();
     const saved = await db.payout.count({ where: { sellerId: s.user.id } });
     const { readyMinor, paidOutMinor } = await earnings(s);
     return [codes.join() === '201,409,409,409,409' && saved === 1 && readyMinor === 0 && paidOutMinor === 1000, `${codes}, saved ${saved}`];
   }));
   await row('OUT-02', 'Race: a refund and a payout', 'the next payout is right', () => rounds(async () => {
-    const { s, b, item } = await ready();
+    const { s, b, item } = await ready(); const page = await shown(s);
     const later = new Promise((resolve) => { setTimeout(resolve, Math.random() * 12); });
     const [request, first] = await Promise.all([
       later.then(() => api('POST', '/refunds', { token: b.token, body: refundBody(item.id, { requestedAmount: '4.00' }) })),
-      payout(s, 1000),
+      payout(page),
     ]);
     const approved = await api('PATCH', `/refunds/seller/${request.data.refund?.id}`, { token: s.token, body: { status: 'APPROVED' } });
     const back = await refunded({ refundRequestId: request.data.refund?.id });
     await sale(s);
-    const next = (await earnings(s)).readyMinor;
-    const second = await payout(s, next);
+    const row2 = await shown(s);
+    const next = row2.readyMinor;
+    const second = await payout(row2);
     const { paidOutMinor, readyMinor } = await earnings(s);
     return [approved.status === 200 && back.length === 1 && second.status === 201 && paidOutMinor === 1600 && readyMinor === 0, `first payout ${first.status}, next ${next} cents, total ${paidOutMinor} of 1600`];
   }));
   await row('OUT-03', 'Others use the owner pages or a KHQR picture', '401 or 403, file not public', async () => {
     const { s, b } = await ready(); const other = await seller();
-    const routes = [['GET', '/admin/payments'], ['POST', '/admin/payouts'], ['GET', `/admin/sellers/${s.user.id}/khqr`], ['POST', '/admin/refunds/x/retry'], ['POST', '/admin/refunds/x/done']];
+    const routes = [['GET', '/admin/payments'], ['POST', '/admin/payouts'], ['GET', `/admin/sellers/${s.user.id}/khqr`], ['POST', '/admin/refunds/x/retry'], ['POST', '/admin/refunds/x/done'], ['POST', '/admin/payments/x/done']];
     const codes = [];
     for (const token of [undefined, b.token, s.token, other.token]) for (const [method, url] of routes) codes.push((await api(method, url, { token, body: method === 'POST' ? {} : undefined })).status);
     const { khqrKey } = await db.payoutDetails.findUnique({ where: { sellerId: s.user.id } });
     const open = []; for (const url of [`/uploads/${khqrKey}`, `/private-uploads/${khqrKey}`, `/uploads/..%2fprivate-uploads%2f${khqrKey}`]) open.push((await fetch(ORIGIN + url)).status);
     const own = [(await api('GET', '/sellers/payout-details/khqr', { token: s.token })).status, (await api('GET', '/sellers/payout-details/khqr', { token: other.token })).status, (await api('GET', `/admin/sellers/${s.user.id}/khqr`, { token: owner.token })).status];
-    return check(codes.slice(0, 5).every((c) => c === 401) && codes.slice(5).every((c) => c === 403) && !open.includes(200) && own.join() === '200,404,200', `nobody ${codes.slice(0, 5)}; buyer and sellers ${[...new Set(codes.slice(5))]}; public addresses ${open}; own, other seller, owner: ${own}`);
+    return check(codes.slice(0, 6).every((c) => c === 401) && codes.slice(6).every((c) => c === 403) && !open.includes(200) && own.join() === '200,404,200', `nobody ${[...new Set(codes.slice(0, 6))]}; buyer and sellers ${[...new Set(codes.slice(6))]}; public addresses ${open}; own, other seller, owner: ${own}`);
   });
   for (const { khqrKey } of await db.payoutDetails.findMany({ where: { accountName: 'SCENARIO', khqrKey: { not: null } } })) {
     fs.rmSync(path.join(__dirname, '..', 'private-uploads', khqrKey), { force: true });

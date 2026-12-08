@@ -11,7 +11,7 @@ First run on 2026-11-30 against `ShopWithMe_test_scenarios.md`. API scenarios we
 | DECISION | 4 (unchanged) |
 | N/A | 2 (IMG-06, SEC-02) |
 
-These ran with the pretend payment company. Nothing was tried against ABA PayWay. Each race ran 10 times, and 10 of 10 were right. That doesn't prove that a race can't go wrong.
+These ran with the pretend payment company, and again after the fixes from the final review, with the same counts. Nothing was tried against ABA PayWay. Each race ran 10 times, and 10 of 10 were right. That doesn't prove that a race can't go wrong.
 
 **New scenarios**
 - **PAY-01:** the seller sees an order only after it is paid.

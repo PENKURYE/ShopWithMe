@@ -253,7 +253,9 @@ test('a wrong amount never makes an order Paid, and the order waits for the owne
     assert.equal((await s.by(buyer.user, 'paymentStatus')).body.status, 'PROBLEM');
     s.order.payBy = new Date(Date.now() - MINUTE);
     await s.work();
-    assert.equal((await s.by(buyer.user, 'cancelOrder')).body.status, 'PROBLEM');
+    const cancelled = await s.by(buyer.user, 'cancelOrder');
+    assert.equal(cancelled.statusCode, 409);
+    assert.match(cancelled.body.error, /different amount/);
     assert.equal((await s.by(buyer.user, 'payOrder', { method: 'CARD' })).statusCode, 409);
     assert.deepEqual([s.order.status, s.stock('Shirt'), s.db.store.notification.length], ['PENDING', 7, 0]);
   }
@@ -424,6 +426,20 @@ test('an unreachable company keeps the stock reserved until it answers', async (
   s.company.control({ unreachable: false });
   await s.work();
   assert.deepEqual([s.order.status, s.payment.status, s.stock('Shirt')], ['CANCELLED', 'CLOSED', 10]);
+});
+
+test('a declined payment that was paid after all is found before the order is tried again, cancelled or expired', async (t) => {
+  const ways = [(s) => s.by(buyer.user, 'payOrder', { method: 'CARD' }), (s) => s.by(buyer.user, 'cancelOrder'), (s) => { s.order.payBy = new Date(Date.now() - 1); return s.work(); }];
+  for (const way of ways) {
+    const s = await ordered(t);
+    await s.open(s.payment);
+    s.company.act(s.payment, 'fail');
+    await s.payments.settle(s.payment.id);
+    assert.equal(s.payment.status, 'CLOSED');
+    t.mock.method(s.company, 'check', async () => ({ status: 'PAID', amountMinor: s.payment.amountMinor, refundedMinor: 0, approvalCode: '1' })); // tried again on the company's page
+    await way(s);
+    assert.deepEqual([s.order.status, s.payment.status, s.db.store.payment.length, s.stock('Shirt')], ['PAID', 'PAID', 1, 7]);
+  }
 });
 
 test('a payment the company refuses to close is looked at instead', async (t) => {
