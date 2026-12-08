@@ -350,13 +350,13 @@ The server rule and both forms go in one commit. Otherwise publishing from the p
 
 `filterProducts`, `sortProducts` and `CATEGORY_OPTIONS` stay until Task 5, because the mobile screen still uses them.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `each price range becomes the right limits`: `under-25` → `belowPrice: 25`, `25-100` → `minPrice: 25, belowPrice: 100`, `over-500` → `minPrice: 500`. Custom uses `minPrice` and `maxPrice`, with no `maxPrice` at $500+.
   - `defaults send nothing`.
   - `Other is last`.
   - `a repeated product is shown once`.
-- [ ] **Step 2:** Run `npm --prefix apps/mobile test`. The new tests fail.
-- [ ] **Step 3: Implement,** and add these keys in English and Khmer. `common.tryAgain` already exists.
+- [x] **Step 2:** Run `npm --prefix apps/mobile test`. The new tests fail.
+- [x] **Step 3: Implement,** and add these keys in English and Khmer. `common.tryAgain` already exists.
 
 | Key | English |
 |---|---|
@@ -368,8 +368,8 @@ The server rule and both forms go in one commit. Otherwise publishing from the p
 | `marketplace.loadMoreError` | Could not load more products. |
 | `marketplace.clearFilters` | Clear filters |
 
-- [ ] **Step 4:** `npm --prefix apps/mobile test` passes.
-- [ ] **Step 5: Commit:** `feat(shared): catalog filters for the server and wording`
+- [x] **Step 4:** `npm --prefix apps/mobile test` passes.
+- [x] **Step 5: Commit:** `feat(shared): catalog filters for the server and wording`
 
 ### Task 4: Web marketplace
 

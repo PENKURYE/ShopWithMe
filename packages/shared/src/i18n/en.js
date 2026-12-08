@@ -943,4 +943,11 @@ module.exports = {
   'profile.passwordSaved': "Password changed. Other devices were logged out.",
   'profile.passwordError': "Could not change your password.",
   'common.save': "Save",
+  'sort.best': "Sort by: Best match",
+  'sortShort.best': "Best match",
+  'marketplace.showing': "Showing {shown} of {total}",
+  'marketplace.loadMore': "Load more",
+  'marketplace.loadingMore': "Loading more…",
+  'marketplace.loadMoreError': "Could not load more products.",
+  'marketplace.clearFilters': "Clear filters",
 };

@@ -72,6 +72,7 @@ function createApiClient({ baseURL, getToken }) {
 
     // Products (marketplace)
     listProducts: (params) => instance.get('/products', { params }),
+    listCategories: (params) => instance.get('/products/categories', { params }),
     getProduct: (id) => instance.get(`/products/${id}`),
     createProduct: (data) => instance.post('/products', data),
     updateProduct: (id, data) => instance.put(`/products/${id}`, data),

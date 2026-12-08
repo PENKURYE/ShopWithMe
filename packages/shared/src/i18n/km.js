@@ -943,4 +943,11 @@ module.exports = {
   'profile.passwordSaved': "បានប្ដូរពាក្យសម្ងាត់។ ឧបករណ៍ផ្សេងទៀតត្រូវបានចាកចេញពីគណនី។",
   'profile.passwordError': "មិនអាចប្ដូរពាក្យសម្ងាត់បានទេ។",
   'common.save': "រក្សាទុក",
+  'sort.best': "តម្រៀប៖ ត្រូវគ្នាបំផុត",
+  'sortShort.best': "ត្រូវគ្នាបំផុត",
+  'marketplace.showing': "កំពុងបង្ហាញ {shown} ក្នុងចំណោម {total}",
+  'marketplace.loadMore': "បង្ហាញបន្ថែម",
+  'marketplace.loadingMore': "កំពុងផ្ទុកបន្ថែម…",
+  'marketplace.loadMoreError': "មិនអាចផ្ទុកផលិតផលបន្ថែមបានទេ។",
+  'marketplace.clearFilters': "សម្អាតតម្រង",
 };
