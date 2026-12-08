@@ -74,4 +74,9 @@ function paging(query, defaultSize) {
   return { page, pageSize, skip: (page - 1) * pageSize };
 }
 
-module.exports = { KHMER_CATEGORIES, MAX_PRICE, text, searchWhere, parseCatalogQuery, paging };
+// Categories by name, with Other at the end.
+function otherLast(categories) {
+  return [...categories].sort((a, b) => (a.name === 'Other') - (b.name === 'Other'));
+}
+
+module.exports = { KHMER_CATEGORIES, MAX_PRICE, text, searchWhere, parseCatalogQuery, paging, otherLast };

@@ -456,6 +456,7 @@ module.exports = {
   'productForm.name': "ឈ្មោះផលិតផល",
   'productForm.skuPlaceholder': "លេខកូដតែមួយគត់ (មិនចាំបាច់)",
   'productForm.category': "ប្រភេទ",
+  'productForm.categoryRequired': "សូមជ្រើសរើសប្រភេទ ដើម្បីដាក់លក់ផលិតផលនេះ។",
   'productForm.uncategorized': "គ្មានប្រភេទ",
   'productForm.brand': "ម៉ាក",
   'productForm.images': "រូបភាពផលិតផល",

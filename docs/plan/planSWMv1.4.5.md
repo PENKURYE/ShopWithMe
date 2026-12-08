@@ -314,14 +314,14 @@ The server rule and both forms go in one commit. Otherwise publishing from the p
 - 400 `{ error: 'Selling price is too high' }` above 999,999,999,999
 - `categoryLabelKey(name)` knows all seven categories
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `publishing needs a category`: on create, on changing to Published, and when a published product's category is removed.
   - `a draft doesn't need one`.
   - `an older published product without a category can change its stock`: a request without `categoryId` works.
   - `a price above the limit is refused`.
   - `all seven categories have Khmer names`. The old test expects Toys to have none, so it changes.
-- [ ] **Step 2:** Run the backend and mobile tests. The new ones fail.
-- [ ] **Step 3: Implement the rules,** and add these keys in English and Khmer:
+- [x] **Step 2:** Run the backend and mobile tests. The new ones fail.
+- [x] **Step 3: Implement the rules,** and add these keys in English and Khmer:
 
 | Key | English |
 |---|---|
@@ -331,10 +331,10 @@ The server rule and both forms go in one commit. Otherwise publishing from the p
 | `category.other` | Other |
 | `productForm.categoryRequired` | Choose a category to publish this product. |
 
-- [ ] **Step 4: Forms.** Mobile loads the categories with `listSellerCategories` and shows them as `Chips`, with the error below. If they can't be loaded, it shows the error and a Try again button. Web shows the error at the category field and moves the keyboard focus there. Both check before uploading pictures.
-- [ ] **Step 5:** The scenario script's `product()` gets a category, and so do the scenarios that publish directly.
-- [ ] **Step 6:** The backend, mobile and web tests pass, the web build passes, and the iOS and Android bundles compile.
-- [ ] **Step 7: Commit:** `feat: a category is required to publish a product`
+- [x] **Step 4: Forms.** Mobile loads the categories with `listSellerCategories` and shows them as `Chips`, with the error below. If they can't be loaded, it shows the error and a Try again button. Web shows the error at the category field and moves the keyboard focus there. Both check before uploading pictures.
+- [x] **Step 5:** The scenario script's `product()` gets a category, and so do the scenarios that publish directly.
+- [x] **Step 6:** The backend, mobile and web tests pass, the web build passes, and the iOS and Android bundles compile.
+- [x] **Step 7: Commit:** `feat: a category is required to publish a product`
 
 ## Phase 2: Marketplace screens
 

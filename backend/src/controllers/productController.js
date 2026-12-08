@@ -1,6 +1,9 @@
 const prisma = require('../config/prisma');
-const { text, searchWhere, parseCatalogQuery, paging } = require('../utils/catalogQuery');
+const {
+  MAX_PRICE, text, searchWhere, parseCatalogQuery, paging, otherLast,
+} = require('../utils/catalogQuery');
 
+const categoryNeeded = { error: 'Choose a category to publish this product', field: 'categoryId' };
 const productStatuses = ['DRAFT', 'PUBLISHED', 'UNPUBLISHED'];
 const productSorts = {
   createdAt: [{ createdAt: 'desc' }, { id: 'asc' }],
@@ -71,7 +74,7 @@ async function listCategories(req, res) {
   ]);
   const counts = new Map(counted.map((row) => [row.categoryId, row._count]));
   res.json({
-    categories: categories.map(({ id, name }) => ({ id, name, count: counts.get(id) || 0 })),
+    categories: otherLast(categories).map(({ id, name }) => ({ id, name, count: counts.get(id) || 0 })),
     total: counted.reduce((sum, row) => sum + row._count, 0),
   });
 }
@@ -119,6 +122,7 @@ async function createProduct(req, res) {
     trackInventory, categoryId, images, status,
   });
   if (validationError) return res.status(400).json({ error: validationError });
+  if (status === 'PUBLISHED' && !categoryId) return res.status(400).json(categoryNeeded);
 
   try {
     const product = await prisma.product.create({
@@ -174,6 +178,10 @@ async function updateProduct(req, res) {
     status: input.status ?? existing.status,
   });
   if (validationError) return res.status(400).json({ error: validationError });
+  // Products published before categories were required stay on sale, and changes such as stock still work.
+  const categoryId = input.categoryId === undefined ? existing.categoryId : input.categoryId;
+  const publishing = existing.status !== 'PUBLISHED' || input.categoryId !== undefined;
+  if ((input.status ?? existing.status) === 'PUBLISHED' && publishing && !categoryId) return res.status(400).json(categoryNeeded);
 
   const updateData = { ...input };
   if (input.images !== undefined) updateData.images = JSON.stringify(input.images);
@@ -262,6 +270,7 @@ function validateProduct(product) {
     || !Number.isFinite(Number(product.price)) || Number(product.price) <= 0) {
     return 'Selling price must be greater than zero';
   }
+  if (Number(product.price) > MAX_PRICE) return 'Selling price is too high';
   if (product.sku !== undefined && product.sku !== null && (typeof product.sku !== 'string' || product.sku.length > 80)) {
     return 'SKU must be text and 80 characters or fewer';
   }

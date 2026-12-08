@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { View, Text, TouchableOpacity, StyleSheet, Alert, Image } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { api } from '../services/api';
 import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
+import Chips from '../components/Chips';
+import Notice from '../components/Notice';
 import TextField from '../components/TextField';
 import Icon from '../components/Icon';
 import { radii } from '../theme';
@@ -14,15 +16,29 @@ const acceptedImageTypes = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'
 const maxImageSize = 5 * 1024 * 1024;
 
 export default function AddProductScreen({ navigation }) {
-  const { colors, type, t } = usePreferences();
+  const { colors, type, t, categoryLabel } = usePreferences();
   const styles = useThemedStyles(createStyles);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('');
+  const [categories, setCategories] = useState([]);
+  const [categoriesError, setCategoriesError] = useState('');
+  const [categoryId, setCategoryId] = useState('');
   const [images, setImages] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  async function loadCategories() {
+    setCategoriesError('');
+    try {
+      const { data } = await api.listSellerCategories();
+      setCategories(data.categories);
+    } catch (requestError) {
+      setCategoriesError(requestError?.response?.data?.error || t('sellerProducts.categoriesError'));
+    }
+  }
+  useEffect(() => { loadCategories(); }, []);
 
   async function pickImages() {
     try {
@@ -56,6 +72,10 @@ export default function AddProductScreen({ navigation }) {
       setError(t('sellerApp.requiredFields'));
       return;
     }
+    if (!categoryId) {
+      setError(t('productForm.categoryRequired'));
+      return;
+    }
     setSubmitting(true);
     setError('');
     try {
@@ -72,10 +92,12 @@ export default function AddProductScreen({ navigation }) {
         price: Number(price),
         stock: Number(stock) || 0,
         images: imageUrls,
+        categoryId,
       });
       Alert.alert(t('sellerApp.listed'));
       setTitle(''); setDescription(''); setPrice(''); setStock('');
       setImages([]);
+      setCategoryId('');
       navigation.navigate('Dashboard');
     } catch (err) {
       setError(err?.response?.data?.error || err.message || t('sellerApp.createError'));
@@ -92,6 +114,19 @@ export default function AddProductScreen({ navigation }) {
         <TextField placeholder={t('common.description')} accessibilityLabel={t('common.description')} multiline value={description} onChangeText={setDescription} />
         <TextField placeholder={t('sellerApp.price')} accessibilityLabel={t('sellerApp.priceLabel')} keyboardType="decimal-pad" value={price} onChangeText={setPrice} />
         <TextField placeholder={t('productForm.stock')} accessibilityLabel={t('productForm.stock')} keyboardType="number-pad" value={stock} onChangeText={setStock} />
+        {categoriesError ? (
+          <>
+            <Notice text={categoriesError} />
+            <Button title={t('common.tryAgain')} variant="quiet" onPress={loadCategories} style={styles.retry} />
+          </>
+        ) : (
+          <Chips
+            label={t('productForm.category')}
+            options={categories.map((category) => ({ value: category.id, label: categoryLabel(category.name) }))}
+            value={categoryId}
+            onChange={setCategoryId}
+          />
+        )}
         <Text style={styles.subheading}>Product images ({images.length}/10)</Text>
         {!!images.length && (
           <View style={styles.imageGrid}>
@@ -138,5 +173,6 @@ const createStyles = (colors, type) => StyleSheet.create({
   dropText: { color: colors.blue, fontWeight: '700', fontSize: 14 },
   errorBox: { marginBottom: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.errorBorder, backgroundColor: colors.errorFill },
   errorText: { color: colors.error, fontSize: 13 },
+  retry: { alignSelf: 'flex-start', marginBottom: 12 },
   submit: { marginTop: 4 },
 });

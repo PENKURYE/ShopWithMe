@@ -41,7 +41,9 @@ async function user(tag = 'u') {
   return { token: r.data.token, user: r.data.user, email };
 }
 const storeAddr = { addressLine1: '1 Store St', city: 'Phnom Penh', country: 'KH' };
+let anyCategory; // publishing needs one
 async function seller(tag = 's') {
+  anyCategory ??= (await db.category.findUnique({ where: { name: 'Other' } })).id;
   const u = await user(tag);
   const r = await api('POST', '/sellers/become', { token: u.token, body: { storeName: `Store ${tag} ${run}-${seq}`, ...storeAddr } });
   if (r.status >= 300) throw new Error(`become seller failed: ${short(r)}`);
@@ -50,7 +52,7 @@ async function seller(tag = 's') {
 async function product(s, over = {}) {
   const r = await api('POST', '/products', { token: s.token, body: {
     title: `Item ${run}-${++seq}`, description: 'scenario product', sku: `SKU-${run}-${seq}`, price: 10,
-    stock: 10, lowStockThreshold: 1, trackInventory: true, status: 'PUBLISHED', images: [], ...over } });
+    stock: 10, lowStockThreshold: 1, trackInventory: true, status: 'PUBLISHED', images: [], categoryId: anyCategory, ...over } });
   if (r.status >= 300) throw new Error(`create product failed: ${short(r)}`);
   return r.data.product || r.data;
 }
@@ -225,7 +227,7 @@ async function sell() {
 async function prod() {
   await row('PROD-01', 'Create product, default status', '201, DRAFT by default', async () => {
     const s = await seller();
-    const r = await api('POST', '/products', { token: s.token, body: { title: 'Default', description: 'd', price: 5, stock: 1, lowStockThreshold: 1, images: [] } });
+    const r = await api('POST', '/products', { token: s.token, body: { title: 'Default', description: 'd', price: 5, stock: 1, lowStockThreshold: 1, images: [], categoryId: anyCategory } });
     const st = (r.data.product || r.data).status;
     if (r.status !== 201) return ['FAIL', short(r)];
     return [st === 'DRAFT' ? 'PASS' : 'DECISION', `${r.status}, default status=${st}`];
@@ -271,10 +273,10 @@ async function prod() {
     const s = await seller(); const out = [];
     let ok = true;
     for (const price of [-1, 0, 'abc']) {
-      const r = await api('POST', '/products', { token: s.token, body: { title: 'p', description: 'd', price, stock: 1 } });
+      const r = await api('POST', '/products', { token: s.token, body: { title: 'p', description: 'd', price, stock: 1, categoryId: anyCategory } });
       out.push(`${JSON.stringify(price)}:${r.status}`); if (r.status !== 400) ok = false;
     }
-    const big = await api('POST', '/products', { token: s.token, body: { title: 'p', description: 'd', price: 1e15, stock: 1 } });
+    const big = await api('POST', '/products', { token: s.token, body: { title: 'p', description: 'd', price: 1e15, stock: 1, categoryId: anyCategory } });
     out.push(`1e15:${big.status}`); if (big.status >= 500) ok = false;
     const p = await product(s, { price: '19.99' });
     const pub = await api('GET', `/products/${p.id}`);
@@ -874,7 +876,7 @@ async function sec() {
     const r = await api('POST', '/auth/register', { body: { email, password: 'Passw0rd!23', fullName: 'Mass', isSeller: true, role: 'ADMIN' } });
     const u = await db.user.findUnique({ where: { email } });
     const s = await seller(); const victim = await seller();
-    const p = await api('POST', '/products', { token: s.token, body: { title: 'm', description: 'd', price: 1, stock: 1, sellerId: victim.user.id, status: 'PUBLISHED' } });
+    const p = await api('POST', '/products', { token: s.token, body: { title: 'm', description: 'd', price: 1, stock: 1, sellerId: victim.user.id, status: 'PUBLISHED', categoryId: anyCategory } });
     const owner = (await db.product.findUnique({ where: { id: (p.data.product || p.data).id } }))?.sellerId;
     const b = await user(); const pp = await product(s);
     await api('POST', '/cart', { token: b.token, body: { productId: pp.id, quantity: 1 } });

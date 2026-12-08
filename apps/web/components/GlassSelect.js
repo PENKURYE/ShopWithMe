@@ -71,6 +71,8 @@ export default function GlassSelect({
   className = '',
   triggerClassName = '',
   disabled = false,
+  id,
+  errorId,
 }) {
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
@@ -193,6 +195,9 @@ export default function GlassSelect({
     <div className={rootClass} ref={rootRef} onKeyDown={handleKeyDown}>
       <button
         ref={triggerRef}
+        id={id}
+        aria-invalid={errorId ? true : undefined}
+        aria-describedby={errorId}
         className={triggerClass}
         type="button"
         role="combobox"

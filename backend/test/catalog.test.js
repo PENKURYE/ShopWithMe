@@ -155,3 +155,75 @@ test("the seller's list ignores capitals and sorts prices as numbers", async (t)
   assert.deepEqual(args.where, { sellerId: 's', AND: [{ OR: [{ title: like('Phone') }, { sku: like('Phone') }] }] });
   assert.deepEqual(args.orderBy, [{ priceAmount: 'asc' }, { id: 'asc' }]);
 });
+
+// --- Saving products ---
+
+const CATEGORY_ERROR = { error: 'Choose a category to publish this product', field: 'categoryId' };
+const draft = { title: 'Lamp', description: 'A lamp', price: 5, stock: 1 };
+
+test('publishing needs a category, and a draft does not', async (t) => {
+  const saved = [];
+  const { createProduct } = controller(t, { product: { create: async ({ data }) => { saved.push(data); return { id: 'p', ...data }; } } });
+  const create = async (body) => { const res = response(); await createProduct({ body: { ...draft, ...body }, user: { id: 's' } }, res); return res; };
+  for (const body of [{}, { status: 'PUBLISHED', categoryId: '' }, { status: 'PUBLISHED', categoryId: null }]) {
+    const res = await create(body);
+    assert.equal(res.statusCode, 400);
+    assert.deepEqual(res.body, CATEGORY_ERROR);
+  }
+  assert.equal(saved.length, 0);
+  assert.equal((await create({ status: 'DRAFT' })).statusCode, 201);
+  assert.equal((await create({ status: 'PUBLISHED', categoryId: 'c' })).statusCode, 201);
+});
+
+test('editing: a category is needed to publish or stay published, but an older product without one can change its stock', async (t) => {
+  let existing;
+  const { updateProduct } = controller(t, { product: {
+    findUnique: async () => existing,
+    update: async ({ data }) => ({ ...existing, ...data }),
+  } });
+  const update = async (current, body) => {
+    existing = { id: 'p', sellerId: 's', ...draft, price: '5', images: '[]', lowStockThreshold: 5, trackInventory: true, categoryId: null, ...current };
+    const res = response();
+    await updateProduct({ params: { id: 'p' }, body, user: { id: 's' } }, res);
+    return res;
+  };
+  const refused = [
+    [{ status: 'UNPUBLISHED' }, { status: 'PUBLISHED' }],
+    [{ status: 'PUBLISHED' }, { title: 'New name', categoryId: null, status: 'PUBLISHED' }],
+    [{ status: 'PUBLISHED', categoryId: 'c' }, { categoryId: '' }],
+  ];
+  for (const [current, body] of refused) {
+    const res = await update(current, body);
+    assert.equal(res.statusCode, 400, JSON.stringify(body));
+    assert.deepEqual(res.body, CATEGORY_ERROR);
+  }
+  const allowed = [
+    [{ status: 'PUBLISHED' }, { stock: 9 }],
+    [{ status: 'PUBLISHED' }, { status: 'UNPUBLISHED' }],
+    [{ status: 'DRAFT' }, { title: 'New name', categoryId: null }],
+    [{ status: 'UNPUBLISHED', categoryId: 'c' }, { status: 'PUBLISHED' }],
+    [{ status: 'UNPUBLISHED' }, { status: 'PUBLISHED', categoryId: 'c' }],
+  ];
+  for (const [current, body] of allowed) assert.equal((await update(current, body)).statusCode, 200, JSON.stringify(body));
+});
+
+test('a price above the limit is refused', async (t) => {
+  const { createProduct } = controller(t, { product: { create: async ({ data }) => data } });
+  for (const [price, status] of [[999_999_999_999, 201], [1e12, 400], ['1e300', 400]]) {
+    const res = response();
+    await createProduct({ body: { ...draft, categoryId: 'c', price }, user: { id: 's' } }, res);
+    assert.equal(res.statusCode, status, String(price));
+    if (status === 400) assert.equal(res.body.error, 'Selling price is too high');
+  }
+});
+
+test('Other comes last in the category list', async (t) => {
+  const names = ['Beauty', 'Other', 'Toys'];
+  const { listCategories } = controller(t, {
+    category: { findMany: async () => names.map((name) => ({ id: name, name })) },
+    product: { groupBy: async () => [] },
+  });
+  const res = response();
+  await listCategories({ query: {} }, res);
+  assert.deepEqual(res.body.categories.map((category) => category.name), ['Beauty', 'Toys', 'Other']);
+});

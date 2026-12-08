@@ -456,6 +456,7 @@ module.exports = {
   'productForm.name': "Product name",
   'productForm.skuPlaceholder': "Optional unique code",
   'productForm.category': "Category",
+  'productForm.categoryRequired': "Choose a category to publish this product.",
   'productForm.uncategorized': "Uncategorized",
   'productForm.brand': "Brand",
   'productForm.images': "Product images",

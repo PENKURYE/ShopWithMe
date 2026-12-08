@@ -5,6 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { uploadDirectory } = require('../middleware/upload');
 const { validateStoreProfile } = require('../utils/storeValidation');
+const { otherLast } = require('../utils/catalogQuery');
 
 const storeSetupFields = [
   'storeName', 'description', 'logoUrl', 'contactEmail', 'contactPhone',
@@ -146,7 +147,7 @@ async function getCategories(req, res) {
     orderBy: { name: 'asc' },
   });
   res.json({
-    categories: categories.map((category) => ({
+    categories: otherLast(categories).map((category) => ({
       id: category.id,
       name: category.name,
       productCount: category._count.products,
