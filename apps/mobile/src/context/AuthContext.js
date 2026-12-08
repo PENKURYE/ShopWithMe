@@ -10,6 +10,12 @@ export function AuthProvider({ children }) {
   // 'mode' is purely a UI toggle: which tab set to show. A user only sees the
   // Seller mode option once their account has isSeller = true.
   const [mode, setMode] = useState('buyer'); // 'buyer' | 'seller'
+  const [sessionEnded, setSessionEnded] = useState(false); // the login screen says why it opened
+
+  useEffect(() => api.onSessionEnded(async () => {
+    await logout();
+    setSessionEnded(true);
+  }), []);
 
   useEffect(() => {
     (async () => {
@@ -27,15 +33,19 @@ export function AuthProvider({ children }) {
     })();
   }, []);
 
-  async function login(email, password) {
-    const { data } = await api.login({ email, password });
+  async function startSession({ data }) {
     await tokenStorage.save(data.token);
     setUser(data.user);
+    setSessionEnded(false);
   }
 
-  async function register(payload) {
-    const { data } = await api.register(payload);
-    await tokenStorage.save(data.token);
+  const login = async (email, password) => startSession(await api.login({ email, password }));
+  const register = async (payload) => startSession(await api.register(payload));
+  const resetPassword = async (payload) => startSession(await api.resetPassword(payload));
+  const changePassword = async (payload) => startSession(await api.changePassword(payload));
+
+  async function updateProfile(payload) {
+    const { data } = await api.updateProfile(payload);
     setUser(data.user);
   }
 
@@ -43,6 +53,7 @@ export function AuthProvider({ children }) {
     await tokenStorage.clear();
     setUser(null);
     setMode('buyer');
+    setSessionEnded(false);
   }
 
   // Called after a buyer completes the "become a seller" flow.
@@ -53,7 +64,10 @@ export function AuthProvider({ children }) {
     setMode('seller');
   }
 
-  const value = { user, loading, mode, setMode, login, register, logout, refreshAfterBecomingSeller };
+  const value = {
+    user, loading, mode, setMode, sessionEnded,
+    login, register, resetPassword, changePassword, updateProfile, logout, refreshAfterBecomingSeller,
+  };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

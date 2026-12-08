@@ -500,11 +500,11 @@ model PasswordReset {
 
 **Produces:** the same `useAuth()` additions as web, and a `ForgotPassword` screen in the logged-out stack.
 
-- [ ] **Step 1: Ended logins.** `AuthProvider` handles `api.onSessionEnded`: clear the token, set the user to null and the mode to `buyer`, and set `sessionEnded`. `RootNavigator` then shows Login, which shows `auth.sessionEnded` in a `Notice`.
-- [ ] **Step 2: Forgot password.** The same steps as web. The code field uses `keyboardType="number-pad"`, `textContentType="oneTimeCode"` and `autoComplete="one-time-code"`. Pass the email already typed on Login to this screen.
-- [ ] **Step 3: Sign-up and Profile.** As on web, in both buyer and seller mode.
-- [ ] **Step 4:** `npm --prefix apps/mobile test` passes, and the iOS and Android bundles compile (`npx expo export`).
-- [ ] **Step 5: Commit:** `feat(mobile): reset and change password, edit profile`
+- [x] **Step 1: Ended logins.** `AuthProvider` handles `api.onSessionEnded`: clear the token, set the user to null and the mode to `buyer`, and set `sessionEnded`. `RootNavigator` then shows Login, which shows `auth.sessionEnded` in a `Notice`.
+- [x] **Step 2: Forgot password.** The same steps as web. The code field uses `keyboardType="number-pad"`, `textContentType="oneTimeCode"` and `autoComplete="one-time-code"`. Pass the email already typed on Login to this screen.
+- [x] **Step 3: Sign-up and Profile.** As on web, in both buyer and seller mode.
+- [x] **Step 4:** `npm --prefix apps/mobile test` passes, and the iOS and Android bundles compile (`npx expo export`).
+- [x] **Step 5: Commit:** `feat(mobile): reset and change password, edit profile`
 - [ ] **Step 6: The owner checks in Expo Go:** the five steps under "By hand" in the design, and that the keyboard doesn't cover the code or password fields.
 
 ## Phase 4: Wrap-up

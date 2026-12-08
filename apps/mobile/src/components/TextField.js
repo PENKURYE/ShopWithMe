@@ -4,7 +4,7 @@ import Icon from './Icon';
 import { radii } from '../theme';
 import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
-export default function TextField({ label, icon, error, style, inputStyle, ...textInputProps }) {
+export default function TextField({ label, icon, hint, error, style, inputStyle, ...textInputProps }) {
   const { colors, type } = usePreferences();
   const styles = useThemedStyles(createStyles);
   return (
@@ -19,11 +19,12 @@ export default function TextField({ label, icon, error, style, inputStyle, ...te
         <TextInput
           placeholderTextColor={colors.iconMuted}
           accessibilityLabel={label}
+          accessibilityHint={hint}
           {...textInputProps}
           style={[styles.input, icon && styles.withIcon, textInputProps.multiline && styles.multiline, inputStyle]}
         />
       </View>
-      {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : null}
+      {error ? <Text style={styles.error} accessibilityRole="alert">{error}</Text> : hint ? <Text style={type.small}>{hint}</Text> : null}
     </View>
   );
 }

@@ -4,6 +4,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { useAuth } from '../context/AuthContext';
 import LoginScreen from '../screens/LoginScreen';
 import RegisterScreen from '../screens/RegisterScreen';
+import ForgotPasswordScreen from '../screens/ForgotPasswordScreen';
 import BuyerTabs from './BuyerTabs';
 import StartupSkeleton from '../components/StartupSkeleton';
 import SellerTabs from './SellerTabs';
@@ -29,6 +30,7 @@ export default function RootNavigator() {
         <Stack.Navigator screenOptions={headerOptions}>
           <Stack.Screen name="Login" component={LoginScreen} options={{ title: t('nav.login'), headerShown: false }} />
           <Stack.Screen name="Register" component={RegisterScreen} options={{ title: '' }} />
+          <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} options={{ title: '' }} />
         </Stack.Navigator>
       ) : mode === 'seller' && user.isSeller ? (
         <SellerTabs />
