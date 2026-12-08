@@ -33,5 +33,6 @@ export function catalogUrl({ q, filters, sort }) {
     params.set('max', filters.max);
   }
   if (sort) params.set('sort', sort);
-  return params.size ? `/?${params}` : '/';
+  const search = params.toString(); // not params.size, which Safari 16 doesn't have
+  return search ? `/?${search}` : '/';
 }

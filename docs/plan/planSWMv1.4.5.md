@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement the build tasks one by one. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Design approved by the owner on 2026-12-09, including the six choices at the end of the design. Being built on `v1.4.5-browse-search`.
+**Status:** Design approved by the owner on 2026-12-09, including the six choices at the end of the design. Built, reviewed and approved for merging into `master`. The phone check in Expo Go is still open.
 
 **Goal:** Buyers can find any product on sale by browsing, filtering, sorting or searching, on web and mobile.
 
@@ -414,5 +414,5 @@ The server rule and both forms go in one commit. Otherwise publishing from the p
 - [x] **Step 4: Update the README:** browsing and search, the category rule, how to add a category, the new migration, and what search doesn't do.
 - [x] **Step 5: Final check.** All three test suites, the web build and both mobile bundles pass.
 - [x] **Step 6: Commit:** `docs: v1.4.5 browsing and search, with scenario results`
-- [ ] **Step 7: One separate reviewer** checks the whole branch. Fix what matters, each with a failing test first where one is possible.
-- [ ] **Step 8: Ask the owner** to try it and approve the merge into `master`.
+- [x] **Step 7: One separate reviewer** checks the whole branch. Fix what matters, each with a failing test first where one is possible.
+- [x] **Step 8: Ask the owner** to try it and approve the merge into `master`.

@@ -230,7 +230,7 @@ async function deleteProduct(req, res) {
 
 async function listSellerProducts(req, res) {
   const { page, pageSize, skip } = paging(req.query, 10);
-  const sort = productSorts[req.query.sort] || productSorts.createdAt;
+  const sort = Object.hasOwn(productSorts, req.query.sort) ? productSorts[req.query.sort] : productSorts.createdAt;
   const categoryId = text(req.query.categoryId);
   const search = searchWhere(req.query.q, (match) => [{ title: match }, { sku: match }]);
   const where = {

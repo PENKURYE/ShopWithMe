@@ -225,9 +225,10 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `address` stands for `request`, a new object each time
   }, [router.isReady, address, catalog]);
 
+  // Also when only a filter changed, so unsubmitted text never stays beside other products.
   useEffect(() => {
     setQuery(q);
-  }, [q]);
+  }, [q, address]);
 
   // The last page removes the Load more button, which would drop the keyboard focus.
   useEffect(() => {

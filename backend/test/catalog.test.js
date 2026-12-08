@@ -154,6 +154,10 @@ test("the seller's list ignores capitals and sorts prices as numbers", async (t)
   await listSellerProducts({ query: { q: 'Phone', sort: 'price' }, user: { id: 's' } }, response());
   assert.deepEqual(args.where, { sellerId: 's', AND: [{ OR: [{ title: like('Phone') }, { sku: like('Phone') }] }] });
   assert.deepEqual(args.orderBy, [{ priceAmount: 'asc' }, { id: 'asc' }]);
+  for (const sort of ['toString', 'constructor', ['price', 'name']]) {
+    await listSellerProducts({ query: { sort }, user: { id: 's' } }, response());
+    assert.deepEqual(args.orderBy, [{ createdAt: 'desc' }, { id: 'asc' }], String(sort));
+  }
 });
 
 // --- Saving products ---

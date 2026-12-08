@@ -28,6 +28,14 @@ test('defaults give a plain address', () => {
   assert.equal(catalogUrl({ q: 'phone', filters: { ...DEFAULT_FILTERS, category: 'Electronics' }, sort: 'price-low' }), '/?q=phone&category=Electronics&sort=price-low');
 });
 
+test('works in browsers without URLSearchParams.size', (t) => {
+  const size = Object.getOwnPropertyDescriptor(URLSearchParams.prototype, 'size');
+  delete URLSearchParams.prototype.size;
+  t.after(() => Object.defineProperty(URLSearchParams.prototype, 'size', size));
+  assert.equal(catalogUrl({ ...defaults, q: 'phone' }), '/?q=phone');
+  assert.equal(catalogUrl(defaults), '/');
+});
+
 test('odd values become the defaults', () => {
   for (const query of ['?q=a&q=b', '?category=a&category=b', '?price=cheap', '?price=custom', '?price=custom&min=abc&max=5',
     '?price=custom&min=100&max=25', '?price=custom&min=-5&max=25', '?price=custom&min=0&max=9999', '?price=custom&min=1.5&max=25', '?sort=toString']) {
