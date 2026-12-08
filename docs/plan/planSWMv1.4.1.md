@@ -485,12 +485,12 @@ model PasswordReset {
 - `useAuth()` also gives `resetPassword(payload)`, `changePassword(payload)` and `updateProfile(payload)`, which save the new token and user, and `sessionEnded`
 - `<AccountForms />`: the Edit profile and Change password buttons and forms
 
-- [ ] **Step 1: Ended logins.** `AuthProvider` handles `api.onSessionEnded`: clear the token and user, set `sessionEnded`, and go to `loginHref(router.asPath)`, unless already on an `/auth/` page. Move `loginHref` to `safeNextPath.js`, because `useRequireAuth.js` already imports `AuthContext.js`. The login page shows `auth.sessionEnded`. Logging in or out clears it.
-- [ ] **Step 2: Forgot password.** Both steps are on one page, as in the design. The code field uses `inputMode="numeric"`, `autoComplete="one-time-code"` and `maxLength="6"`. The password field uses `autoComplete="new-password"`. The resend button waits 60 seconds. `?next=` is kept from login and goes through `safeNextPath`.
-- [ ] **Step 3: Sign-up and Profile.** Sign-up shows `auth.passwordRule` and checks `passwordProblem` before sending. Profile shows `<AccountForms />` in the account card. Errors appear at the field the server names.
-- [ ] **Step 4: Check in a browser** against a test backend on `shopwithme_test`, using a production build on port 3100: the whole reset, a wrong code, resend, both Profile forms, and two browser sessions where one changes the password and the other goes to login once. Repeat the new screens in Khmer, in dark mode and at phone width.
-- [ ] **Step 5:** `npm --prefix apps/web test` and `npm --prefix apps/web run build` pass.
-- [ ] **Step 6: Commit:** `feat(web): reset and change password, edit profile`
+- [x] **Step 1: Ended logins.** `AuthProvider` handles `api.onSessionEnded`: clear the token and user, set `sessionEnded`, and go to `loginHref(router.asPath)`, unless already on an `/auth/` page. Move `loginHref` to `safeNextPath.js`, because `useRequireAuth.js` already imports `AuthContext.js`. The login page shows `auth.sessionEnded`. Logging in or out clears it.
+- [x] **Step 2: Forgot password.** Both steps are on one page, as in the design. The code field uses `inputMode="numeric"`, `autoComplete="one-time-code"` and `maxLength="6"`. The password field uses `autoComplete="new-password"`. The resend button waits 60 seconds. `?next=` is kept from login and goes through `safeNextPath`.
+- [x] **Step 3: Sign-up and Profile.** Sign-up shows `auth.passwordRule` and checks `passwordProblem` before sending. Profile shows `<AccountForms />` in the account card. Errors appear at the field the server names.
+- [x] **Step 4: Check in a browser** against a test backend on `shopwithme_test`, using a production build on port 3100: the whole reset, a wrong code, resend, both Profile forms, and two browser sessions where one changes the password and the other goes to login once. Repeat the new screens in Khmer, in dark mode and at phone width.
+- [x] **Step 5:** `npm --prefix apps/web test` and `npm --prefix apps/web run build` pass.
+- [x] **Step 6: Commit:** `feat(web): reset and change password, edit profile`
 
 ## Phase 3: Mobile
 

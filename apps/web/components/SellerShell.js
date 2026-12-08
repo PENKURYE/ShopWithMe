@@ -4,7 +4,7 @@ import { useEffect } from 'react';
 import { useAuth } from '../lib/AuthContext';
 import { useState } from 'react';
 import { api } from '../lib/api';
-import { loginHref } from '../lib/useRequireAuth';
+import { loginHref } from '../lib/safeNextPath';
 import { usePreferences } from '../lib/PreferencesContext';
 
 const sections = [

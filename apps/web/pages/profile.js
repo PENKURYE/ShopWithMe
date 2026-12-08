@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import AccountForms from '../components/AccountForms';
+import Field from '../components/Field';
 import { api, tokenStorage } from '../lib/api';
 import { useRequireAuth } from '../lib/useRequireAuth';
 import { LOCALES } from '@shopwithme/shared';
@@ -43,31 +45,6 @@ function PreferencesCard() {
         <Segmented name="language" label={t('profile.language')} options={languageOptions} value={locale} onChange={setLocale} />
       </div>
     </section>
-  );
-}
-
-// One labelled input with its server-side error shown underneath.
-function Field({ id, field, value, error, onChange }) {
-  const { t } = usePreferences();
-  const Input = field.multiline ? 'textarea' : 'input';
-  return (
-    <label className="seller-field">
-      <span className="seller-field-label">{t(field.labelKey)}{field.required ? <span aria-hidden="true"> *</span> : <span className="seller-optional"> {t('common.optionalTag')}</span>}</span>
-      <Input
-        name={field.name}
-        type={field.multiline ? undefined : field.type || 'text'}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        maxLength={field.max}
-        required={field.required}
-        autoComplete={field.autoComplete}
-        aria-invalid={Boolean(error)}
-        aria-describedby={error ? `${id}-error` : undefined}
-        rows={field.multiline ? 4 : undefined}
-      />
-      {field.hintKey && !error && <small>{t(field.hintKey)}</small>}
-      {error && <span className="commerce-error" id={`${id}-error`} role="alert">{error}</span>}
-    </label>
   );
 }
 
@@ -318,12 +295,13 @@ export default function ProfilePage() {
       </header>
       <section className="seller-panel seller-account-card">
         <span className="seller-avatar">{user.fullName?.charAt(0)?.toUpperCase() || 'U'}</span>
-        <div><h2>{user.fullName}</h2><p>{user.email}</p></div>
+        <div className="seller-account-copy"><h2>{user.fullName}</h2><p>{user.email}</p>{user.phone && <p>{user.phone}</p>}</div>
         {user.isSeller ? (
           <Link className="seller-button seller-button--primary seller-account-action" href="/seller/dashboard">{t('nav.sellerCenter')}</Link>
         ) : !showStoreSetup && (
           <button type="button" className="seller-button seller-button--primary seller-account-action" onClick={() => setShowStoreSetup(true)}>{t('profile.becomeSeller')}</button>
         )}
+        <AccountForms />
       </section>
       {!user.isSeller && showStoreSetup && (
         <StoreSetupForm user={user} onCreated={handleStoreCreated} onCancel={() => setShowStoreSetup(false)} />

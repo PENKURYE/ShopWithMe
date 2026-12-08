@@ -1,5 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
+import Router from 'next/router';
 import { api, tokenStorage } from './api';
+import { loginHref } from './safeNextPath';
 
 const AuthContext = createContext(null);
 
@@ -7,6 +9,13 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [loading, setLoading] = useState(true);
   const [mode, setMode] = useState('buyer'); // 'buyer' | 'seller' — UI toggle only
+  const [sessionEnded, setSessionEnded] = useState(false); // the login page says why it opened
+
+  useEffect(() => api.onSessionEnded(() => {
+    logout();
+    setSessionEnded(true);
+    if (!Router.pathname.startsWith('/auth/')) Router.replace(loginHref(Router.asPath));
+  }), []);
 
   useEffect(() => {
     // Only attempt to fetch the user session if a token exists.
@@ -20,23 +29,23 @@ export function AuthProvider({ children }) {
     // Bounded so a hung API can't leave the startup skeleton up forever; a timeout counts as logged out.
     api.me({ timeout: 8000 })
       .then(({ data }) => setUser(data.user))
-      .catch((err) => {
-        // Drop a token the server rejects (expired/invalid) so pages don't keep sending it.
-        if (err?.response?.status === 401) tokenStorage.clear();
-        setUser(null);
-      })
+      .catch(() => setUser(null)) // a login the server rejects is handled by onSessionEnded above
       .finally(() => setLoading(false));
   }, []);
 
-  async function login(email, password) {
-    const { data } = await api.login({ email, password });
+  function startSession({ data }) {
     tokenStorage.save(data.token);
     setUser(data.user);
+    setSessionEnded(false);
   }
 
-  async function register(payload) {
-    const { data } = await api.register(payload);
-    tokenStorage.save(data.token);
+  const login = async (email, password) => startSession(await api.login({ email, password }));
+  const register = async (payload) => startSession(await api.register(payload));
+  const resetPassword = async (payload) => startSession(await api.resetPassword(payload));
+  const changePassword = async (payload) => startSession(await api.changePassword(payload));
+
+  async function updateProfile(payload) {
+    const { data } = await api.updateProfile(payload);
     setUser(data.user);
   }
 
@@ -44,6 +53,7 @@ export function AuthProvider({ children }) {
     tokenStorage.clear();
     setUser(null);
     setMode('buyer');
+    setSessionEnded(false);
   }
 
   async function refreshAfterBecomingSeller(newToken) {
@@ -54,7 +64,10 @@ export function AuthProvider({ children }) {
   }
 
   return (
-    <AuthContext.Provider value={{ user, loading, mode, setMode, login, register, logout, refreshAfterBecomingSeller }}>
+    <AuthContext.Provider value={{
+      user, loading, mode, setMode, sessionEnded,
+      login, register, resetPassword, changePassword, updateProfile, logout, refreshAfterBecomingSeller,
+    }}>
       {children}
     </AuthContext.Provider>
   );

@@ -8,3 +8,8 @@ export function safeNextPath(value, fallback = '/') {
   if (url.origin !== base || url.pathname.startsWith('//')) return fallback;
   return url.pathname + url.search + url.hash;
 }
+
+export function loginHref(nextPath) {
+  const next = safeNextPath(nextPath, '');
+  return next ? `/auth/login?next=${encodeURIComponent(next)}` : '/auth/login';
+}

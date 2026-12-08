@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
 import AuthField from '../../components/AuthField';
+import AuthMark from '../../components/AuthMark';
 import { useAuth } from '../../lib/AuthContext';
 import { safeNextPath } from '../../lib/safeNextPath';
 import { usePreferences } from '../../lib/PreferencesContext';
 
 export default function LoginPage() {
   const { t } = usePreferences();
-  const { login } = useAuth();
+  const { login, sessionEnded } = useAuth();
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -32,21 +33,9 @@ export default function LoginPage() {
   return (
     <div className="auth-page">
       <section className="auth-card auth-card--login" aria-labelledby="login-title">
-        <div className="auth-card-mark" aria-hidden="true">
-          <svg viewBox="0 0 40 40" fill="none">
-            <defs>
-              <linearGradient id="login-bag-gradient" x1="7" y1="5" x2="33" y2="36" gradientUnits="userSpaceOnUse">
-                <stop stopColor="#8497FF" />
-                <stop offset="1" stopColor="#2785FF" />
-              </linearGradient>
-            </defs>
-            <path d="M12.5 14V11a7.5 7.5 0 0 1 15 0v3" stroke="#5578FF" strokeWidth="2.8" strokeLinecap="round" />
-            <path d="M8 14.5h24l2 19H6l2-19Z" fill="url(#login-bag-gradient)" />
-            <path d="M12 18v10" stroke="white" strokeOpacity=".38" strokeWidth="2" strokeLinecap="round" />
-          </svg>
-        </div>
+        <AuthMark />
         <h1 id="login-title">{t('auth.loginTitle')}</h1>
-        <p className="auth-subtitle">{t('auth.loginSubtitle')}</p>
+        <p className="auth-subtitle" role="status">{t(sessionEnded ? 'auth.sessionEnded' : 'auth.loginSubtitle')}</p>
         <form className="auth-form" onSubmit={handleSubmit}>
           <AuthField
             label={t('auth.email')}
@@ -70,6 +59,7 @@ export default function LoginPage() {
             onChange={(e) => setPassword(e.target.value)}
             required
           />
+          <Link className="auth-forgot" href={router.query.next ? `/auth/forgot-password?next=${encodeURIComponent(safeNextPath(router.query.next))}` : '/auth/forgot-password'}>{t('auth.forgot')}</Link>
           {error && <p className="auth-error" role="alert">{error}</p>}
           <button className="auth-submit" type="submit" disabled={submitting}>
             {submitting ? (
