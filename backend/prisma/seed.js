@@ -2,7 +2,7 @@ const { PrismaClient } = require('../generated/postgres-client');
 const prisma = new PrismaClient();
 
 async function main() {
-  const categories = ['Electronics', 'Fashion', 'Home & Living', 'Beauty', 'Sports', 'Toys'];
+  const categories = ['Electronics', 'Fashion', 'Home & Living', 'Beauty', 'Sports', 'Toys', 'Other'];
   for (const name of categories) {
     await prisma.category.upsert({ where: { name }, update: {}, create: { name } });
   }

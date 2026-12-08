@@ -31,7 +31,12 @@ test('pickLocale: saved choice, else Khmer phone, else English', () => {
 test('locales and category labels', () => {
   assert.deepEqual(LOCALES, [{ code: 'en', label: 'English' }, { code: 'km', label: 'ខ្មែរ' }]);
   assert.equal(categoryLabelKey('Home & Living'), 'category.home');
-  assert.equal(categoryLabelKey('Toys'), null);
+  assert.equal(categoryLabelKey('Something new'), null);
+  assert.equal(categoryLabelKey('constructor'), null); // names can come from the page address
+  for (const name of ['Beauty', 'Electronics', 'Fashion', 'Home & Living', 'Sports', 'Toys', 'Other']) {
+    assert.equal(en[categoryLabelKey(name)], name);
+    assert.ok(km[categoryLabelKey(name)], name);
+  }
 });
 
 test('every Khmer key exists in English', () => {

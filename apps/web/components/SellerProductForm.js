@@ -28,6 +28,7 @@ export default function SellerProductForm({ productId }) {
   const [loading, setLoading] = useState(Boolean(productId));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [categoryError, setCategoryError] = useState('');
   const fileInput = useRef(null);
 
   useEffect(() => {
@@ -96,8 +97,19 @@ export default function SellerProductForm({ productId }) {
     setImages((current) => [current[index], ...current.filter((_, itemIndex) => itemIndex !== index)]);
   }
 
+  function showCategoryError(message) {
+    setCategoryError(message);
+    document.getElementById('product-category').focus();
+  }
+
   async function handleSubmit(event) {
     event.preventDefault();
+    setCategoryError('');
+    if (values.status === 'PUBLISHED' && !values.categoryId) {
+      setError('');
+      showCategoryError(t('productForm.categoryRequired'));
+      return;
+    }
     setSaving(true);
     setError('');
     try {
@@ -127,7 +139,9 @@ export default function SellerProductForm({ productId }) {
       else await api.createProduct(payload);
       router.push(`/seller/products?saved=${productId ? 'updated' : 'created'}`);
     } catch (requestError) {
-      setError(requestError?.response?.data?.error || requestError.message || t('productForm.saveError'));
+      const data = requestError?.response?.data;
+      if (data?.field === 'categoryId') showCategoryError(data.error);
+      else setError(data?.error || requestError.message || t('productForm.saveError'));
     } finally {
       setSaving(false);
     }
@@ -157,17 +171,21 @@ export default function SellerProductForm({ productId }) {
                 <label className="seller-field">SKU
                   <input value={values.sku} onChange={(event) => change('sku', event.target.value)} maxLength={80} placeholder={t('productForm.skuPlaceholder')} />
                 </label>
-                <label className="seller-field">{t('productForm.category')}
+                <label className="seller-field">
+                  <span className="seller-field-label">{t('productForm.category')} {values.status === 'PUBLISHED' && <span aria-hidden="true">*</span>}</span>
                   <GlassSelect
+                    id="product-category"
+                    errorId={categoryError ? 'product-category-error' : undefined}
                     label={t('productForm.category')}
                     icon="category"
                     value={values.categoryId}
-                    onChange={(value) => change('categoryId', value)}
+                    onChange={(value) => { change('categoryId', value); setCategoryError(''); }}
                     options={[
                       { value: '', label: t('productForm.uncategorized') },
                       ...categories.map((category) => ({ value: category.id, label: categoryLabel(category.name) })),
                     ]}
                   />
+                  {categoryError && <span className="commerce-error" id="product-category-error" role="alert">{categoryError}</span>}
                 </label>
               </div>
               <label className="seller-field"><span className="seller-field-label">{t('productForm.brand')} <span className="seller-optional">{t('common.optionalTag')}</span></span>
