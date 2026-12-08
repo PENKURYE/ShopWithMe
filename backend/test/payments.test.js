@@ -426,6 +426,18 @@ test('an unreachable company keeps the stock reserved until it answers', async (
   assert.deepEqual([s.order.status, s.payment.status, s.stock('Shirt')], ['CANCELLED', 'CLOSED', 10]);
 });
 
+test('a payment the company refuses to close is looked at instead', async (t) => {
+  for (const paid of [true, false]) {
+    const s = await ordered(t);
+    await s.open(s.payment);
+    if (paid) s.company.act(s.payment, 'pay');
+    s.order.payBy = new Date(Date.now() - 1);
+    t.mock.method(s.company, 'close', async () => { throw new Error('Not possible now'); });
+    await s.work();
+    assert.deepEqual([s.order.status, s.payment.status, s.stock('Shirt')], paid ? ['PAID', 'PAID', 7] : ['PENDING', 'OPEN', 7]);
+  }
+});
+
 test('the timer finds a payment when the buyer closed the app', async (t) => {
   const s = await ordered(t);
   await s.open(s.payment);

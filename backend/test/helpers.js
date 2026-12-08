@@ -248,7 +248,7 @@ async function ordered(t, seed) {
 // Waits for work that a reply didn't wait for.
 const idle = async () => { for (let i = 0; i < 100; i += 1) await new Promise(setImmediate); };
 
-// Runs the whole app on `db`. request(user, method, url, body) logs in as that user, or as nobody.
+// Runs the whole app on `db`. request(user, method, url, body, headers) logs in as that user, or as nobody.
 async function serve(t, db) {
   setEnv(t, { JWT_SECRET: 'test-secret' });
   const app = load(t, 'app.js', db);
@@ -257,16 +257,17 @@ async function serve(t, db) {
   await new Promise((resolve) => { server.once('listening', resolve); });
   t.after(() => server.close());
   t.mock.method(console, 'error', () => {});
-  return async (user, method, url, body) => {
-    const form = body instanceof FormData;
+  return async (user, method, url, body, headers) => {
+    const raw = body instanceof FormData || body instanceof Blob;
     const res = await fetch(`http://127.0.0.1:${server.address().port}${url}`, {
       method,
       headers: {
         Connection: 'close',
         ...(user && { Authorization: `Bearer ${signToken(user)}` }),
-        ...(body && !form && { 'Content-Type': 'application/json' }),
+        ...(body && !raw && { 'Content-Type': 'application/json' }),
+        ...headers,
       },
-      body: body && (form ? body : JSON.stringify(body)),
+      body: body && (raw ? body : JSON.stringify(body)),
     });
     const bytes = Buffer.from(await res.arrayBuffer());
     return { status: res.status, headers: res.headers, bytes, body: /json/.test(res.headers.get('content-type')) ? JSON.parse(bytes) : null };

@@ -210,6 +210,20 @@ test('a lost answer is never sent again before the total is compared', async (t)
   }
 });
 
+test('a lost answer is not sent again when the company says it has no such payment', async (t) => {
+  const s = await waiting(t);
+  s.company.control({ nextRefund: 'LOST_AFTER' });
+  await assert.rejects(() => s.refunds.sendRefund(s.rows[0].id));
+  s.rows[0].sentAt = new Date(Date.now() - 3 * MINUTE);
+  const { check } = s.company;
+  const mock = t.mock.method(s.company, 'check', async () => ({ status: 'NOT_FOUND', amountMinor: 0, refundedMinor: 0, approvalCode: null }));
+  await s.work();
+  assert.deepEqual([s.rows[0].status, s.sent.length], ['SENDING', 1]);
+  mock.mock.mockImplementation(check);
+  await s.work();
+  assert.deepEqual([s.rows[0].status, s.sent.length], ['CONFIRMED', 1]);
+});
+
 test('a crash before sending is found and sent once', async (t) => {
   const s = await waiting(t);
   Object.assign(s.rows[0], { status: 'SENDING', sentAt: new Date(Date.now() - 3 * MINUTE) });

@@ -96,7 +96,14 @@ async function settle(paymentId, { closed = false } = {}) {
 }
 
 async function closePayment(payment) {
-  await getProvider(payment.provider).close(payment);
+  try {
+    await getProvider(payment.provider).close(payment);
+  } catch (error) {
+    // It may refuse because the payment was just paid or declined.
+    await settle(payment.id);
+    if ((await prisma.payment.findUnique({ where: { id: payment.id } })).status === 'OPEN') throw error;
+    return;
+  }
   await settle(payment.id, { closed: true });
 }
 

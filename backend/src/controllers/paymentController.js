@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const prisma = require('../config/prisma');
 const { getProvider } = require('../payments/provider');
+const { isFromPayway } = require('../payments/payway');
 const {
   MINUTE, METHODS, CLIENTS, startPayment, settle, closeUnpaid, paymentState,
 } = require('../payments/payments');
@@ -127,6 +128,18 @@ function returnPage(req, res) {
   sendPage(res, 200, { body: '<h1>You can return to the app</h1><p lang="km">អ្នកអាចត្រឡប់ទៅកម្មវិធីវិញបាន។</p>' });
 }
 
+// PayWay tells us that a payment changed. The message only makes us ask PayWay; nothing in it is saved or logged.
+async function paywayMessage(req, res) {
+  if (!process.env.PAYWAY_API_KEY) return res.status(404).json({ error: 'Route not found' });
+  const message = req.body || {};
+  if (!isFromPayway(message, req.get('X-PayWay-HMAC-SHA512'))) return res.status(401).json({ error: 'Invalid signature' });
+  const payment = await prisma.payment.findFirst({ where: { tranId: String(message.tran_id), provider: 'payway' } });
+  if (!payment) return res.status(404).json({ error: 'Payment not found' });
+  // PayWay doesn't wait for the result, and the timer repeats what fails.
+  settle(payment.id).catch((error) => console.error('Could not check a payment:', error.message));
+  res.json({ received: true });
+}
+
 // --- Test mode only ---
 
 function testOnly(req, res, next) {
@@ -152,5 +165,5 @@ function testControl(req, res) {
 }
 
 module.exports = {
-  apiOrigin, parsePaymentChoice, payOrder, paymentStatus, cancelOrder, paymentPage, returnPage, testOnly, testPay, testControl,
+  apiOrigin, parsePaymentChoice, payOrder, paymentStatus, cancelOrder, paymentPage, returnPage, paywayMessage, testOnly, testPay, testControl,
 };

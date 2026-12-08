@@ -10,6 +10,11 @@ function getProvider(name = process.env.PAYMENTS) {
     if (process.env.NODE_ENV === 'production') throw new Error('PAYMENTS="test" is not allowed in production');
     return require('./testProvider');
   }
+  if (name === 'payway') {
+    const payway = require('./payway');
+    payway.checkSettings();
+    return payway;
+  }
   throw new Error(`Unknown PAYMENTS setting "${name}"`);
 }
 

@@ -278,6 +278,8 @@ Before launch, also ask a local adviser about holding money for sellers, taxes, 
 | Can a buyer retry a declined card on PayWay's page? | Sandbox |
 | Does the sandbox allow refunds? They need an extra key from ABA. | Ask ABA |
 | What does PayWay return when a KHQR payer pays in riel? | Sandbox |
+| Which key signs PayWay's messages? The documents say only "secret key". The code expects the API key. A message we can't verify is refused, and the server still asks PayWay itself. | Ask ABA, or the first message after hosting |
+| What does PayWay say when we close a payment that was already paid, declined or expired? | Sandbox |
 
 PayWay's rules here come from its public documents, read on 2026-12-09. Nothing has been tried against PayWay yet.
 
@@ -595,8 +597,8 @@ Each phase leaves the app working:
 | close | `close-transaction`. "Not found" is fine. |
 | refund | `/api/merchant-portal/merchant-access/online-transaction/refund`, RSA in blocks of 117 bytes. `PTL168` → `BUSY`. Listed refusals → `REFUSED`. Anything else → no answer. |
 
-- [ ] **Step 1: Write the failing tests** against a small local server: the signature order of the purchase form, every status, an amount with a discount (not the right amount), a riel payment, timeouts after 15 seconds, replies that aren't JSON, and unknown codes. For the message route: a right signature, a wrong one, a missing one, changed data, an unknown number, and that it only starts `settle` and saves nothing from the message.
-- [ ] **Step 2:** Run the tests. They fail. Implement, and they pass. **Commit:** `feat(api): ABA PayWay`
+- [x] **Step 1: Write the failing tests** against a small local server: the signature order of the purchase form, every status, an amount with a discount (not the right amount), a riel payment, timeouts after 15 seconds, replies that aren't JSON, and unknown codes. For the message route: a right signature, a wrong one, a missing one, changed data, an unknown number, and that it only starts `settle` and saves nothing from the message.
+- [x] **Step 2:** Run the tests. They fail. Implement, and they pass. **Commit:** `feat(api): ABA PayWay`
 - [ ] **Step 3: Try the sandbox.** Needs the owner's sandbox keys, typed into `backend/.env` by the owner. Answer each question in "Not certain yet", pay by KHQR and card, close, expire and refund. Write the answers in this document.
 - [ ] **Step 4:** Fix what differs from the documents, each with a test. Without keys, leave Steps 3 and 4 open, and say so in the README and the final message.
 

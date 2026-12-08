@@ -48,6 +48,7 @@ app.use((req, res) => res.status(404).json({ error: 'Route not found' }));
 
 // Central error handler
 app.use((err, req, res, next) => {
+  delete err.body; // the whole text of an unreadable request, which can hold passwords or a payer's details
   console.error(err);
   const status = err.status || (err.code === 'LIMIT_FILE_SIZE' ? 413 : err.code && !err.syscall ? 400 : 500); // syscall: a file system or network failure, not bad input
   // Server-side and Prisma errors carry internal details (queries, file paths); keep those in the log only.

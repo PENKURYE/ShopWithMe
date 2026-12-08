@@ -69,7 +69,8 @@ const mismatch = ({ company, ours }) => failed(`The payment company refunded ${c
 
 // What the company has refunded for this payment, and what we know of.
 async function compare(refund) {
-  const { refundedMinor } = await getProvider(refund.provider).check(refund.payment);
+  const { status, refundedMinor } = await getProvider(refund.provider).check(refund.payment);
+  if (status !== 'PAID') throw new Error(`The payment company says this paid payment is ${status}`);
   const known = await prisma.refundTransaction.findMany({ where: { paymentId: refund.paymentId, status: 'CONFIRMED' } });
   return { company: refundedMinor, ours: known.reduce((sum, row) => sum + row.amountMinor, 0) };
 }
