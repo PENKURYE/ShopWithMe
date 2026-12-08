@@ -4,8 +4,8 @@ const crypto = require('crypto');
 const prisma = require('../config/prisma');
 const { audit, notify } = require('../utils/moduleEvents');
 const { visibleToSeller } = require('../utils/orderStatus');
+const { privateUploadDirectory } = require('../middleware/upload');
 
-const privateUploadDirectory = path.join(__dirname, '..', '..', 'private-uploads');
 const ticketStatuses = ['OPEN', 'IN_PROGRESS', 'WAITING_FOR_BUYER', 'RESOLVED', 'CLOSED'];
 const priorities = ['LOW', 'NORMAL', 'HIGH', 'URGENT'];
 const ticketTransitions = {

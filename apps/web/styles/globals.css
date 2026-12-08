@@ -4862,13 +4862,6 @@ textarea:focus-visible {
   color: var(--text-6680dc);
 }
 
-.seller-settings-note {
-  margin: 16px 0 0;
-  color: var(--text-858ea5);
-  font-size: 10px;
-  line-height: 1.55;
-}
-
 .seller-sales-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -6309,4 +6302,22 @@ html:lang(km) .product-featured-pill {
 /* Even spacing between the stacked profile panels (account, preferences, addresses, forms). */
 .seller-profile-page > .seller-panel + .seller-panel {
   margin-top: 12px;
+}
+
+.payout-form {
+  display: grid;
+  max-width: 460px;
+  gap: 14px;
+}
+
+.payout-form .checkout-form {
+  margin-top: 0;
+}
+
+/* White behind the code in both themes, so a banking app can scan it. */
+.payout-khqr {
+  width: min(220px, 100%);
+  padding: 8px;
+  border-radius: 12px;
+  background: #fff;
 }

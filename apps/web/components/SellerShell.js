@@ -29,6 +29,7 @@ const sections = [
       { href: '/seller/customers', labelKey: 'seller.nav.customers', icon: '◎' },
       { href: '/seller/warranties', labelKey: 'seller.nav.warranties', icon: '◇' },
       { href: '/seller/refunds', labelKey: 'seller.nav.refunds', icon: '↩' },
+      { href: '/seller/earnings', labelKey: 'seller.nav.earnings', icon: '$' },
       { href: '/seller/support', labelKey: 'seller.nav.support', icon: '✉' },
     ],
   },

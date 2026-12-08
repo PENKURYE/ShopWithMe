@@ -38,8 +38,10 @@ async function call(handler, req) {
   return res;
 }
 
-// [table, column here] for one related row, [table, column there, 'many'] for several.
+// [table, column here] for one related row, [table, column there, 'many'] for several, [table, column there, 'one'] for
+// one that points here.
 const RELATIONS = {
+  user: { sellerProfile: ['sellerProfile', 'userId', 'one'], payoutDetails: ['payoutDetails', 'sellerId', 'one'] },
   order: { items: ['orderItem', 'orderId', 'many'], payments: ['payment', 'orderId', 'many'], address: ['address', 'addressId'], buyer: ['user', 'buyerId'] },
   orderItem: { order: ['order', 'orderId'], product: ['product', 'productId'], refundTransactions: ['refundTransaction', 'orderItemId', 'many'] },
   cartItem: { product: ['product', 'productId'] },
@@ -62,13 +64,14 @@ const UNIQUE = { payment: ['code', 'tranId'], refundTransaction: ['idempotencyKe
 function fakeDb(seed = {}) {
   const store = {
     user: [], address: [], order: [], orderItem: [], product: [], cartItem: [], notification: [], auditEvent: [],
-    payment: [], refundTransaction: [], refundRequest: [], warrantyEntitlement: [], sellerProfile: [], ...seed,
+    payment: [], refundTransaction: [], refundRequest: [], warrantyEntitlement: [], sellerProfile: [], payoutDetails: [], ...seed,
   };
   for (const [name, rows] of Object.entries(store)) store[name] = rows.map((row) => ({ ...DEFAULTS[name], ...row }));
   const queries = [];
   let seq = 0;
   const related = (name, row, key) => {
     const [other, column, many] = RELATIONS[name][key];
+    if (many === 'one') return store[other].find((r) => r[column] === row.id) || null;
     return many ? store[other].filter((r) => r[column] === row.id) : store[other].find((r) => r.id === row[column]) || null;
   };
   const compare = {
@@ -90,7 +93,7 @@ function fakeDb(seed = {}) {
     if (RELATIONS[name]?.[key]) {
       const [other, , many] = RELATIONS[name][key];
       const found = related(name, row, key);
-      if (!many) return Boolean(found) && matches(other, found, value);
+      if (many !== 'many') return Boolean(found) && matches(other, found, value);
       return Object.entries(value).every(([op, part]) => {
         const some = found.some((r) => matches(other, r, part));
         if (op === 'some') return some;
@@ -112,7 +115,7 @@ function fakeDb(seed = {}) {
         const [other, , many] = RELATIONS[name][key];
         const found = related(name, row, key);
         const nested = wanted === true ? {} : wanted;
-        result[key] = many
+        result[key] = many === 'many'
           ? found.filter((r) => matches(other, r, nested.where)).map((r) => attach(other, r, nested))
           : found && attach(other, found, nested);
       }
@@ -154,6 +157,12 @@ function fakeDb(seed = {}) {
       const rows = store[name].filter((r) => matches(name, r, where));
       rows.forEach((row) => write(row, data));
       return { count: rows.length };
+    },
+    upsert: async ({ where, create, update }) => {
+      const row = store[name].find((r) => matches(name, r, where));
+      if (!row) return { ...insert(name, create) };
+      write(row, update);
+      return { ...row };
     },
     deleteMany: async ({ where }) => { store[name] = store[name].filter((row) => !matches(name, row, where)); },
   });
@@ -237,4 +246,29 @@ async function ordered(t, seed) {
 // Waits for work that a reply didn't wait for.
 const idle = async () => { for (let i = 0; i < 100; i += 1) await new Promise(setImmediate); };
 
-module.exports = { load, call, fakeDb, product, setEnv, buyer, MINUTE, shop, ordered, extend, idle };
+// Runs the whole app on `db`. request(user, method, url, body) logs in as that user, or as nobody.
+async function serve(t, db) {
+  setEnv(t, { JWT_SECRET: 'test-secret' });
+  const app = load(t, 'app.js', db);
+  const { signToken } = require('../src/utils/auth');
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => { server.once('listening', resolve); });
+  t.after(() => server.close());
+  t.mock.method(console, 'error', () => {});
+  return async (user, method, url, body) => {
+    const form = body instanceof FormData;
+    const res = await fetch(`http://127.0.0.1:${server.address().port}${url}`, {
+      method,
+      headers: {
+        Connection: 'close',
+        ...(user && { Authorization: `Bearer ${signToken(user)}` }),
+        ...(body && !form && { 'Content-Type': 'application/json' }),
+      },
+      body: body && (form ? body : JSON.stringify(body)),
+    });
+    const bytes = Buffer.from(await res.arrayBuffer());
+    return { status: res.status, headers: res.headers, bytes, body: /json/.test(res.headers.get('content-type')) ? JSON.parse(bytes) : null };
+  };
+}
+
+module.exports = { load, call, fakeDb, product, setEnv, buyer, MINUTE, shop, ordered, extend, idle, serve };

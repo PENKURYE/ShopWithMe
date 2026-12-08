@@ -555,11 +555,11 @@ Each phase leaves the app working:
 
 **Produces:** `GET` and `PUT /api/sellers/payout-details`, and `GET /api/sellers/payout-details/khqr`. PUT is a form with `method, accountName, bankName, accountNumber, currentPassword` and the file `khqr`.
 
-- [ ] **Step 1: Write the failing tests.** A wrong password returns 400 with `field: "currentPassword"` and is limited like changing a password. KHQR needs a picture the first time only. A file that isn't really JPEG, PNG or WebP is refused. The bank method needs both bank fields. Another seller, a buyer and `/uploads` never give the picture. A new picture replaces the old file only after the change is saved. The seller gets an alert, and an email when email is set up.
-- [ ] **Step 2:** Run the tests. They fail.
-- [ ] **Step 3: Implement.** Pictures go to `backend/private-uploads` under a random name.
-- [ ] **Step 4: Screens:** the form on the Earnings page, and after store setup with "You can do this later".
-- [ ] **Step 5:** Tests pass, and a browser check. **Commit:** `feat: sellers add a KHQR or bank account for payouts`
+- [x] **Step 1: Write the failing tests.** A wrong password returns 400 with `field: "currentPassword"` and is limited like changing a password. KHQR needs a picture the first time only. A file that isn't really JPEG, PNG or WebP is refused. The bank method needs both bank fields. Another seller, a buyer and `/uploads` never give the picture. A new picture replaces the old file only after the change is saved. The seller gets an alert, and an email when email is set up.
+- [x] **Step 2:** Run the tests. They fail.
+- [x] **Step 3: Implement.** Pictures go to `backend/private-uploads` under a random name.
+- [x] **Step 4: Screens:** the form on the Earnings page, and after store setup with "You can do this later".
+- [x] **Step 5:** Tests pass, and a browser check. **Commit:** `feat: sellers add a KHQR or bank account for payouts`
 
 ### Task 8: Earnings and the owner's Payments page
 

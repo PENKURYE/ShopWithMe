@@ -20,7 +20,8 @@ module.exports = {
     limit(10, { skipSuccessfulRequests: true, keyGenerator: (req) => `${connection(req)} ${normalizeEmail(req.body.email)}` }),
     limit(100, { skipSuccessfulRequests: true }),
   ],
-  changePasswordLimit: limit(10, { skipSuccessfulRequests: true, keyGenerator: (req) => req.user.id }),
+  // For every route that asks for the password of a logged-in account, so they share one count of wrong guesses.
+  currentPasswordLimit: limit(10, { skipSuccessfulRequests: true, keyGenerator: (req) => req.user.id }),
   payLimit: limit(30, { keyGenerator: (req) => req.user.id }),
   forgotPasswordLimit: limit(30),
   resetPasswordLimit: limit(30),
