@@ -280,6 +280,7 @@ Before launch, also ask a local adviser about holding money for sellers, taxes, 
 | What does PayWay return when a KHQR payer pays in riel? | Sandbox |
 | Which key signs PayWay's messages? The documents say only "secret key". The code expects the API key. A message we can't verify is refused, and the server still asks PayWay itself. | Ask ABA, or the first message after hosting |
 | What does PayWay say when we close a payment that was already paid, declined or expired? | Sandbox |
+| After PayWay accepts a refund, how soon does its check show it, for KHQR and for cards? If an answer is lost and the total is still old after 2 minutes, our server would send the refund again. | Sandbox, before real payments |
 | Does PayWay's page send the buyer's browser to another web address right after the form? Our payment page would block that. | Sandbox |
 
 PayWay's rules here come from its public documents, read on 2026-12-09. Nothing has been tried against PayWay yet.

@@ -155,6 +155,7 @@ The server repeats unfinished payment work every minute, so it must keep running
 ## Before real payments
 
 - Register for ABA's sandbox, add the keys to `backend/.env`, and do Task 9, Steps 3 and 4 in `docs/plan/planSWMv1.6.md`. The questions to answer are under "Not certain yet" there.
+- The most important question: how soon PayWay's check shows a refund, for KHQR and for cards. The server waits 2 minutes after a lost answer (`LOST_MINUTES` in `backend/src/payments/timer.js`). If PayWay is slower, a buyer could be refunded twice, so raise it first.
 - Sign the merchant agreement with ABA, and ask them to turn on refunds and allow your web addresses.
 - Host the backend with HTTPS, and set `API_PUBLIC_URL`, `CLIENT_URL` and `NODE_ENV=production`.
 - Keep `backend/private-uploads` on permanent storage. It holds sellers' KHQR pictures.
