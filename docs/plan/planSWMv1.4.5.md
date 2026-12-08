@@ -389,11 +389,11 @@ The server rule and both forms go in one commit. Otherwise publishing from the p
 
 **Files:** Modify `MarketplaceScreen.js`, `marketplace.js`, `apps/mobile/test/marketplace.test.js`.
 
-- [ ] **Step 1: Loading.** The same rules as web for older replies. `onEndReached` loads the next page, one at a time, and stops at the total. Pull to refresh starts from the first page.
-- [ ] **Step 2: Screen.** All categories with counts in the filter sheet. "Show N products" comes from the server 300 ms after the last change. The end of the list shows loading, or the error with Try again. An empty result offers Clear filters. Best match is in the sort list only while there is a search.
-- [ ] **Step 3: Remove** `filterProducts`, `sortProducts`, `CATEGORY_OPTIONS` and their tests. `git grep` finds no other use.
-- [ ] **Step 4:** `npm --prefix apps/mobile test` passes, and the iOS and Android bundles compile (`npx expo export`).
-- [ ] **Step 5: Commit:** `feat(mobile): browse, filter and search the whole shop`
+- [x] **Step 1: Loading.** The same rules as web for older replies. `onEndReached` loads the next page, one at a time, and stops at the total. Pull to refresh starts from the first page.
+- [x] **Step 2: Screen.** All categories with counts in the filter sheet. "Show N products" comes from the server 300 ms after the last change. The end of the list shows loading, or the error with Try again. An empty result offers Clear filters. Best match is in the sort list only while there is a search.
+- [x] **Step 3: Remove** `filterProducts`, `sortProducts`, `CATEGORY_OPTIONS` and their tests. `git grep` finds no other use.
+- [x] **Step 4:** `npm --prefix apps/mobile test` passes, and the iOS and Android bundles compile (`npx expo export`).
+- [x] **Step 5: Commit:** `feat(mobile): browse, filter and search the whole shop`
 - [ ] **Step 6: The owner checks in Expo Go:** the five steps under "By hand" in the design.
 
 ## Phase 3: Wrap-up

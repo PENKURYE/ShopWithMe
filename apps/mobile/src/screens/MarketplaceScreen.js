@@ -1,5 +1,5 @@
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
-import { View, Text, FlatList, TouchableOpacity, TextInput, StyleSheet, RefreshControl, Modal, Pressable } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { View, Text, FlatList, ScrollView, TouchableOpacity, TextInput, StyleSheet, RefreshControl, Modal, Pressable, ActivityIndicator } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '../services/api';
 import Screen from '../components/Screen';
@@ -12,8 +12,8 @@ import RangeSlider from '../components/RangeSlider';
 import { radii, shadow } from '../theme';
 import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 import {
-  CATEGORY_OPTIONS, PRICE_OPTIONS, SORT_OPTIONS, DEFAULT_FILTERS, PRICE_SLIDER_MAX, PRICE_SLIDER_STEP,
-  formatBudget, filterProducts, sortProducts, activeFilterCount, splitFeatured,
+  PRICE_OPTIONS, DEFAULT_FILTERS, PRICE_SLIDER_MAX, PRICE_SLIDER_STEP,
+  formatBudget, activeFilterCount, activeSort, catalogParams, createCatalog, sortOptions, splitFeatured,
 } from '@shopwithme/shared';
 
 const VIEW_OPTIONS = [
@@ -144,51 +144,66 @@ function ToolbarButton({ icon, label, badge, onPress, accessibilityLabel }) {
 export default function MarketplaceScreen({ navigation }) {
   const { colors, type, t, categoryLabel } = usePreferences();
   const styles = useThemedStyles(createStyles);
-  const [products, setProducts] = useState([]);
   const [query, setQuery] = useState('');
+  // What the products on screen were asked for; `query` is the text being typed.
+  const [request, setRequest] = useState({ q: '', filters: DEFAULT_FILTERS, sort: '' });
+  const { q, filters } = request;
+  const [catalogState, setCatalogState] = useState({ items: [], categories: [], categoriesTotal: 0, loading: true });
+  const catalog = useMemo(() => createCatalog(api, setCatalogState), []);
+  const { items: products, loading, error, loadingMore, moreError, categories, categoriesTotal } = catalogState;
   const [refreshing, setRefreshing] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  // Applied filters drive the grid; the draft is edited in the sheet until "Show N products".
-  const [filters, setFilters] = useState(DEFAULT_FILTERS);
+  // The draft is edited in the sheet until "Show N products", with its own counts.
   const [draft, setDraft] = useState(DEFAULT_FILTERS);
-  const [sort, setSort] = useState('newest');
+  const [counts, setCounts] = useState({ categories: [], total: 0 });
+  const [counting, setCounting] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [sortOpen, setSortOpen] = useState(false);
   const { viewMode: view, setViewMode: changeView } = usePreferences();
 
-  const load = useCallback(async (q = '') => {
-    setError('');
-    try {
-      const { data } = await api.listProducts({ q });
-      setProducts(data.items);
-    } catch (requestError) {
-      setError(requestError?.response?.data?.error || requestError.message || t('sellerProducts.loadError'));
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  useEffect(() => {
+    catalog.load(request);
+  }, [catalog, request]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (!filterOpen) return undefined;
+    let current = true;
+    setCounting(true);
+    const timer = setTimeout(async () => {
+      try {
+        const { data } = await api.listCategories(catalogParams({
+          q, filters: { category: 'all', price: draft.price, min: draft.min, max: draft.max },
+        }));
+        if (!current) return;
+        setCounts(data);
+        setCounting(false);
+      } catch {
+        // Only a hint: the button still works without the number.
+      }
+    }, 300);
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [filterOpen, q, draft.price, draft.min, draft.max]);
 
   async function onRefresh() {
     setRefreshing(true);
     try {
-      await load(query);
+      await catalog.refresh();
     } finally {
       setRefreshing(false);
     }
   }
 
-  const visibleProducts = useMemo(() => sortProducts(filterProducts(products, filters), sort), [products, filters, sort]);
-  const draftCount = useMemo(() => filterProducts(products, draft).length, [products, draft]);
+  const draftCount = draft.category === 'all'
+    ? counts.total
+    : counts.categories.find(({ name }) => name === draft.category)?.count ?? 0;
   const filterCount = activeFilterCount(filters);
+  const sort = activeSort(request.sort, q);
   const sortLabel = t(`sortShort.${sort}`);
   const featured = useMemo(
-    () => (view === 'featured' ? splitFeatured(visibleProducts) : { hero: null, side: [], rest: [] }),
-    [view, visibleProducts],
+    () => (view === 'featured' ? splitFeatured(products) : { hero: null, side: [], rest: [] }),
+    [view, products],
   );
 
   function openProduct(product) {
@@ -197,12 +212,23 @@ export default function MarketplaceScreen({ navigation }) {
 
   function openFilters() {
     setDraft(filters);
+    setCounts({ categories, total: categoriesTotal });
     setFilterOpen(true);
   }
 
   function applyFilters() {
-    setFilters(draft);
+    setRequest({ ...request, filters: draft });
     setFilterOpen(false);
+  }
+
+  // A search keeps the filters. Searching the same text again loads again.
+  function submitSearch() {
+    setRequest({ ...request, q: query.trim() });
+  }
+
+  function chooseSort(value) {
+    setRequest({ ...request, sort: value === sortOptions(q)[0] ? '' : value });
+    setSortOpen(false);
   }
 
   const header = (
@@ -218,7 +244,7 @@ export default function MarketplaceScreen({ navigation }) {
           placeholderTextColor={colors.iconMuted}
           value={query}
           onChangeText={setQuery}
-          onSubmitEditing={() => load(query)}
+          onSubmitEditing={submitSearch}
           returnKeyType="search"
         />
       </View>
@@ -242,13 +268,23 @@ export default function MarketplaceScreen({ navigation }) {
       <FlatList
         // Changing numColumns on the fly isn't supported; a new key remounts the list for each view.
         key={view}
-        data={view === 'featured' ? [...featured.side, ...featured.rest] : visibleProducts}
+        data={view === 'featured' ? [...featured.side, ...featured.rest] : products}
         keyExtractor={(item) => item.id}
         numColumns={view === 'grid' ? 2 : 1}
         contentContainerStyle={styles.list}
         ListHeaderComponent={header}
         keyboardShouldPersistTaps="handled"
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+        onEndReached={() => { if (!moreError) catalog.loadMore(); }} // after an error, only the button tries again
+        onEndReachedThreshold={0.5}
+        ListFooterComponent={loadingMore ? (
+          <ActivityIndicator style={styles.more} color={colors.blue} accessibilityLabel={t('marketplace.loadingMore')} />
+        ) : moreError ? (
+          <View style={styles.more}>
+            <Text style={styles.errorText} accessibilityRole="alert">{t('marketplace.loadMoreError')}</Text>
+            <Button title={t('common.tryAgain')} variant="quiet" onPress={catalog.loadMore} />
+          </View>
+        ) : null}
         renderItem={({ item }) => (view === 'grid' ? (
           <TouchableOpacity style={styles.cell} onPress={() => openProduct(item)} accessibilityRole="button">
             <GlassCard padding={0} style={styles.card}>
@@ -267,65 +303,78 @@ export default function MarketplaceScreen({ navigation }) {
           <RowCard product={item} compact={view === 'list'} onPress={() => openProduct(item)} />
         ))}
         // Featured with one product has an empty data list but still shows the hero, so check the full list.
-        ListEmptyComponent={visibleProducts.length ? null : (
-          error ? (
-            <View style={styles.errorBox}><Text style={styles.errorText}>{error}</Text></View>
-          ) : (
+        ListEmptyComponent={products.length ? null : error ? (
+          <View style={styles.more}>
+            <View style={styles.errorBox}>
+              <Text style={styles.errorText} accessibilityRole="alert">{error.response?.data?.error || t('marketplace.loadError')}</Text>
+            </View>
+            <Button title={t('common.tryAgain')} variant="quiet" onPress={catalog.refresh} />
+          </View>
+        ) : (
+          <View style={styles.more}>
             <Text style={styles.empty}>
-              {t(loading ? 'marketplace.loadingProducts' : products.length ? 'marketplace.noMatch' : 'marketplace.noProducts')}
+              {t(loading ? 'marketplace.loadingProducts' : filterCount ? 'marketplace.noMatch' : q ? 'marketplace.noResults' : 'marketplace.noProducts')}
             </Text>
-          )
+            {!loading && filterCount ? (
+              <Button title={t('marketplace.clearFilters')} variant="quiet" onPress={() => setRequest({ ...request, filters: DEFAULT_FILTERS })} />
+            ) : null}
+          </View>
         )}
       />
 
       <Sheet visible={filterOpen} title={t('marketplace.filters')} onClose={() => setFilterOpen(false)}>
-        <Chips
-          label={t('marketplace.category')}
-          options={CATEGORY_OPTIONS.map(({ value }) => ({ value, label: value === 'all' ? t('category.allShort') : categoryLabel(value) }))}
-          value={draft.category}
-          onChange={(category) => setDraft((current) => ({ ...current, category }))}
-        />
-        <Chips
-          label={t('marketplace.priceRange')}
-          options={PRICE_OPTIONS.map(({ value }) => ({ value, label: t(value === 'custom' ? 'priceShort.custom' : `price.${value}`) }))}
-          value={draft.price}
-          onChange={(price) => setDraft((current) => ({ ...current, price }))}
-        />
-        {draft.price === 'custom' ? (
-          <View style={styles.budget}>
-            <Text style={type.label}>{t('budget.title')}</Text>
-            <View style={styles.budgetValues}>
-              <View style={styles.budgetValue}>
-                <Text style={styles.budgetValueLabel}>{t('budget.min')}</Text>
-                <Text style={styles.budgetValueText}>{formatBudget(draft.min)}</Text>
+        <ScrollView style={styles.sheetBody}>
+          <Chips
+            label={t('marketplace.category')}
+            options={[
+              { value: 'all', label: `${t('category.allShort')} (${counts.total})` },
+              ...counts.categories.map(({ name, count }) => ({ value: name, label: `${categoryLabel(name)} (${count})` })),
+            ]}
+            value={draft.category}
+            onChange={(category) => setDraft((current) => ({ ...current, category }))}
+          />
+          <Chips
+            label={t('marketplace.priceRange')}
+            options={PRICE_OPTIONS.map(({ value }) => ({ value, label: t(value === 'custom' ? 'priceShort.custom' : `price.${value}`) }))}
+            value={draft.price}
+            onChange={(price) => setDraft((current) => ({ ...current, price }))}
+          />
+          {draft.price === 'custom' ? (
+            <View style={styles.budget}>
+              <Text style={type.label}>{t('budget.title')}</Text>
+              <View style={styles.budgetValues}>
+                <View style={styles.budgetValue}>
+                  <Text style={styles.budgetValueLabel}>{t('budget.min')}</Text>
+                  <Text style={styles.budgetValueText}>{formatBudget(draft.min)}</Text>
+                </View>
+                <View style={styles.budgetValue}>
+                  <Text style={styles.budgetValueLabel}>{t('budget.max')}</Text>
+                  <Text style={styles.budgetValueText}>{formatBudget(draft.max)}</Text>
+                </View>
               </View>
-              <View style={styles.budgetValue}>
-                <Text style={styles.budgetValueLabel}>{t('budget.max')}</Text>
-                <Text style={styles.budgetValueText}>{formatBudget(draft.max)}</Text>
+              <RangeSlider
+                min={draft.min}
+                max={draft.max}
+                limit={PRICE_SLIDER_MAX}
+                step={PRICE_SLIDER_STEP}
+                formatValue={formatBudget}
+                labels={[t('budget.minPrice'), t('budget.maxPrice')]}
+                onChange={(range) => setDraft((current) => ({ ...current, ...range }))}
+              />
+              {/* Five evenly spaced labels line up with 0/25/50/75/100% of the track. */}
+              <View style={styles.budgetScale} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+                {[0, 125, 250, 375, PRICE_SLIDER_MAX].map((value) => (
+                  <Text key={value} style={styles.budgetScaleText}>{formatBudget(value)}</Text>
+                ))}
               </View>
             </View>
-            <RangeSlider
-              min={draft.min}
-              max={draft.max}
-              limit={PRICE_SLIDER_MAX}
-              step={PRICE_SLIDER_STEP}
-              formatValue={formatBudget}
-              labels={[t('budget.minPrice'), t('budget.maxPrice')]}
-              onChange={(range) => setDraft((current) => ({ ...current, ...range }))}
-            />
-            {/* Five evenly spaced labels line up with 0/25/50/75/100% of the track. */}
-            <View style={styles.budgetScale} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-              {[0, 125, 250, 375, PRICE_SLIDER_MAX].map((value) => (
-                <Text key={value} style={styles.budgetScaleText}>{formatBudget(value)}</Text>
-              ))}
-            </View>
-          </View>
-        ) : null}
+          ) : null}
+        </ScrollView>
         <View style={styles.sheetActions}>
           <Button title={t('common.reset')} variant="quiet" onPress={() => setDraft(DEFAULT_FILTERS)} />
           <Button
             style={styles.sheetPrimary}
-            title={t('marketplace.showProducts', { count: draftCount })}
+            title={t('marketplace.showProducts', { count: counting ? '…' : draftCount })}
             onPress={applyFilters}
           />
         </View>
@@ -333,17 +382,17 @@ export default function MarketplaceScreen({ navigation }) {
 
       <Sheet visible={sortOpen} title={t('marketplace.sortSheet')} onClose={() => setSortOpen(false)}>
         <View accessibilityRole="radiogroup">
-          {SORT_OPTIONS.map((option) => {
-            const selected = option.value === sort;
+          {sortOptions(q).map((value) => {
+            const selected = value === sort;
             return (
               <Pressable
-                key={option.value}
-                onPress={() => { setSort(option.value); setSortOpen(false); }}
+                key={value}
+                onPress={() => chooseSort(value)}
                 accessibilityRole="radio"
                 accessibilityState={{ selected, checked: selected }}
                 style={({ pressed }) => [styles.sortOption, selected && styles.sortOptionSelected, pressed && styles.pressed]}
               >
-                <Text style={[styles.sortText, selected && styles.sortTextSelected]}>{t(`sortShort.${option.value}`)}</Text>
+                <Text style={[styles.sortText, selected && styles.sortTextSelected]}>{t(`sortShort.${value}`)}</Text>
                 {selected ? <Icon name="check" size={18} color={colors.blue} strokeWidth={2.2} /> : null}
               </Pressable>
             );
@@ -439,10 +488,12 @@ const createStyles = (colors, type) => StyleSheet.create({
   copy: { flex: 1, padding: 12, gap: 3 },
   price: { marginTop: 'auto', paddingTop: 6 },
   empty: { ...type.small, fontSize: 14, textAlign: 'center', marginTop: 40 },
+  more: { alignItems: 'center', gap: 12, paddingVertical: 16 },
   errorBox: { marginTop: 24, marginHorizontal: 6, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.errorBorder, backgroundColor: colors.errorFill },
   errorText: { color: colors.error, fontSize: 13, textAlign: 'center' },
   sheetRoot: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(20,28,50,0.38)' },
   sheet: {
+    maxHeight: '90%',
     paddingHorizontal: 20,
     paddingTop: 8,
     borderTopLeftRadius: radii.panel,
@@ -450,6 +501,7 @@ const createStyles = (colors, type) => StyleSheet.create({
     backgroundColor: colors.surface,
     ...shadow,
   },
+  sheetBody: { flexGrow: 0 },
   sheetHandle: { alignSelf: 'center', width: 40, height: 5, borderRadius: 3, backgroundColor: colors.skeleton, marginBottom: 8 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },
   sheetTitle: { fontSize: 18, fontWeight: '700', color: colors.heading },
