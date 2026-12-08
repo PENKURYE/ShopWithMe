@@ -49,7 +49,7 @@ test('sales include the delivery address without its label', async (t) => {
   const { mySales } = load(t, 'controllers/orderController.js', db);
   await call(mySales, { user: { id: 'seller-a' } });
   const [{ args }] = db.queries;
-  assert.deepEqual(args.where, { sellerId: 'seller-a' });
+  assert.equal(args.where.sellerId, 'seller-a');
   assert.deepEqual(args.include.order.include.address, {
     select: { line1: true, line2: true, city: true, state: true, country: true, zip: true, phone: true },
   });
@@ -60,8 +60,15 @@ test('sales include the delivery address without its label', async (t) => {
 const STATUSES = ['PENDING', 'PAID', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
 // Written out here on purpose: this is the approved rule table, not a copy of whatever the code says.
 const APPROVED = {
-  seller: ['PENDING>PAID', 'PENDING>SHIPPED', 'PENDING>CANCELLED', 'PAID>SHIPPED', 'PAID>CANCELLED', 'SHIPPED>DELIVERED', 'SHIPPED>CANCELLED'],
-  buyer: ['PENDING>CANCELLED'],
+  // Orders from before v1.6 were never charged and keep their rules.
+  old: {
+    seller: ['PENDING>PAID', 'PENDING>SHIPPED', 'PENDING>CANCELLED', 'PAID>SHIPPED', 'PAID>CANCELLED', 'SHIPPED>DELIVERED', 'SHIPPED>CANCELLED'],
+    buyer: ['PENDING>CANCELLED'],
+  },
+  new: {
+    seller: ['PAID>SHIPPED', 'PAID>CANCELLED', 'SHIPPED>DELIVERED', 'SHIPPED>CANCELLED'],
+    buyer: ['PAID>CANCELLED'],
+  },
 };
 const sellerA = { user: { id: 'seller-a' } };
 
@@ -82,24 +89,94 @@ const controller = (t, db) => load(t, 'controllers/orderController.js', db);
 
 test('only the approved status changes are allowed', async (t) => {
   const { changeItemStatus } = require('../src/utils/orderStatus');
-  for (const actor of ['seller', 'buyer']) {
-    for (const from of STATUSES) {
-      for (const to of STATUSES) {
-        const db = orderDb(['Shirt', 'seller-a', from]);
-        const before = structuredClone(db.store);
-        const change = db.$transaction((tx) => changeItemStatus(tx, { orderId: 'order-1', where: {}, actor, actorId: 'someone', status: to }));
-        if (APPROVED[actor].includes(`${from}>${to}`)) {
-          await change;
-          assert.equal(statuses(db).Shirt, to);
-          assert.equal(db.store.order[0].status, to);
-          assert.equal(db.store.auditEvent.length, 1);
-        } else {
-          await assert.rejects(change, { status: 409 }, `${actor} ${from}>${to}`);
-          assert.deepEqual(db.store, before);
+  const refused = [];
+  for (const age of ['old', 'new']) {
+    for (const actor of ['seller', 'buyer']) {
+      for (const from of STATUSES) {
+        for (const to of STATUSES) {
+          const db = orderDb(['Shirt', 'seller-a', from]);
+          if (age === 'new') Object.assign(db.store.order[0], { payBy: new Date(), paidAt: from === 'PENDING' ? null : new Date() });
+          const before = structuredClone(db.store);
+          const change = db.$transaction((tx) => changeItemStatus(tx, { orderId: 'order-1', where: {}, actor, actorId: 'someone', status: to }));
+          if (age === 'new' && to === 'CANCELLED' && APPROVED.new[actor].includes(`${from}>${to}`)) {
+            // Until refunds are built, cancelling a paid item would lose the buyer's money.
+            await assert.rejects(change, { status: 409, message: 'Refunds are not ready yet.' });
+            assert.deepEqual(db.store, before);
+            refused.push(`${actor} ${from}`);
+          } else if (APPROVED[age][actor].includes(`${from}>${to}`)) {
+            await change;
+            assert.equal(statuses(db).Shirt, to);
+            assert.equal(db.store.order[0].status, to);
+            assert.equal(db.store.auditEvent.length, 1);
+            assert.equal(Boolean(db.store.orderItem[0].deliveredAt), to === 'DELIVERED');
+          } else {
+            await assert.rejects(change, { status: 409 }, `${age} ${actor} ${from}>${to}`);
+            assert.deepEqual(db.store, before);
+          }
         }
       }
     }
   }
+  assert.deepEqual(refused, ['seller PAID', 'seller SHIPPED', 'buyer PAID']);
+});
+
+// --- Orders waiting for payment ---
+
+// One order of each kind for the same buyer and seller. Expired orders were never paid either.
+function mixedDb() {
+  const orders = [
+    ['old', { status: 'PENDING' }], ['paid', { status: 'PAID', payBy: new Date(), paidAt: new Date() }],
+    ['unpaid', { status: 'PENDING', payBy: new Date() }], ['expired', { status: 'CANCELLED', payBy: new Date() }],
+  ];
+  return fakeDb({
+    user: [{ id: 'buyer-1', fullName: 'Dara' }],
+    address: [{ id: 'address-1' }],
+    sellerProfile: [{ id: 'profile', userId: 'seller-a' }],
+    product: [product('Shirt', 'seller-a', { images: '[]', lowStockThreshold: 1 })],
+    order: orders.map(([id, data]) => ({ id, buyerId: 'buyer-1', addressId: 'address-1', createdAt: new Date(), ...data })),
+    orderItem: orders.map(([id, data]) => ({ id: `item-${id}`, orderId: id, sellerId: 'seller-a', productId: 'Shirt', quantity: 1, unitPrice: '10.00', status: data.status, refundRequests: [] })),
+    warrantyEntitlement: orders.map(([id]) => ({ id: `warranty-${id}`, orderItemId: `item-${id}`, productId: 'Shirt', buyerId: 'buyer-1', sellerId: 'seller-a', expiresAt: new Date(Date.now() + 1e9) })),
+  });
+}
+
+test('a seller cannot see or change an order before it is paid', async (t) => {
+  const db = mixedDb();
+  const orders = controller(t, db);
+  assert.deepEqual((await call(orders.mySales, sellerA)).body.items.map((item) => item.orderId), ['old', 'paid']);
+  const before = structuredClone(db.store);
+  for (const status of ['PAID', 'SHIPPED', 'CANCELLED']) {
+    if (status !== 'CANCELLED') assert.equal((await call(orders.updateOrderStatus, { ...sellerA, params: { id: 'unpaid' }, body: { status } })).statusCode, 404);
+    assert.equal((await call(orders.updateSaleStatus, { ...sellerA, params: { id: 'item-unpaid' }, body: { status } })).statusCode, 404);
+  }
+  assert.deepEqual(db.store, before);
+  // A seller still finishes an order from before v1.6, "Mark as paid" included.
+  assert.equal((await call(orders.updateOrderStatus, { ...sellerA, params: { id: 'old' }, body: { status: 'PAID' } })).statusCode, 200);
+});
+
+test('the dashboard leaves out unpaid and expired orders', async (t) => {
+  const { getDashboard } = load(t, 'controllers/sellerController.js', mixedDb());
+  const { body } = await call(getDashboard, sellerA);
+  assert.deepEqual([body.stats.totalOrders, body.stats.totalSales, body.bestSelling[0].unitsSold], [2, 20, 2]);
+  assert.deepEqual(body.recentOrders.map((order) => order.id), ['old', 'paid']);
+});
+
+test('an unpaid order has no support ticket, refund request or warranty', async (t) => {
+  const db = mixedDb();
+  const before = structuredClone(db.store);
+  const { createTicket } = load(t, 'controllers/supportController.js', db);
+  const { requestRefund } = load(t, 'controllers/refundController.js', db);
+  const warranties = load(t, 'controllers/warrantyController.js', db);
+  for (const id of ['unpaid', 'expired']) {
+    const ticket = await call(createTicket, { ...buyer, body: { sellerId: 'seller-a', orderId: id, subject: 'x', body: 'y' } });
+    assert.equal(ticket.statusCode, 400);
+    const refund = await call(requestRefund, {
+      ...buyer, body: { orderItemId: `item-${id}`, quantity: 1, reason: 'OTHER', description: 'x', requestedResolution: 'REFUND', requestedAmount: '10.00' },
+    });
+    assert.ok([404, 409].includes(refund.statusCode));
+    assert.equal((await call(warranties.submitClaim, { ...buyer, params: { entitlementId: `warranty-${id}` }, body: { problem: 'x' } })).statusCode, 409);
+  }
+  assert.deepEqual((await call(warranties.listMyWarranties, buyer)).body.warranties.map((w) => w.id), ['warranty-old', 'warranty-paid']);
+  assert.deepEqual(db.store, before);
 });
 
 test('shipping changes only the caller\'s ready items', async (t) => {
@@ -280,5 +357,6 @@ test('cancelled items cannot be refunded or claimed under warranty', async (t) =
   });
   assert.equal((await call(warranties.submitClaim, { ...buyer, params: { entitlementId: 'w1' }, body: { problem: 'x' } })).statusCode, 409);
   await call(warranties.listMyWarranties, buyer);
-  assert.deepEqual(listWhere, { buyerId: 'buyer-1', orderItem: { status: { not: 'CANCELLED' } } });
+  assert.equal(listWhere.buyerId, 'buyer-1');
+  assert.deepEqual(listWhere.orderItem.status, { not: 'CANCELLED' });
 });

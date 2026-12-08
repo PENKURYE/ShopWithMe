@@ -1,7 +1,19 @@
 const { audit, notify } = require('./moduleEvents');
 
 // packages/shared/src/orders.js has a copy for the apps; apps/mobile/test/orders.test.js checks they match.
+// An unpaid order is cancelled or paid as a whole, and only the server marks it paid.
 const TRANSITIONS = {
+  seller: {
+    PENDING: [],
+    PAID: ['SHIPPED', 'CANCELLED'],
+    SHIPPED: ['DELIVERED', 'CANCELLED'],
+    DELIVERED: [],
+    CANCELLED: [],
+  },
+  buyer: { PENDING: [], PAID: ['CANCELLED'], SHIPPED: [], DELIVERED: [], CANCELLED: [] },
+};
+// Orders from before v1.6 have no payBy. They were never charged and keep these rules.
+const OLD_TRANSITIONS = {
   seller: {
     PENDING: ['PAID', 'SHIPPED', 'CANCELLED'],
     PAID: ['SHIPPED', 'CANCELLED'],
@@ -11,6 +23,12 @@ const TRANSITIONS = {
   },
   buyer: { PENDING: ['CANCELLED'], PAID: [], SHIPPED: [], DELIVERED: [], CANCELLED: [] },
 };
+const transitionsFor = (order) => (order.payBy ? TRANSITIONS : OLD_TRANSITIONS);
+
+// Condition for an order that isn't waiting for payment: from before v1.6, or paid. Until then sellers don't see it, and
+// buyers can't ask for support, a refund or a warranty for it.
+const visibleToSeller = { OR: [{ payBy: null }, { paidAt: { not: null } }] };
+
 const refundMessage = 'This item has a refund request. Resolve the refund first.';
 const orderStatusProgress = ['PENDING', 'PAID', 'SHIPPED', 'DELIVERED'];
 const buyerAlerts = {
@@ -68,17 +86,18 @@ async function changeItemStatus(tx, { orderId, where, actor, actorId, status, sh
   await tx.$queryRaw`SELECT id FROM "Order" WHERE id = ${orderId} FOR NO KEY UPDATE`;
   const candidates = await tx.orderItem.findMany({
     where: { ...where, orderId },
-    include: { product: true, order: { select: { buyerId: true } }, refundRequests: undecidedRefunds },
+    include: { product: true, order: true, refundRequests: undecidedRefunds },
   });
   if (!candidates.length) throw httpError(404, 'Order not found');
-  const allowed = candidates.filter((item) => TRANSITIONS[actor][item.status]?.includes(status));
+  const allowed = candidates.filter((item) => transitionsFor(item.order)[actor][item.status]?.includes(status));
   if (!allowed.length) {
     throw httpError(409, `This order can't be changed to ${status.toLowerCase()} now.`);
   }
+  if (status === 'CANCELLED' && allowed[0].order.payBy) throw httpError(409, 'Refunds are not ready yet.');
   const ready = status === 'SHIPPED' ? allowed.filter((item) => !isShippingHeld(item)) : allowed;
   if (!ready.length) throw httpError(409, refundMessage);
 
-  const data = { status, ...(status === 'SHIPPED' ? shipment : {}) };
+  const data = { status, ...(status === 'SHIPPED' ? shipment : {}), ...(status === 'DELIVERED' ? { deliveredAt: new Date() } : {}) };
   // A refund requested since the items were read must stop a shipment or cancellation.
   const refundGuard = (item) => ({ SHIPPED: { refundReservedQuantity: item.refundReservedQuantity }, CANCELLED: { refundReservedQuantity: 0 } })[status];
   for (const item of ready) {
@@ -121,4 +140,6 @@ async function changeItemStatus(tx, { orderId, where, actor, actorId, status, sh
   return { items: ready.map(({ product, order: _order, refundRequests, ...item }) => ({ ...item, ...data })), order };
 }
 
-module.exports = { TRANSITIONS, undecidedRefunds, isShippingHeld, parseShipment, deriveOrderStatus, changeItemStatus };
+module.exports = {
+  transitionsFor, visibleToSeller, undecidedRefunds, isShippingHeld, parseShipment, deriveOrderStatus, changeItemStatus,
+};

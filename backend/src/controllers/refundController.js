@@ -56,12 +56,13 @@ async function requestRefund(req, res) {
     where: { id: orderItemId, order: { buyerId: req.user.id } },
     include: {
       product: { select: { title: true } },
-      order: { select: { id: true, status: true } },
+      order: { select: { id: true, status: true, payBy: true, paidAt: true } },
     },
   });
   if (!item || item.status === 'CANCELLED' || item.order.status === 'CANCELLED') {
     return res.status(404).json({ error: 'Eligible order item not found' });
   }
+  if (item.order.payBy && !item.order.paidAt) return res.status(409).json({ error: 'This order is not paid yet' });
   if (parsedQuantity > item.quantity) return res.status(400).json({ error: 'Refund quantity exceeds the purchased quantity' });
   const lineAmountMinor = parseAmountMinor(item.unitPrice, true);
   if (lineAmountMinor === null) return res.status(409).json({ error: 'The original order amount cannot be safely converted to currency minor units' });

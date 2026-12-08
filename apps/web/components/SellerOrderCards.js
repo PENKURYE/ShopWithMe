@@ -68,7 +68,7 @@ function OrderCard({ sale, reload }) {
               <span>{item.product.title} × {item.quantity}</span>
               <OrderTracking item={item} />
               {hasRefundRequest(item) && <Link className="order-line-action" href="/seller/refunds">{t('delivery.refundRequested')}</Link>}
-              {canCancel(item, 'seller') && (
+              {canCancel(item, 'seller', item.order) && (
                 <button type="button" className="order-line-action is-danger" disabled={busy} onClick={() => cancelItem(item)}
                   aria-label={`${t('delivery.cancelItem')}: ${item.product.title}`}>{t('delivery.cancelItem')}</button>
               )}

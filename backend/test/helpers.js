@@ -39,9 +39,10 @@ async function call(handler, req) {
 
 // [table, column here] for one related row, [table, column there, 'many'] for several.
 const RELATIONS = {
-  order: { items: ['orderItem', 'orderId', 'many'], payments: ['payment', 'orderId', 'many'], address: ['address', 'addressId'] },
+  order: { items: ['orderItem', 'orderId', 'many'], payments: ['payment', 'orderId', 'many'], address: ['address', 'addressId'], buyer: ['user', 'buyerId'] },
   orderItem: { order: ['order', 'orderId'], product: ['product', 'productId'], refundTransactions: ['refundTransaction', 'orderItemId', 'many'] },
   cartItem: { product: ['product', 'productId'] },
+  warrantyEntitlement: { orderItem: ['orderItem', 'orderItemId'], product: ['product', 'productId'] },
   payment: { order: ['order', 'orderId'], refunds: ['refundTransaction', 'paymentId', 'many'] },
   refundTransaction: { payment: ['payment', 'paymentId'], orderItem: ['orderItem', 'orderItemId'], refundRequest: ['refundRequest', 'refundRequestId'] },
   refundRequest: { orderItem: ['orderItem', 'orderItemId'], transactions: ['refundTransaction', 'refundRequestId', 'many'] },
@@ -59,7 +60,7 @@ const UNIQUE = { payment: ['code', 'tranId'], refundTransaction: ['idempotencyKe
 function fakeDb(seed = {}) {
   const store = {
     user: [], address: [], order: [], orderItem: [], product: [], cartItem: [], notification: [], auditEvent: [],
-    payment: [], refundTransaction: [], refundRequest: [], warrantyEntitlement: [], ...seed,
+    payment: [], refundTransaction: [], refundRequest: [], warrantyEntitlement: [], sellerProfile: [], ...seed,
   };
   for (const [name, rows] of Object.entries(store)) store[name] = rows.map((row) => ({ ...DEFAULTS[name], ...row }));
   const queries = [];

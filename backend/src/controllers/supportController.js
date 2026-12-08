@@ -3,6 +3,7 @@ const path = require('path');
 const crypto = require('crypto');
 const prisma = require('../config/prisma');
 const { audit, notify } = require('../utils/moduleEvents');
+const { visibleToSeller } = require('../utils/orderStatus');
 
 const privateUploadDirectory = path.join(__dirname, '..', '..', 'private-uploads');
 const ticketStatuses = ['OPEN', 'IN_PROGRESS', 'WAITING_FOR_BUYER', 'RESOLVED', 'CLOSED'];
@@ -138,7 +139,7 @@ async function createTicket(req, res) {
   }
   if (orderId) {
     const orderItem = await prisma.orderItem.findFirst({
-      where: { orderId, sellerId, order: { buyerId: req.user.id } },
+      where: { orderId, sellerId, order: { buyerId: req.user.id, ...visibleToSeller } },
       select: { id: true, productId: true },
     });
     if (!orderItem) return res.status(400).json({ error: 'Order is not available for this seller and buyer' });

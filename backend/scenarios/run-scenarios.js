@@ -1,7 +1,7 @@
 // API scenario runner for ShopWithMe_test_scenarios.md.
 // Runs against a backend pointed at the isolated `shopwithme_test` database (never the dev DB).
 // Usage (from backend/): node scenarios/run-scenarios.js [--only=AUTH,CART] [--out=results.json]
-// Start that backend with SIGNUP_LIMIT=1000 and SMTP_URL=print, and restart it before each run so the login limits start at zero.
+// Start that backend with SIGNUP_LIMIT=1000, SMTP_URL=print and PAYMENTS=test, and restart it before each run so the login limits start at zero.
 // Env: SCENARIO_API (default http://localhost:4100/api), TEST_DATABASE_URL (default: backend/.env URL with db=shopwithme_test)
 const fs = require('fs');
 const path = require('path');
@@ -57,13 +57,28 @@ async function product(s, over = {}) {
   return r.data.product || r.data;
 }
 const addr = { label: 'Home', line1: '1 Test St', line2: '', city: 'Phnom Penh', state: 'PP', country: 'KH', zip: '12000', phone: '012 345 678' };
-async function buy(b, items) {
+const how = { method: 'KHQR', client: 'web' };
+// Presses Pay on the pretend payment page, then waits as the app does.
+async function pay(b, order, payUrl) {
+  const page = await fetch(payUrl);
+  if (page.status !== 200) throw new Error(`payment page failed: ${page.status}`);
+  await fetch(payUrl.replace('/payments/', '/payments/test/'), { method: 'POST', body: new URLSearchParams({ result: 'pay' }) });
+  const r = await api('GET', `/orders/${order.id}/payment`, { token: b.token });
+  if (r.data.status !== 'PAID') throw new Error(`payment failed: ${short(r)}`);
+}
+// An order as they were before v1.6: never charged, and the seller marks it paid.
+async function makeOld(order) {
+  await db.payment.deleteMany({ where: { orderId: order.id } });
+  await db.order.update({ where: { id: order.id }, data: { payBy: null } });
+}
+async function buy(b, items, { unpaid = false } = {}) {
   for (const [productId, quantity] of items) {
     const r = await api('POST', '/cart', { token: b.token, body: { productId, quantity } });
     if (r.status >= 300) throw new Error(`add to cart failed: ${short(r)}`);
   }
-  const r = await api('POST', '/orders/checkout', { token: b.token, body: { shippingAddress: addr } });
+  const r = await api('POST', '/orders/checkout', { token: b.token, body: { ...how, shippingAddress: addr } });
   if (r.status >= 300) throw new Error(`checkout failed: ${short(r)}`);
+  if (!unpaid) await pay(b, r.data.order, r.data.payUrl);
   return r.data.order;
 }
 const cartItems = (d) => d?.items || d?.cart?.items || [];
@@ -488,7 +503,7 @@ async function chk() {
     const aid = (a.addresses || a)[0].id;
     const p = await product(s);
     await api('POST', '/cart', { token: b.token, body: { productId: p.id, quantity: 1 } });
-    const r = await api('POST', '/orders/checkout', { token: b.token, body: { addressId: aid } });
+    const r = await api('POST', '/orders/checkout', { token: b.token, body: { ...how, addressId: aid } });
     const n = await db.address.count({ where: { userId: b.user.id } });
     return check(r.status === 201 && n === 1, `${r.status}, addresses=${n}`);
   });
@@ -497,13 +512,13 @@ async function chk() {
     await buy(other, [[p.id, 1]]);
     const oa = await db.address.findFirst({ where: { userId: other.user.id } });
     await api('POST', '/cart', { token: b.token, body: { productId: p.id, quantity: 1 } });
-    const r = await api('POST', '/orders/checkout', { token: b.token, body: { addressId: oa.id } });
+    const r = await api('POST', '/orders/checkout', { token: b.token, body: { ...how, addressId: oa.id } });
     await api('DELETE', `/cart/${cartItems((await api('GET', '/cart', { token: b.token })).data)[0]?.id}`, { token: b.token });
     return check(r.status === 404, short(r));
   });
   await row('CHK-04', 'Empty cart checkout', '400, no order', async () => {
     const u = await user();
-    const r = await api('POST', '/orders/checkout', { token: u.token, body: { shippingAddress: addr } });
+    const r = await api('POST', '/orders/checkout', { token: u.token, body: { ...how, shippingAddress: addr } });
     const n = await db.order.count({ where: { buyerId: u.user.id } });
     return check(r.status === 400 && n === 0, `${short(r)}; orders=${n}`);
   });
@@ -512,7 +527,7 @@ async function chk() {
     await api('POST', '/cart', { token: u.token, body: { productId: p.id, quantity: 1 } });
     const out = [];
     for (const k of ['zip', 'city']) {
-      const r = await api('POST', '/orders/checkout', { token: u.token, body: { shippingAddress: { ...addr, [k]: '' } } });
+      const r = await api('POST', '/orders/checkout', { token: u.token, body: { ...how, shippingAddress: { ...addr, [k]: '' } } });
       out.push(`${k}:${r.status}`);
     }
     return check(out.every((x) => x.endsWith('400')), out.join(', '));
@@ -531,7 +546,7 @@ async function chk() {
     const u = await user(); const p = await product(s, { price: 10 });
     await api('POST', '/cart', { token: u.token, body: { productId: p.id, quantity: 1 } });
     await api('PUT', `/products/${p.id}`, { token: s.token, body: { price: 15 } });
-    const r = await api('POST', '/orders/checkout', { token: u.token, body: { shippingAddress: addr } });
+    const r = await api('POST', '/orders/checkout', { token: u.token, body: { ...how, shippingAddress: addr } });
     const item = await db.orderItem.findFirst({ where: { orderId: r.data.order?.id } });
     return ['DECISION', `${r.status}; order charged ${item?.unitPrice} (price at checkout, not at add-to-cart); buyer is not warned`];
   });
@@ -547,7 +562,7 @@ async function chk() {
       const p = await product(s, { stock: 1 });
       const buyers = [await user(), await user()];
       for (const x of buyers) await api('POST', '/cart', { token: x.token, body: { productId: p.id, quantity: 1 } });
-      const rs = await Promise.all(buyers.map((x) => api('POST', '/orders/checkout', { token: x.token, body: { shippingAddress: addr } })));
+      const rs = await Promise.all(buyers.map((x) => api('POST', '/orders/checkout', { token: x.token, body: { ...how, shippingAddress: addr } })));
       const wins = rs.filter((r) => r.status === 201).length;
       const stock = (await db.product.findUnique({ where: { id: p.id } })).stock;
       if (wins !== 1 || stock !== 0) { bad++; summary.push(`round ${i}: wins=${wins} stock=${stock} statuses=${rs.map((r) => r.status)}`); }
@@ -567,8 +582,8 @@ async function chk() {
   await row('CHK-12', 'Address validation', '400', async () => {
     const u = await user(); const p = await product(s);
     await api('POST', '/cart', { token: u.token, body: { productId: p.id, quantity: 1 } });
-    const r1 = await api('POST', '/orders/checkout', { token: u.token, body: { shippingAddress: { ...addr, line1: '' } } });
-    const r2 = await api('POST', '/orders/checkout', { token: u.token, body: { shippingAddress: { ...addr, country: '!!' } } });
+    const r1 = await api('POST', '/orders/checkout', { token: u.token, body: { ...how, shippingAddress: { ...addr, line1: '' } } });
+    const r2 = await api('POST', '/orders/checkout', { token: u.token, body: { ...how, shippingAddress: { ...addr, country: '!!' } } });
     if (r1.status !== 400) return ['FAIL', `missing line1: ${short(r1)}`];
     return [r2.status === 400 ? 'PASS' : 'DECISION', `missing line1: 400; country "!!": ${r2.status === 400 ? 400 : `${r2.status} accepted (no country validation)`}`];
   });
@@ -592,8 +607,8 @@ async function ord() {
     const it = await itemOf(mixed.id, a.user.id);
     const r = await api('PUT', `/orders/sales/${it.id}/status`, { token: a.token, body: { status: 'SHIPPED' } });
     const o = await db.order.findUnique({ where: { id: mixed.id } });
-    return check(r.status === 200 && (await itemOf(mixed.id, a.user.id)).status === 'SHIPPED' && o.status === 'PENDING',
-      `${r.status}, parent=${o.status} (other item still PENDING)`);
+    return check(r.status === 200 && (await itemOf(mixed.id, a.user.id)).status === 'SHIPPED' && o.status === 'PAID',
+      `${r.status}, parent=${o.status} (other item still PAID)`);
   });
   await row('ORD-04', 'Other seller updates item', '403/404', async () => {
     const it = await itemOf(mixed.id, a.user.id);
@@ -604,7 +619,7 @@ async function ord() {
     const o = await buy(b, [[pa.id, 1], [pc.id, 1]]);
     const r = await api('PUT', `/orders/${o.id}/status`, { token: a.token, body: { status: 'SHIPPED', courier: 'J&T', trackingNumber: '880' } });
     const own = await itemOf(o.id, a.user.id); const other = await itemOf(o.id, c.user.id);
-    return check(r.status === 200 && own.status === 'SHIPPED' && own.trackingNumber === '880' && other.status === 'PENDING' && !other.trackingNumber,
+    return check(r.status === 200 && own.status === 'SHIPPED' && own.trackingNumber === '880' && other.status === 'PAID' && !other.trackingNumber,
       `${r.status}, own=${own.status}, other seller's=${other.status}`);
   });
   await row('ORD-06', 'Derived status DELIVERED+SHIPPED', 'SHIPPED', async () => {
@@ -703,7 +718,28 @@ async function ord() {
     await api('PATCH', `/refunds/seller/${refund.data.refund?.id}`, { token: a.token, body: { status: 'REJECTED', rejectionReason: 'No' } });
     const third = await ship(order.id);
     const codes = [refund, first, second, third].map((r) => r.status).join();
-    return check(codes === '201,200,409,200' && between.join() === 'SHIPPED,PENDING' && (await lineOf(asked)).status === 'SHIPPED', `refund, ship x3: ${codes}; after first: ${between}`);
+    return check(codes === '201,200,409,200' && between.join() === 'SHIPPED,PAID' && (await lineOf(asked)).status === 'SHIPPED', `refund, ship x3: ${codes}; after first: ${between}`);
+  });
+  await row('ORD-17', 'Order from before v1.6', 'seller marks it paid and ships; buyer cannot pay it', async () => {
+    const p = await product(a); const o = await buy(b, [[p.id, 1]], { unpaid: true });
+    await makeOld(o);
+    const payment = await api('POST', `/orders/${o.id}/pay`, { token: b.token, body: how });
+    const codes = [];
+    for (const status of ['PAID', 'SHIPPED', 'DELIVERED']) codes.push((await api('PUT', `/orders/${o.id}/status`, { token: a.token, body: { status } })).status);
+    return check(payment.status === 404 && codes.join() === '200,200,200', `pay ${payment.status}; paid, shipped, delivered: ${codes}`);
+  });
+  await row('ORD-18', 'Seller acts on an unpaid order', '404, unchanged, not in sales', async () => {
+    const p = await product(a); const o = await buy(b, [[p.id, 1]], { unpaid: true });
+    const item = await itemOf(o.id, a.user.id);
+    const codes = [];
+    for (const status of ['PAID', 'SHIPPED']) {
+      codes.push((await api('PUT', `/orders/${o.id}/status`, { token: a.token, body: { status } })).status);
+      codes.push((await api('PUT', `/orders/sales/${item.id}/status`, { token: a.token, body: { status } })).status);
+    }
+    const seen = ids((await api('GET', '/orders/sales', { token: a.token })).data).includes(o.id);
+    const left = await api('POST', `/orders/${o.id}/cancel`, { token: b.token });
+    const stock = (await db.product.findUnique({ where: { id: p.id } })).stock;
+    return check(codes.every((code) => code === 404) && !seen && left.data.status === 'CANCELLED' && stock === 10, `${codes}; in sales=${seen}; buyer cancels: ${left.data.status}, stock ${stock}`);
   });
 }
 
@@ -946,7 +982,7 @@ async function sec() {
     const owner = (await db.product.findUnique({ where: { id: (p.data.product || p.data).id } }))?.sellerId;
     const b = await user(); const pp = await product(s);
     await api('POST', '/cart', { token: b.token, body: { productId: pp.id, quantity: 1 } });
-    const co = await api('POST', '/orders/checkout', { token: b.token, body: { shippingAddress: addr, status: 'PAID', total: 0.01 } });
+    const co = await api('POST', '/orders/checkout', { token: b.token, body: { ...how, shippingAddress: addr, status: 'PAID', total: 0.01, paidAt: new Date() } });
     const ord2 = await db.order.findUnique({ where: { id: co.data.order.id } });
     const ok = r.status === 201 && !u.isSeller && owner === s.user.id && ord2.status === 'PENDING' && Number(ord2.total ?? ord2.totalAmount ?? 10) === 10;
     return check(ok, `register isSeller=${u.isSeller}; product owner is creator=${owner === s.user.id}; order status=${ord2.status}, total=${ord2.total ?? ord2.totalAmount}`);
@@ -972,7 +1008,7 @@ async function sec() {
     const probes = [
       await api('GET', '/products/not-a-uuid'), await api('POST', '/auth/login', { body: { email: 1 } }),
       await api('POST', '/products', { token: s.token, body: { title: 'x', description: 'd', price: 1, stock: 1, categoryId: 'nope' } }),
-      await api('POST', '/orders/checkout', { token: s.token, body: { addressId: 'x', shippingAddress: {} } }),
+      await api('POST', '/orders/checkout', { token: s.token, body: { ...how, addressId: 'x', shippingAddress: {} } }),
       await api('GET', '/cart', { token: 'garbage' }),
       await (async () => { const r = await fetch(`${API}/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{bad json' }); return { status: r.status, data: await r.text() }; })(),
     ];

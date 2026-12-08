@@ -485,11 +485,11 @@ Each phase leaves the app working:
 - `canCancel(item, actor, order)`, and `sellerActions(items)` reading `item.order`
 - `visibleToSeller`: the condition "old, or paid" for an order
 
-- [ ] **Step 1: Write the failing tests.** A seller can't mark a new order Paid or ship it unpaid, by either route. An old order works as today. Sales, dashboard figures and recent orders leave out unpaid and expired orders. Support tickets, refund requests and warranty claims for an unpaid order are refused, and its warranties aren't listed. Delivered saves `deliveredAt`.
-- [ ] **Step 2:** Run the tests. The new ones fail.
-- [ ] **Step 3: Implement.** In this task, cancelling a paid item is still refused with "Refunds are not ready yet", so no money can be lost before Task 6.
-- [ ] **Step 4: Scenario script.** `buy()` pays through the test page. Scenarios about "Mark as paid" use an old order made directly in the test database.
-- [ ] **Step 5:** All three test suites pass. **Commit:** `feat: order rules for paid orders`
+- [x] **Step 1: Write the failing tests.** A seller can't mark a new order Paid or ship it unpaid, by either route. An old order works as today. Sales, dashboard figures and recent orders leave out unpaid and expired orders. Support tickets, refund requests and warranty claims for an unpaid order are refused, and its warranties aren't listed. Delivered saves `deliveredAt`.
+- [x] **Step 2:** Run the tests. The new ones fail.
+- [x] **Step 3: Implement.** In this task, cancelling a paid item is still refused with "Refunds are not ready yet", so no money can be lost before Task 6.
+- [x] **Step 4: Scenario script.** `buy()` pays through the test page. Scenarios about "Mark as paid" use an old order made directly in the test database.
+- [x] **Step 5:** All three test suites pass. **Commit:** `feat: order rules for paid orders`
 
 ## Phase 2: Checkout screens
 

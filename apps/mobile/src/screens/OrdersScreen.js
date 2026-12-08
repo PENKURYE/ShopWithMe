@@ -62,7 +62,7 @@ export default function OrdersScreen() {
               <StatusPill status={order.status} />
             </View>
             {order.items.map((item) => (
-              <OrderLine key={item.id} item={item} disabled={busy} onCancel={canCancel(item, 'buyer') ? () => confirmCancel(item) : undefined} />
+              <OrderLine key={item.id} item={item} disabled={busy} onCancel={canCancel(item, 'buyer', order) ? () => confirmCancel(item) : undefined} />
             ))}
             {order.address && <Text style={type.small}>{t('orders.deliveringTo', { address: formatAddress(order.address) })}</Text>}
             <Text style={styles.total}>{t('cart.totalAmount', { amount: activeTotal(order.items).toFixed(2) })}</Text>

@@ -4,7 +4,9 @@ const { toMinor } = require('../utils/money');
 const { getProvider } = require('../payments/provider');
 const { PAY_MINUTES, MINUTE, createPayment, inStockOrder } = require('../payments/payments');
 const { apiOrigin, parsePaymentChoice } = require('./paymentController');
-const { undecidedRefunds, isShippingHeld, parseShipment, deriveOrderStatus, changeItemStatus } = require('../utils/orderStatus');
+const {
+  visibleToSeller, undecidedRefunds, isShippingHeld, parseShipment, deriveOrderStatus, changeItemStatus,
+} = require('../utils/orderStatus');
 
 const MAX_UNPAID_ORDERS = 3; // so nobody can lock up a shop's stock
 const MAX_TOTAL_MINOR = 2_147_483_647; // the largest whole number a payment can hold
@@ -206,7 +208,7 @@ async function myOrders(req, res) {
 // Seller: view incoming order items for products they sell.
 async function mySales(req, res) {
   const items = await prisma.orderItem.findMany({
-    where: { sellerId: req.user.id },
+    where: { sellerId: req.user.id, order: visibleToSeller },
     include: {
       product: true,
       refundRequests: undecidedRefunds,
@@ -232,7 +234,7 @@ async function updateOrderStatus(req, res) {
   const { data: shipment, error, field } = parseShipment(req.body);
   if (error) return res.status(400).json({ error, field });
   const result = await prisma.$transaction((tx) => changeItemStatus(tx, {
-    orderId: req.params.id, where: { sellerId: req.user.id }, actor: 'seller', actorId: req.user.id, status, shipment,
+    orderId: req.params.id, where: { sellerId: req.user.id, order: visibleToSeller }, actor: 'seller', actorId: req.user.id, status, shipment,
   }));
   res.json(result);
 }
@@ -245,7 +247,7 @@ async function updateSaleStatus(req, res) {
   }
   const { data: shipment, error, field } = parseShipment(req.body);
   if (error) return res.status(400).json({ error, field });
-  const where = { id: req.params.id, sellerId: req.user.id };
+  const where = { id: req.params.id, sellerId: req.user.id, order: visibleToSeller };
   const item = await prisma.orderItem.findFirst({ where });
   if (!item) return res.status(404).json({ error: 'Sale not found' });
   const { items } = await prisma.$transaction((tx) => changeItemStatus(tx, {
@@ -268,7 +270,7 @@ async function updateTracking(req, res) {
   res.json(data);
 }
 
-// Buyer: cancel one of their own items while it is still pending.
+// Buyer: cancel one of their own items before it ships.
 async function cancelOrderItem(req, res) {
   const where = { id: req.params.id, order: { buyerId: req.user.id } };
   const item = await prisma.orderItem.findFirst({ where });

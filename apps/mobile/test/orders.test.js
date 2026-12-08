@@ -1,15 +1,17 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { ORDER_TRANSITIONS, groupSales, sellerActions, canCancel, hasRefundRequest, activeTotal, formatAddress } = require('@shopwithme/shared');
-const { TRANSITIONS } = require('../../../backend/src/utils/orderStatus');
+const { transitionsFor, groupSales, sellerActions, canCancel, hasRefundRequest, activeTotal, formatAddress } = require('@shopwithme/shared');
+const server = require('../../../backend/src/utils/orderStatus');
 const en = require('@shopwithme/shared/src/i18n/en');
 const km = require('@shopwithme/shared/src/i18n/km');
 
-const item = (status, extra = {}) => ({ status, quantity: 1, unitPrice: '10.00', refundReservedQuantity: 0, ...extra });
+const item = (status, extra = {}) => ({ status, quantity: 1, unitPrice: '10.00', refundReservedQuantity: 0, order: { payBy: null }, ...extra });
+const charged = { order: { payBy: '2026-12-11T00:00:00Z' } }; // orders from v1.6 on
 const withStatus = (...statuses) => statuses.map((status) => item(status));
 
 test('the apps and the server use the same status rules', () => {
-  assert.deepEqual(ORDER_TRANSITIONS, TRANSITIONS);
+  for (const order of [{ payBy: null }, charged.order]) assert.deepEqual(transitionsFor(order), server.transitionsFor(order));
+  assert.notDeepEqual(transitionsFor({ payBy: null }), transitionsFor(charged.order));
 });
 
 test('groupSales uses only the seller\'s own item statuses', () => {
@@ -32,17 +34,25 @@ test('sellerActions lists only the steps some item is ready for', () => {
   assert.deepEqual(sellerActions(withStatus('SHIPPED', 'CANCELLED')), ['DELIVERED']);
   assert.deepEqual(sellerActions(withStatus('PENDING', 'SHIPPED')), ['PAID', 'SHIPPED', 'DELIVERED']);
   assert.deepEqual(sellerActions(withStatus('DELIVERED')), []);
+  // Only the server marks a charged order paid.
+  assert.deepEqual(sellerActions([item('PENDING', charged)]), []);
+  assert.deepEqual(sellerActions([item('PAID', charged)]), ['SHIPPED']);
   // Held by a refund: Ship is offered only if another item can ship.
   assert.deepEqual(sellerActions([item('PENDING', { shippingHeld: true })]), ['PAID']);
   assert.deepEqual(sellerActions([item('PAID', { shippingHeld: true }), item('PAID')]), ['SHIPPED']);
 });
 
 test('canCancel follows the rules and is blocked by a refund', () => {
-  assert.equal(canCancel(item('PENDING'), 'buyer'), true);
-  assert.equal(canCancel(item('PAID'), 'buyer'), false);
-  assert.equal(canCancel(item('SHIPPED'), 'seller'), true);
-  assert.equal(canCancel(item('DELIVERED'), 'seller'), false);
-  for (const actor of ['buyer', 'seller']) assert.equal(canCancel(item('PENDING', { refundReservedQuantity: 1 }), actor), false);
+  const old = { payBy: null };
+  assert.equal(canCancel(item('PENDING'), 'buyer', old), true);
+  assert.equal(canCancel(item('PAID'), 'buyer', old), false);
+  assert.equal(canCancel(item('SHIPPED'), 'seller', old), true);
+  assert.equal(canCancel(item('DELIVERED'), 'seller', old), false);
+  // An unpaid order is cancelled as a whole. A paid item can be cancelled until it ships.
+  assert.equal(canCancel(item('PENDING'), 'buyer', charged.order), false);
+  assert.equal(canCancel(item('PAID'), 'buyer', charged.order), true);
+  assert.equal(canCancel(item('SHIPPED'), 'buyer', charged.order), false);
+  for (const actor of ['buyer', 'seller']) assert.equal(canCancel(item('PENDING', { refundReservedQuantity: 1 }), actor, old), false);
 });
 
 test('an item held by a refund says so, since it cannot be cancelled', () => {

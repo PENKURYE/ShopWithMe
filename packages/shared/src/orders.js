@@ -1,6 +1,18 @@
 // Order rules for the apps. The server enforces its own copy (backend/src/utils/orderStatus.js);
 // apps/mobile/test/orders.test.js checks that the two match.
-const ORDER_TRANSITIONS = {
+// An unpaid order is cancelled or paid as a whole, and only the server marks it paid.
+const TRANSITIONS = {
+  seller: {
+    PENDING: [],
+    PAID: ['SHIPPED', 'CANCELLED'],
+    SHIPPED: ['DELIVERED', 'CANCELLED'],
+    DELIVERED: [],
+    CANCELLED: [],
+  },
+  buyer: { PENDING: [], PAID: ['CANCELLED'], SHIPPED: [], DELIVERED: [], CANCELLED: [] },
+};
+// Orders from before v1.6 have no payBy. They were never charged and keep these rules.
+const OLD_TRANSITIONS = {
   seller: {
     PENDING: ['PAID', 'SHIPPED', 'CANCELLED'],
     PAID: ['SHIPPED', 'CANCELLED'],
@@ -10,6 +22,7 @@ const ORDER_TRANSITIONS = {
   },
   buyer: { PENDING: ['CANCELLED'], PAID: [], SHIPPED: [], DELIVERED: [], CANCELLED: [] },
 };
+const transitionsFor = (order) => (order.payBy ? TRANSITIONS : OLD_TRANSITIONS);
 const STEPS = ['PENDING', 'PAID', 'SHIPPED', 'DELIVERED'];
 
 // Sale items (one per product) -> one entry per order. status is this seller's part of the order only.
@@ -30,7 +43,7 @@ function groupSales(items) {
 // shippingHeld comes from the server: a refund keeps the item from being shipped.
 function sellerActions(items) {
   return ['PAID', 'SHIPPED', 'DELIVERED'].filter((next) => items.some((item) => (
-    ORDER_TRANSITIONS.seller[item.status]?.includes(next) && !(next === 'SHIPPED' && item.shippingHeld)
+    transitionsFor(item.order).seller[item.status]?.includes(next) && !(next === 'SHIPPED' && item.shippingHeld)
   )));
 }
 
@@ -39,8 +52,8 @@ function hasRefundRequest(item) {
   return item.refundReservedQuantity > 0;
 }
 
-function canCancel(item, actor) {
-  return !hasRefundRequest(item) && Boolean(ORDER_TRANSITIONS[actor][item.status]?.includes('CANCELLED'));
+function canCancel(item, actor, order) {
+  return !hasRefundRequest(item) && Boolean(transitionsFor(order)[actor][item.status]?.includes('CANCELLED'));
 }
 
 function activeTotal(items) {
@@ -51,4 +64,4 @@ function formatAddress(address) {
   return ['line1', 'line2', 'city', 'state', 'zip', 'country'].map((field) => address[field]).filter(Boolean).join(', ');
 }
 
-module.exports = { ORDER_TRANSITIONS, groupSales, sellerActions, canCancel, hasRefundRequest, activeTotal, formatAddress };
+module.exports = { transitionsFor, groupSales, sellerActions, canCancel, hasRefundRequest, activeTotal, formatAddress };

@@ -126,7 +126,7 @@ export default function OrdersPage() {
                         <span className="order-line-links">
                           {item.sellerId && <Link className="order-refund-link" href={{ pathname: '/support', query: { compose: '1', sellerId: item.sellerId, orderId: order.id, productId: item.productId, subject: t('product.questionAbout', { title: item.product?.title || t('orders.yourOrder') }) } }}>{t('product.contactSeller')}</Link>}
                           {item.status !== 'CANCELLED' && <Link className="order-refund-link" href={`/refunds?orderItem=${item.id}`}>{t('orders.requestRefund')}</Link>}
-                          {canCancel(item, 'buyer') && (
+                          {canCancel(item, 'buyer', order) && (
                             <button type="button" className="order-line-action is-danger" disabled={Boolean(cancellingId)} onClick={() => cancelItem(order, item)}
                               aria-label={`${t('delivery.cancelItem')}: ${item.product?.title || t('orders.product')}`}>{t('delivery.cancelItem')}</button>
                           )}
