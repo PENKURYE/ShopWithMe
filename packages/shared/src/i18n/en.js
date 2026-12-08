@@ -16,6 +16,7 @@ module.exports = {
   'nav.marketplace': "Marketplace",
   'nav.cart': "Cart",
   'nav.orders': "Orders",
+  'nav.payment': "Payment",
   'nav.refunds': "Refunds",
   'nav.warranties': "Warranties",
   'nav.support': "Support",
@@ -222,9 +223,7 @@ module.exports = {
   'address.state': "State / province",
   'address.country': "Country",
   'common.optional': "(optional)",
-  'cart.placingOrder': "Placing order…",
   'cart.updating': "Updating cart…",
-  'cart.placeOrder': "Place order",
   'cart.checkoutNote': "Your order will be saved to Your Orders. This delivery address will also be saved to your account for future orders.",
   // Payment
   'pay.method': "How do you want to pay?",
@@ -253,6 +252,7 @@ module.exports = {
   'pay.timeLeft_other': "Time left: {count} minutes",
   'pay.timeUp': "Time is up. We are checking for your payment one last time.",
   'pay.cancelOrder': "Cancel order",
+  'pay.keepOrder': "Keep order",
   'pay.cancelConfirm': "Cancel this whole order? This can't be undone.",
   'pay.viewOrders': "View your orders",
   'pay.error': "Something went wrong. Please try again.",
@@ -847,7 +847,6 @@ module.exports = {
   // Mobile cart, orders, notifications
   'cart.loadErrorShort': "Could not load your cart.",
   'cart.removeThisError': "Could not remove this item.",
-  'cart.orderPlaced': "Order {id} was placed successfully.",
   'cart.deliveryAddressTitle': "Delivery address",
   'address.labelPlaceholder': "Address label (Home)",
   'address.line2Placeholder': "Apartment, suite (optional)",

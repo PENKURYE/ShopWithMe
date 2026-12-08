@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import { View, Text, StyleSheet } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { api } from '../services/api';
 import { checkoutWithConfirmation } from '../services/checkout';
@@ -7,6 +7,8 @@ import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
 import TextField from '../components/TextField';
+import RadioOption from '../components/RadioOption';
+import PaymentMethod from '../components/PaymentMethod';
 import QuantityStepper from '../components/QuantityStepper';
 import { maxQuantity } from '../services/quantity';
 import { radii } from '../theme';
@@ -23,7 +25,7 @@ const emptyAddress = {
   phone: '',
 };
 
-export default function CartScreen() {
+export default function CartScreen({ navigation }) {
   const { type, t } = usePreferences();
   const styles = useThemedStyles(createStyles);
   const [items, setItems] = useState([]);
@@ -36,7 +38,7 @@ export default function CartScreen() {
   const [checkingOut, setCheckingOut] = useState(false);
   const [error, setError] = useState('');
   const [addressError, setAddressError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [method, setMethod] = useState('KHQR');
   const [updatingItems, setUpdatingItems] = useState({});
 
   const load = useCallback(async () => {
@@ -107,14 +109,13 @@ export default function CartScreen() {
   async function checkout() {
     setCheckingOut(true);
     setError('');
-    setSuccess('');
     try {
       const checkoutData = selectedAddressId
         ? { addressId: selectedAddressId, ...(needsPhone && { phone: missingPhone }) }
         : { shippingAddress };
-      const order = await checkoutWithConfirmation(api, checkoutData);
+      const { order, payUrl } = await checkoutWithConfirmation(api, { ...checkoutData, method, client: 'mobile' });
       setItems([]);
-      setSuccess(t('cart.orderPlaced', { id: order.id.slice(0, 8).toUpperCase() }));
+      navigation.navigate('Orders', { screen: 'Payment', params: { orderId: order.id, payUrl }, initial: false });
     } catch (requestError) {
       setError(requestError?.response?.data?.error || requestError.message || t('cart.checkoutError'));
     } finally {
@@ -162,39 +163,16 @@ export default function CartScreen() {
           {!!savedAddresses.length && (
             <View style={styles.savedAddresses}>
               <Text style={type.label}>{t('cart.chooseAddress')}</Text>
-              {savedAddresses.map((address) => {
-                const checked = selectedAddressId === address.id;
-                return (
-                  <TouchableOpacity
-                    key={address.id}
-                    style={[styles.addressOption, checked && styles.addressOptionSelected]}
-                    onPress={() => chooseAddress(address.id)}
-                    accessibilityRole="radio"
-                    accessibilityLabel={`${address.label}, ${[address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')}`}
-                    accessibilityState={{ checked }}
-                  >
-                    <View style={styles.radio}>
-                      {checked && <View style={styles.radioSelected} />}
-                    </View>
-                    <View style={styles.addressDetails}>
-                      <Text style={styles.addressLabel}>{address.label}</Text>
-                      <Text style={type.body}>{[address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')}</Text>
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
-              <TouchableOpacity
-                style={[styles.addressOption, !selectedAddressId && styles.addressOptionSelected]}
-                onPress={() => chooseAddress('')}
-                accessibilityRole="radio"
-                accessibilityLabel={t('cart.newAddress')}
-                accessibilityState={{ checked: !selectedAddressId }}
-              >
-                <View style={styles.radio}>
-                  {!selectedAddressId && <View style={styles.radioSelected} />}
-                </View>
-                <Text style={styles.addressLabel}>{t('cart.newAddress')}</Text>
-              </TouchableOpacity>
+              {savedAddresses.map((address) => (
+                <RadioOption
+                  key={address.id}
+                  label={address.label}
+                  detail={[address.line1, address.line2, address.city, address.state, address.zip, address.country].filter(Boolean).join(', ')}
+                  checked={selectedAddressId === address.id}
+                  onPress={() => chooseAddress(address.id)}
+                />
+              ))}
+              <RadioOption label={t('cart.newAddress')} checked={!selectedAddressId} onPress={() => chooseAddress('')} />
             </View>
           )}
           {needsPhone && (
@@ -219,11 +197,11 @@ export default function CartScreen() {
         </GlassCard>
       )}
       {!!error && <View style={styles.errorBox}><Text style={styles.errorText} accessibilityRole="alert">{error}</Text></View>}
-      {!!success && <View style={styles.successBox}><Text style={styles.successText} accessibilityRole="status">{success}</Text></View>}
       {!!items.length && (
         <GlassCard style={styles.section} padding={16}>
+          <PaymentMethod value={method} onChange={setMethod} disabled={checkingOut} />
           <Text style={styles.total}>{t('cart.totalAmount', { amount: total.toFixed(2) })}</Text>
-          <Button title={isUpdatingCart ? t('cart.updating') : t('cart.placeOrder')} onPress={checkout} loading={checkingOut} disabled={loading || isUpdatingCart} />
+          <Button title={isUpdatingCart ? t('cart.updating') : t('pay.payAmount', { amount: total.toFixed(2) })} onPress={checkout} loading={checkingOut} disabled={loading || isUpdatingCart} />
         </GlassCard>
       )}
     </Screen>
@@ -242,25 +220,8 @@ const createStyles = (colors, type) => StyleSheet.create({
   section: { marginTop: 8, marginBottom: 12, borderRadius: radii.panel },
   heading: { ...type.cardTitle, fontSize: 17, marginBottom: 12 },
   savedAddresses: { gap: 8, marginBottom: 12 },
-  addressOption: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: colors.inputBorder,
-    borderRadius: radii.input,
-    backgroundColor: colors.inputFill,
-  },
-  addressOptionSelected: { borderColor: colors.blue, backgroundColor: colors.blueSoft },
-  radio: { width: 20, height: 20, marginTop: 2, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: colors.blue, borderRadius: 10 },
-  radioSelected: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.blue },
-  addressDetails: { flex: 1, gap: 3 },
-  addressLabel: { fontWeight: '700', color: colors.label },
   newAddress: { marginTop: 4 },
   errorBox: { marginVertical: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.errorBorder, backgroundColor: colors.errorFill },
   errorText: { color: colors.error, fontSize: 13 },
-  successBox: { marginVertical: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: colors.successBorder, backgroundColor: colors.successFill },
-  successText: { color: colors.success, fontSize: 13, fontWeight: '600' },
   total: { ...type.price, fontSize: 18, marginBottom: 12 },
 });

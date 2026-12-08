@@ -514,10 +514,10 @@ Each phase leaves the app working:
 
 **Files:** Create `PaymentScreen.js`. Modify `CartScreen.js`, `OrdersScreen.js`, `BuyerTabs.js`, `services/checkout.js`, `package.json`, `app.json`.
 
-- [ ] **Step 1:** `npx expo install expo-web-browser` from `E:\Projects\ShopWithMe\apps\mobile`. Nothing else may change version.
-- [ ] **Step 2: Checkout** opens `payUrl` with `openBrowserAsync`, and PaymentScreen watches the payment, also after the browser closes and when the app returns to the front. On iPhone the browser closes by itself after payment. On Android the page says "You can return to the app".
-- [ ] **Step 3: Orders** works as on web.
-- [ ] **Step 4:** Tests pass and both bundles compile. **Commit:** `feat(mobile): pay by KHQR or card`
+- [x] **Step 1:** `npx expo install expo-web-browser` from `E:\Projects\ShopWithMe\apps\mobile`. Nothing else may change version.
+- [x] **Step 2: Checkout** opens `payUrl` with `openBrowserAsync`, and PaymentScreen watches the payment, also after the browser closes and when the app returns to the front. On iPhone the browser closes by itself after payment. On Android the page says "You can return to the app".
+- [x] **Step 3: Orders** works as on web.
+- [x] **Step 4:** Tests pass and both bundles compile. **Commit:** `feat(mobile): pay by KHQR or card`
 - [ ] **Step 5: The owner checks in Expo Go.**
 
 ## Phase 3: Refunds

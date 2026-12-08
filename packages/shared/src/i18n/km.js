@@ -16,6 +16,7 @@ module.exports = {
   'nav.marketplace': "ទីផ្សារ",
   'nav.cart': "រទេះទិញទំនិញ",
   'nav.orders': "ការបញ្ជាទិញ",
+  'nav.payment': "ការទូទាត់",
   'nav.refunds': "ការសងប្រាក់វិញ",
   'nav.warranties': "ការធានា",
   'nav.support': "ជំនួយ",
@@ -222,9 +223,7 @@ module.exports = {
   'address.state': "ខេត្ត / រដ្ឋ",
   'address.country': "ប្រទេស",
   'common.optional': "(មិនចាំបាច់)",
-  'cart.placingOrder': "កំពុងបញ្ជាទិញ…",
   'cart.updating': "កំពុងធ្វើបច្ចុប្បន្នភាពរទេះ…",
-  'cart.placeOrder': "បញ្ជាទិញ",
   'cart.checkoutNote': "ការបញ្ជាទិញរបស់អ្នកនឹងត្រូវរក្សាទុកក្នុង \"ការបញ្ជាទិញរបស់អ្នក\"។ អាសយដ្ឋាននេះក៏នឹងត្រូវរក្សាទុកក្នុងគណនីរបស់អ្នក សម្រាប់ការបញ្ជាទិញលើកក្រោយ។",
   // Payment
   'pay.method': "តើអ្នកចង់ទូទាត់តាមវិធីណា?",
@@ -253,6 +252,7 @@ module.exports = {
   'pay.timeLeft_other': "ពេលវេលានៅសល់៖ {count} នាទី",
   'pay.timeUp': "អស់ពេលហើយ។ យើងកំពុងពិនិត្យរកការទូទាត់របស់អ្នកជាលើកចុងក្រោយ។",
   'pay.cancelOrder': "បោះបង់ការបញ្ជាទិញ",
+  'pay.keepOrder': "រក្សាការបញ្ជាទិញ",
   'pay.cancelConfirm': "បោះបង់ការបញ្ជាទិញនេះទាំងមូល? មិនអាចត្រឡប់វិញបានទេ។",
   'pay.viewOrders': "មើលការបញ្ជាទិញរបស់អ្នក",
   'pay.error': "មានបញ្ហាកើតឡើង។ សូមព្យាយាមម្ដងទៀត។",
@@ -847,7 +847,6 @@ module.exports = {
   // Mobile cart, orders, notifications
   'cart.loadErrorShort': "មិនអាចផ្ទុករទេះរបស់អ្នកបានទេ។",
   'cart.removeThisError': "មិនអាចដកទំនិញនេះចេញបានទេ។",
-  'cart.orderPlaced': "ការបញ្ជាទិញ {id} បានជោគជ័យ។",
   'cart.deliveryAddressTitle': "អាសយដ្ឋានដឹកជញ្ជូន",
   'address.labelPlaceholder': "ឈ្មោះអាសយដ្ឋាន (ផ្ទះ)",
   'address.line2Placeholder': "អគារ បន្ទប់ (មិនចាំបាច់)",

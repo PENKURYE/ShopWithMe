@@ -5,7 +5,8 @@
     "version": "1.0.0",
     "userInterfaceStyle": "automatic",
     "plugins": [
-      "expo-localization"
+      "expo-localization",
+      "expo-web-browser"
     ]
   }
 }
