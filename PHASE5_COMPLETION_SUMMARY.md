@@ -66,7 +66,7 @@ Details are in [TEST_SCENARIO_RESULTS.md](TEST_SCENARIO_RESULTS.md).
 
 ### 📝 Payments (v1.6, planned only)
 - The owner chose ABA PayWay for credit cards and KHQR, and approved all seven choices.
-- The design and 10 build tasks are in [planSWMv1.6.md](docs/plan/planSWMv1.6.md), on the branch `v1.6-payments`, which is not merged or pushed.
+- The design and 10 build tasks are in [planSWMv1.6.md](docs/plan/planSWMv1.6.md), on the branch `v1.6-payments`, which is on GitHub but not merged into `master`.
 - **No payment code exists.** Checkout still creates an order without charging anyone.
 
 ## Bugs found by testing and review, and fixed
