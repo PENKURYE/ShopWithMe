@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement the build tasks one by one. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Design approved by the owner on 2026-12-09: approach A (ABA PayWay), sellers adding their own KHQR to receive payouts, and the seven choices at the end of the design. The build tasks are waiting for the owner's go. No code has been written.
+**Status:** Design approved by the owner on 2026-12-09: approach A (ABA PayWay), sellers adding their own KHQR to receive payouts, and the seven choices at the end of the design. The owner wants the build to start in a new session, at Task 1, on the branch `v1.6-payments`. No code has been written.
 
 **Goal:** Buyers really pay, by card or KHQR. Refunds really send money back, and the owner knows what each seller is owed.
 
@@ -423,19 +423,20 @@ Each phase leaves the app working:
   - `the pretend company` pays, declines, closes and refunds, refuses a refund above the paid amount, and can be told to be unreachable or to lose one refund answer after doing the refund.
   - `a price needs at most two decimals` when creating a product or changing its price. A stock-only change still works.
 - [ ] **Step 2:** Run `npm --prefix backend test`. The new tests fail.
-- [ ] **Step 3: Apply the migration** `20261211090000_payments`. Ask the owner to stop the backend first, because Windows locks the Prisma client. It only adds tables and columns and drops two NOT NULL rules. Use `npx prisma migrate deploy` on `shopwithme`, then `npx prisma generate`, and compare the row counts before and after.
+- [ ] **Step 3: Apply the migration** `20261211090000_payments`. First check that nothing listens on port 4000 and no Node process uses `backend/generated/postgres-client`, because Windows locks that file. If something does, ask the owner to stop it. It only adds tables and columns and drops two NOT NULL rules. Use `npx prisma migrate deploy` on `shopwithme` and on `shopwithme_test` (Tasks 3 and 4 need it), then `npx prisma generate`, and compare the row counts of both databases before and after.
 - [ ] **Step 4: Implement.** Also leave `commissionBps` out of normal replies in `config/prisma.js`, the way `priceAmount` is.
 - [ ] **Step 5:** All backend tests pass. **Commit:** `feat(api): payment data, exact cents and a pretend payment company`
 
 ### Task 2: Pay, confirm, expire and cancel
 
-**Files:** Create `payments.js`, `timer.js`, `paymentController.js`, `paymentRoutes.js`. Modify `orderController.js`, `orderRoutes.js`, `app.js`, `server.js`, `limits.js`, `payments.test.js`, and the older checkout tests, which now need a method.
+**Files:** Create `payments.js`, `refunds.js` (only `createRefund`), `timer.js`, `paymentController.js`, `paymentRoutes.js`. Modify `orderController.js`, `orderRoutes.js`, `app.js`, `server.js`, `limits.js`, `payments.test.js`, and the older checkout tests, which now need a method.
 
 **Produces:**
 - `startPayment(order, { method, client })` → `{ payUrl }`. Closes and confirms the open payment first.
 - `settle(paymentId)` → asks the provider, then changes the order. Every confirmation uses it.
 - `closeUnpaid(orderId)` → `{ paid }`. Used by expiry and Cancel order.
 - `runPaymentWork()` → one round of the timer. Rounds never overlap.
+- `createRefund(tx, { key, payment, orderItemId, refundRequestId, amountMinor, initiatedById })` in `refunds.js`. It only adds a `PENDING` refund row. Sending comes in Task 6. `key` is `cancel:<itemId>`, `request:<requestId>` or `extra:<paymentId>`, so the database refuses a second one.
 - `POST /api/orders/checkout` with `method` and `client` → 201 `{ order, payUrl }`
 - `POST /api/orders/:id/pay` → `{ payUrl }`, `GET /api/orders/:id/payment` → `{ status, payBy, paidAt }`, `POST /api/orders/:id/cancel` → `{ status }`
 - `status` is `WAITING`, `DECLINED`, `PAID`, `CANCELLED` or `PROBLEM`
@@ -456,6 +457,7 @@ Each phase leaves the app working:
   - Checkout takes stock, empties the cart and saves `payBy` 30 minutes ahead, but alerts no seller. The total is the exact sum in cents, and a total above the limit is refused.
   - A fourth unpaid order returns 409. Two checkouts at once from one cart make one order.
   - Each row of the table above, and `settle` twice in a row alerts the seller once.
+  - An extra payment leaves exactly one `PENDING` refund with the key `extra:<paymentId>`, also when settled twice, and nothing is sent yet.
   - Another buyer gets 404 from pay, payment and cancel.
   - Trying again closes the old payment first. If the old one was paid, the reply says Paid and no new payment starts. Under 3 minutes left returns 409.
   - Expiry: closes, then checks, then returns stock once. An unreachable provider changes nothing. If it was paid, the order is Paid.
@@ -522,10 +524,10 @@ Each phase leaves the app working:
 
 ### Task 6: Cancelled items and approved requests send money back
 
-**Files:** Create `refunds.js`, `refunds.test.js`. Modify `orderStatus.js`, `refundController.js`, `payments.js`, `timer.js`, the web refund pages, `orders.js`, `OrderLine.js`, `RefundsScreen.js`, `i18n`.
+**Files:** Create `refunds.test.js`. Modify `refunds.js`, `orderStatus.js`, `refundController.js`, `payments.js`, `timer.js`, the web refund pages, `orders.js`, `OrderLine.js`, `RefundsScreen.js`, `i18n`.
 
 **Produces:**
-- `createRefund(tx, { key, payment, orderItemId, refundRequestId, amountMinor, initiatedById })`. `key` is `cancel:<itemId>`, `request:<requestId>` or `extra:<paymentId>`, so the database refuses a second one.
+- Uses `createRefund` from Task 2 for cancelled items and approved requests.
 - `sendRefund(id)`:
   1. Ask the provider for the refunded total. It must equal our `CONFIRMED` total for this payment. If not, and nothing is being sent, the refund becomes `FAILED`.
   2. Lock the payment. Stop if another refund for it is `SENDING`. Change `PENDING` to `SENDING` with `sentAt`.
@@ -604,7 +606,7 @@ Each phase leaves the app working:
 
 **Files:** Modify `run-scenarios.js`, `TEST_SCENARIO_RESULTS.md`, `README.md`.
 
-- [ ] **Step 1: Scenarios** on `shopwithme_test`, after `npx prisma migrate deploy` there. The races run 10 rounds each.
+- [ ] **Step 1: Scenarios** on `shopwithme_test`. The races run 10 rounds each.
   - PAY-01: pay, and the seller sees the order only then.
   - PAY-02: payment and expiry together. Either Paid with stock taken, or cancelled with stock returned and the money refunded.
   - PAY-03: payment and Cancel order together, with the same two outcomes.
