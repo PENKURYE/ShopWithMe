@@ -513,16 +513,16 @@ model PasswordReset {
 
 **Files:** Modify `backend/scenarios/run-scenarios.js`, `TEST_SCENARIO_RESULTS.md`, `README.md`.
 
-- [ ] **Step 1: Scenarios.** Start the test backend with `SIGNUP_LIMIT=1000` and `SMTP_URL=print`, and note this in the runner's header. To know a code, the runner saves its own `hashCode` result in the test database after calling forgot.
+- [x] **Step 1: Scenarios.** Start the test backend with `SIGNUP_LIMIT=1000` and `SMTP_URL=print`, and note this in the runner's header. To know a code, the runner saves its own `hashCode` result in the test database after calling forgot.
   - SEC-05: expect ten 401s, then 429. Remove "expected to fail".
   - AUTH-08: reset with the right code. The old login gets 401 and the new password works.
   - AUTH-09: 20 wrong guesses at once leave `attempts` at 5, and the right code then fails.
   - AUTH-10: the right code sent twice at once: one 200 and one 400.
   - AUTH-11: changing the password ends the other login and keeps this one.
   - AUTH-12: `PUT /auth/me` ignores `email` and `isSeller`.
-- [ ] **Step 2: Run them** on `shopwithme_test`, after applying the migration there with `npx prisma migrate deploy`. Never use the dev database. Record the real results, including any failures.
-- [ ] **Step 3: Update the README:** the new account features, `SMTP_URL`, `MAIL_FROM` and `SIGNUP_LIMIT`, how to find a printed code, how to use Gmail with an app password, the new migration, and the limits' one-server and `trust proxy` notes. Correct the line about shorter-lived tokens.
-- [ ] **Step 4: Final check.** All three test suites and the web build pass. Search the test backend's log for `passwordHash` and for any code outside a printed email.
-- [ ] **Step 5: Commit:** `docs: v1.4.1 account basics and scenario results`
+- [x] **Step 2: Run them** on `shopwithme_test`, after applying the migration there with `npx prisma migrate deploy`. Never use the dev database. Record the real results, including any failures.
+- [x] **Step 3: Update the README:** the new account features, `SMTP_URL`, `MAIL_FROM` and `SIGNUP_LIMIT`, how to find a printed code, how to use Gmail with an app password, the new migration, and the limits' one-server and `trust proxy` notes. Correct the line about shorter-lived tokens.
+- [x] **Step 4: Final check.** All three test suites and the web build pass. Search the test backend's log for `passwordHash` and for any code outside a printed email.
+- [x] **Step 5: Commit:** `docs: v1.4.1 account basics and scenario results`
 - [ ] **Step 6: One separate reviewer** checks the whole branch. Fix what matters, each with a failing test first.
 - [ ] **Step 7: Ask the owner** to try it and approve the merge into `master`.

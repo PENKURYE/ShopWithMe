@@ -39,7 +39,15 @@ The previous local SQLite schema and migration history are retained under `backe
 
 The additive `customer_care_modules` migration is included in both the PostgreSQL and SQLite migration tracks. Apply the migration for the database you actually run before using warranty, refund, or support endpoints; the normal PostgreSQL setup command above applies pending migrations.
 
-The additive `buyer_address_management` migration (`Address.archivedAt`, `Address.createdAt`) exists only in the PostgreSQL track; the retained SQLite track was not updated. The same is true of `order_delivery` (`Address.phone`, `OrderItem.courier`, `OrderItem.trackingNumber`).
+The additive `buyer_address_management` migration (`Address.archivedAt`, `Address.createdAt`) exists only in the PostgreSQL track; the retained SQLite track was not updated. The same is true of `order_delivery` (`Address.phone`, `OrderItem.courier`, `OrderItem.trackingNumber`) and `account_basics` (`User.tokenVersion`, `PasswordReset`).
+
+**Email for password resets** is set in `backend/.env`:
+
+- `SMTP_URL="print"` (in `.env.example`) sends nothing. The email, with its code, appears in the window where the backend runs. This is for development only and is refused when `NODE_ENV=production`.
+- To send real email, set `SMTP_URL` to your mail server. For Gmail, turn on 2-Step Verification, create an app password, and use `smtps://yourname%40gmail.com:<app password without spaces>@smtp.gmail.com`. Set `MAIL_FROM` to the same address.
+- Without `SMTP_URL`, "Forgot password?" says it is unavailable. Everything else works.
+
+`SIGNUP_LIMIT` (optional, default 20) is how many sign-up requests one connection can make per hour. The scenario runner needs it higher.
 
 ### 2. Shared package
 
@@ -72,7 +80,7 @@ Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` before starting Expo. The exampl
 
 ## Core features included
 
-- **Auth**: register/login, JWT-based sessions
+- **Auth**: register/login, JWT-based sessions. People can reset a forgotten password with a 6-digit code sent by email, change their password, and edit their name and phone in Profile (web and mobile). Changing or resetting the password logs out every other device. New passwords need at least 8 characters; older, shorter ones still log in
 - **Marketplace**: browse/search products, product detail pages
 - **Cart**: add/update/remove items
 - **Checkout**: cart → order, with per-item seller snapshot (so sellers see only their own sales); the buyer's default address is preselected
@@ -101,8 +109,10 @@ Set `EXPO_PUBLIC_API_URL` in `apps/mobile/.env` before starting Expo. The exampl
 - **Marketplace sorting**: the default is newest; there is no popularity metric or “Popular” sort.
 
 Run the focused regression tests with `npm test` from `backend` and `apps/mobile`. They cover server authorization and state rules, address book and store setup rules, plus mobile API configuration and checkout confirmation.
-- **Push and email notifications, live courier tracking, seller payouts**: not implemented. Notifications in this release are in-app only.
-- **Token refresh on role change**: becoming a seller re-issues a token client-side already; consider a shorter-lived token + refresh flow for production.
+- **Push and email notifications, live courier tracking, seller payouts**: not implemented. Order and support notifications are in-app only; the only emails are for password resets and changes.
+- **Account gaps**: the email address can't be changed, and it isn't confirmed at sign-up, so someone who mistyped it can't reset their password.
+- **Limits on tries**: login, sign-up and code limits (`backend/src/middleware/limits.js`) are counted in memory, for one server, and reset when it restarts. Behind a proxy, Express must also be told to trust it (`trust proxy`), or every visitor counts as one connection.
+- **Token refresh on role change**: becoming a seller re-issues a token client-side already. Logins last 7 days (`JWT_EXPIRES_IN`) and end early when the password changes, because every request checks the account's `tokenVersion`.
 
 ## Tech choices (and why)
 

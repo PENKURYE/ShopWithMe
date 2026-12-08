@@ -1,6 +1,7 @@
 // API scenario runner for ShopWithMe_test_scenarios.md.
 // Runs against a backend pointed at the isolated `shopwithme_test` database (never the dev DB).
 // Usage (from backend/): node scenarios/run-scenarios.js [--only=AUTH,CART] [--out=results.json]
+// Start that backend with SIGNUP_LIMIT=1000 and SMTP_URL=print, and restart it before each run so the login limits start at zero.
 // Env: SCENARIO_API (default http://localhost:4100/api), TEST_DATABASE_URL (default: backend/.env URL with db=shopwithme_test)
 const fs = require('fs');
 const path = require('path');
@@ -11,6 +12,8 @@ const envUrl = (fs.readFileSync(path.join(__dirname, '..', '.env'), 'utf8').matc
 process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || envUrl.replace(/\/[^/?]+\?/, '/shopwithme_test?');
 const { PrismaClient } = require('../generated/postgres-client');
 const db = new PrismaClient();
+process.env.JWT_SECRET ||= require('dotenv').parse(fs.readFileSync(path.join(__dirname, '..', '.env'))).JWT_SECRET;
+const { hashCode } = require('../src/utils/passwordReset');
 
 const args = Object.fromEntries(process.argv.slice(2).map((a) => a.replace(/^--/, '').split('=')));
 const only = args.only ? args.only.split(',') : null;
@@ -118,6 +121,52 @@ async function auth() {
     const r = await api('GET', '/auth/me', { token: u.token });
     const s = ids(r.data);
     return check(r.status === 200 && s.includes(u.user.id) && !/password/i.test(s), `${r.status}, has password field: ${/password/i.test(s)}`);
+  });
+
+  // Asks for a code, then replaces it with a known one, because only its hash is stored.
+  async function withCode() {
+    const u = await user();
+    const asked = await api('POST', '/auth/forgot-password', { body: { email: u.email } });
+    if (asked.status !== 200) throw new Error(`forgot-password failed: ${short(asked)}`);
+    const where = { userId: u.user.id };
+    for (let i = 0; i < 50 && !(await db.passwordReset.findUnique({ where }))?.codeHash; i++) await new Promise((done) => setTimeout(done, 50));
+    await db.passwordReset.update({ where, data: { codeHash: hashCode(u.user.id, '123456') } });
+    const reset = (code) => api('POST', '/auth/reset-password', { body: { email: u.email, code, password: 'New password 1' } });
+    return { ...u, where, reset };
+  }
+  const meStatus = async (token) => (await api('GET', '/auth/me', { token })).status;
+  await row('AUTH-08', 'Reset a forgotten password', '200, old login 401, new password works', async () => {
+    const u = await withCode();
+    const r = await u.reset('123456');
+    const [old, now] = [await meStatus(u.token), await meStatus(r.data.token)];
+    const login = await api('POST', '/auth/login', { body: { email: u.email, password: 'New password 1' } });
+    return check(r.status === 200 && old === 401 && now === 200 && login.status === 200, `reset ${r.status}, old login ${old}, new login ${now}, password ${login.status}`);
+  });
+  await row('AUTH-09', '20 wrong codes at once', '5 tries counted, then the right code fails', async () => {
+    const u = await withCode();
+    const wrong = await Promise.all(Array.from({ length: 20 }, (_, i) => u.reset(String(200000 + i))));
+    const { attempts } = await db.passwordReset.findUnique({ where: u.where });
+    const right = await u.reset('123456');
+    return check(wrong.every((r) => r.status === 400) && attempts === 5 && right.status === 400, `tries counted: ${attempts}, right code: ${right.status}`);
+  });
+  await row('AUTH-10', 'The right code sent twice at once', 'one 200, one 400', async () => {
+    const u = await withCode();
+    const both = (await Promise.all([u.reset('123456'), u.reset('123456')])).map((r) => r.status).sort();
+    return check(both.join() === '200,400', both.join(' and '));
+  });
+  await row('AUTH-11', 'Changing the password', 'other login 401, this device 200', async () => {
+    const u = await user();
+    const other = await api('POST', '/auth/login', { body: { email: u.email, password: 'Passw0rd!23' } });
+    const r = await api('PUT', '/auth/password', { token: u.token, body: { currentPassword: 'Passw0rd!23', password: 'New password 1' } });
+    const [there, here] = [await meStatus(other.data.token), await meStatus(r.data.token)];
+    return check(r.status === 200 && there === 401 && here === 200, `change ${r.status}, other login ${there}, this device ${here}`);
+  });
+  await row('AUTH-12', 'Profile edit ignores other fields', 'name and phone change; email and isSeller do not', async () => {
+    const u = await user();
+    const r = await api('PUT', '/auth/me', { token: u.token, body: { fullName: 'New Name', phone: '012 345 678', email: 'other@scenario.test', isSeller: true } });
+    const row = await db.user.findUnique({ where: { id: u.user.id } });
+    return check(r.status === 200 && row.fullName === 'New Name' && row.phone === '012 345 678' && row.email === u.email && !row.isSeller,
+      `${r.status} ${row.fullName}, ${row.phone}, email kept: ${row.email === u.email}, isSeller: ${row.isSeller}`);
   });
 }
 
@@ -835,11 +884,10 @@ async function sec() {
     return check((back.data.product?.title ?? back.data.title) === title && search.status === 200 && !webDanger,
       `stored verbatim=${(back.data.product?.title ?? back.data.title) === title}, search ${search.status}, dangerouslySetInnerHTML in UI: ${webDanger || 'none'} (React escapes text)`);
   });
-  await row('SEC-05', 'Rate limiting on auth', 'throttled (Phase 5)', async () => {
+  await row('SEC-05', 'Rate limiting on auth', 'ten 401s, then 429', async () => {
     const u = await user(); const statuses = [];
-    for (let i = 0; i < 50; i++) statuses.push((await api('POST', '/auth/login', { body: { email: u.email, password: 'wrong' } })).status);
-    const throttled = statuses.includes(429);
-    return [throttled ? 'PASS' : 'FAIL', `50 bad logins: ${throttled ? 'throttled' : 'all 401, no throttling'} (expected to fail until Phase 5)`];
+    for (let i = 0; i < 11; i++) statuses.push((await api('POST', '/auth/login', { body: { email: u.email, password: 'wrong' } })).status);
+    return check(statuses.slice(0, 10).every((s) => s === 401) && statuses[10] === 429, `11 bad logins: ${statuses.join(' ')}`);
   });
   await row('SEC-06', 'Errors leak no secrets', 'no stack, no secret', async () => {
     const secret = (fs.readFileSync(path.join(__dirname, '..', '.env'), 'utf8').match(/^JWT_SECRET="?([^"\n]+)/m) || [])[1] || '@@none@@';
