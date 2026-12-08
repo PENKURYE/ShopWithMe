@@ -380,3 +380,51 @@ test('a change and a reset each send a "password was changed" email, and work wi
   assert.equal(quiet.status, 200);
   assert.equal(changedMails(), 2);
 });
+
+// --- Limits ---
+
+const TOO_MANY = { error: 'Too many tries. Please wait and try again later.' };
+const login = (email, password, from) => request('POST', '/login', { body: { email, password }, from });
+const repeat = async (times, send) => { const codes = []; for (let i = 0; i < times; i += 1) codes.push((await send(i)).status); return codes; };
+const statuses = (status, times) => Array(times).fill(status);
+
+test('the eleventh wrong password is stopped, however the email is typed, only for that account and connection', async () => {
+  const person = await account();
+  const other = await account();
+  const spellings = [person.email, person.email.toUpperCase(), ` ${person.email} `];
+  assert.deepEqual(await repeat(10, (i) => login(spellings[i % 3], 'wrong')), statuses(401, 10));
+  const stopped = await login(person.email, PASSWORD);
+  assert.equal(stopped.status, 429);
+  assert.deepEqual(stopped.body, TOO_MANY);
+  assert.equal((await login(other.email, PASSWORD)).status, 200);
+  assert.equal((await login(person.email, PASSWORD, 250)).status, 200);
+});
+
+test('correct logins don\'t count', async () => {
+  const person = await account();
+  assert.deepEqual(await repeat(15, () => login(person.email, PASSWORD)), statuses(200, 15));
+});
+
+test('of 20 wrong passwords at once, at most 10 are compared', async (t) => {
+  const person = await account();
+  const compare = t.mock.method(bcrypt, 'compare');
+  const results = await Promise.all(Array.from({ length: 20 }, () => login(person.email, 'wrong')));
+  assert.equal(results.filter((res) => res.status === 429).length, 10);
+  assert.equal(compare.mock.callCount(), 10);
+});
+
+test('one connection gets 100 wrong passwords across accounts', async (t) => {
+  t.mock.method(bcrypt, 'compare', async () => false); // the real one takes seconds for 100
+  const codes = await repeat(101, (i) => login(`nobody-${i}@example.com`, 'wrong'));
+  assert.deepEqual([codes.indexOf(429), codes.at(-1)], [100, 429]);
+});
+
+test('the other routes stop at their limits', async () => {
+  const person = await account();
+  const change = () => request('PUT', '/password', { token: person.token, body: { currentPassword: 'wrong', password: 'new-password' } });
+  assert.deepEqual(await repeat(11, change), [...statuses(400, 10), 429]);
+  assert.deepEqual(await repeat(31, () => forgot('nobody@example.com')), [...statuses(200, 30), 429]);
+  assert.deepEqual(await repeat(31, () => reset('nobody@example.com', '123456')), [...statuses(400, 30), 429]);
+  const register = (i) => request('POST', '/register', { body: { email: `many-${i}@example.com`, password: 'short', fullName: 'A' } });
+  assert.deepEqual(await repeat(21, register), [...statuses(400, 20), 429]);
+});

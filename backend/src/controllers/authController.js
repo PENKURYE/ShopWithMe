@@ -1,6 +1,6 @@
 const prisma = require('../config/prisma');
 const { hashPassword, comparePassword, signToken } = require('../utils/auth');
-const { validatePassword, validateProfile } = require('../utils/accountRules');
+const { normalizeEmail, validatePassword, validateProfile } = require('../utils/accountRules');
 const { audit } = require('../utils/moduleEvents');
 const { emailAvailable, sendEmail, sendInBackground } = require('../utils/mailer');
 const { issueCode, checkCode } = require('../utils/passwordReset');
@@ -158,8 +158,4 @@ function sanitize(user) {
   return safe;
 }
 
-function normalizeEmail(email) {
-  return typeof email === 'string' ? email.trim().toLowerCase() : '';
-}
-
-module.exports = { register, login, me, updateMe, changePassword, forgotPassword, resetPassword, normalizeEmail };
+module.exports = { register, login, me, updateMe, changePassword, forgotPassword, resetPassword };

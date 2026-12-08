@@ -1,5 +1,9 @@
 const { isValidPhone } = require('./storeValidation');
 
+function normalizeEmail(email) {
+  return typeof email === 'string' ? email.trim().toLowerCase() : '';
+}
+
 // packages/shared/src/account.js has a copy for the apps; apps/mobile/test/account.test.js checks they match.
 // For new passwords only: older, shorter ones still log in. Returns { password } or { error, field }.
 function validatePassword(input) {
@@ -23,4 +27,4 @@ function validateProfile(body) {
   return { data: { fullName, phone: phone || null } };
 }
 
-module.exports = { validatePassword, validateProfile };
+module.exports = { normalizeEmail, validatePassword, validateProfile };

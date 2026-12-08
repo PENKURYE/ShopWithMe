@@ -412,7 +412,7 @@ model PasswordReset {
 | `POST /reset-password` | connection | 30 in 15 minutes | Yes |
 | `POST /register` | connection | `SIGNUP_LIMIT`, default 20, in 1 hour | Yes |
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `the eleventh wrong password is stopped`: ten 401s, then 429, even with the right password.
   - `capitals and spaces in the email don't get around the limit`.
   - `another account on the same connection still works`.
@@ -420,10 +420,10 @@ model PasswordReset {
   - `correct logins don't count`: 15 in a row return 200.
   - `20 wrong passwords at once`: no more than 10 are compared.
   - `the other routes stop at their limits`.
-- [ ] **Step 2:** Run `npm --prefix backend test`. The new tests fail.
-- [ ] **Step 3: Implement.** Use the package's `ipKeyGenerator` for the connection part, so an IPv6 user can't get a new count by changing address. Don't set `trust proxy`. Leave a one-line comment that limits are in memory, for one server, and need `trust proxy` behind a proxy (v1.7).
-- [ ] **Step 4:** `npm --prefix backend test` passes.
-- [ ] **Step 5: Commit:** `feat(api): limit login, sign-up and code tries`
+- [x] **Step 2:** Run `npm --prefix backend test`. The new tests fail.
+- [x] **Step 3: Implement.** Use the package's `ipKeyGenerator` for the connection part, so an IPv6 user can't get a new count by changing address. Don't set `trust proxy`. Leave a one-line comment that limits are in memory, for one server, and need `trust proxy` behind a proxy (v1.7).
+- [x] **Step 4:** `npm --prefix backend test` passes.
+- [x] **Step 5: Commit:** `feat(api): limit login, sign-up and code tries`
 
 ## Phase 2: Shared code and web
 
