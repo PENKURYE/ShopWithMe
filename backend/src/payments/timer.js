@@ -1,6 +1,9 @@
 // Repeats unfinished payment work, so a missed message or a restart never loses a payment.
 const prisma = require('../config/prisma');
 const { MINUTE, settle, closePayment, closeUnpaid } = require('./payments');
+const { sendRefund, resolveSending } = require('./refunds');
+
+const LOST_MINUTES = 2; // longer than a try can take, so its answer is lost
 
 // One failure doesn't stop the rest; the next round tries it again.
 async function each(rows, work) {
@@ -39,6 +42,14 @@ async function round() {
     await settle(payment.id);
     await prisma.payment.update({ where: { id: payment.id }, data: { checkedAt: new Date() } });
   });
+
+  // Refunds without an answer, then the ones that wait.
+  await each(await prisma.refundTransaction.findMany({
+    where: { status: 'SENDING', sentAt: { lt: new Date(now - LOST_MINUTES * MINUTE) } },
+  }), (refund) => resolveSending(refund.id));
+  await each(await prisma.refundTransaction.findMany({
+    where: { status: 'PENDING' }, orderBy: { createdAt: 'asc' },
+  }), (refund) => sendRefund(refund.id));
 }
 
 let running = null;

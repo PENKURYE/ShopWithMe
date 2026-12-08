@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
-const { load, call, fakeDb, product, setEnv } = require('./helpers');
+const { load, call, setEnv, buyer, MINUTE, shop, ordered, idle } = require('./helpers');
 
 // --- Money ---
 
@@ -156,41 +156,6 @@ test('the commission setting is a percentage', (t) => {
 
 // --- Checkout ---
 
-const buyer = { user: { id: 'buyer-1' } };
-const MINUTE = 60_000;
-const pay = { addressId: 'address-1', method: 'KHQR', client: 'web' };
-
-function shop(t, seed = {}) {
-  setEnv(t, { PAYMENTS: 'test', NODE_ENV: undefined, COMMISSION_PERCENT: '5', CLIENT_URL: 'http://shop.test', API_PUBLIC_URL: undefined });
-  const db = fakeDb({
-    user: [{ id: 'buyer-1' }, { id: 'buyer-2' }],
-    address: [{ id: 'address-1', userId: 'buyer-1', archivedAt: null, phone: '012 345 678' }],
-    product: [product('Shirt', 'seller-a', { price: '19.99' }), product('Hat', 'seller-a', { price: '0.10' }), product('Mug', 'seller-b', { price: '0.20' })],
-    cartItem: [['Shirt', 3], ['Hat', 1], ['Mug', 1]].map(([productId, quantity]) => ({ id: productId, userId: 'buyer-1', productId, quantity })),
-    ...seed,
-  });
-  const orders = load(t, 'controllers/orderController.js', db);
-  const api = {
-    db, orders,
-    payments: require('../src/payments/payments'),
-    pages: require('../src/controllers/paymentController'),
-    work: require('../src/payments/timer').runPaymentWork,
-    company: require('../src/payments/testProvider'),
-    checkout: (body = {}) => call(orders.checkout, { ...buyer, body: { ...pay, ...body } }),
-    stock: (id) => db.store.product.find((p) => p.id === id).stock,
-    alerts: (recipientId) => db.store.notification.filter((n) => n.recipientId === recipientId),
-    // Opens the payment page, as the buyer's browser does.
-    open: (payment) => call(api.pages.paymentPage, { params: { code: payment.code } }),
-    by: (user, name, body = {}) => call(api.pages[name], { user, params: { id: db.store.order.at(-1).id }, body }),
-  };
-  t.mock.method(console, 'error', () => {});
-  return api;
-}
-async function ordered(t, seed) {
-  const s = shop(t, seed);
-  assert.equal((await s.checkout()).statusCode, 201);
-  return Object.assign(s, { get order() { return s.db.store.order[0]; }, get payment() { return s.db.store.payment[0]; } });
-}
 const items = (s) => s.db.store.orderItem.map((item) => item.status);
 
 test('checkout without a payment company, or with a wrong method, changes nothing', async (t) => {
@@ -321,7 +286,7 @@ test('a declined payment is closed and can be tried again', async (t) => {
   assert.equal((await s.by(buyer.user, 'paymentStatus')).body.status, 'WAITING');
 });
 
-test('money for an order that is already paid or cancelled is refunded once, and not sent yet', async (t) => {
+test('money for an order that is already paid or cancelled is refunded once', async (t) => {
   for (const status of ['PAID', 'CANCELLED']) {
     const s = await ordered(t);
     if (status === 'PAID') {
@@ -336,14 +301,15 @@ test('money for an order that is already paid or cancelled is refunded once, and
     s.company.act(s.payment, 'pay');
     await s.payments.settle(s.payment.id);
     await s.payments.settle(s.payment.id);
+    await idle();
     assert.equal(s.payment.status, 'PAID');
     assert.equal(s.order.status, status);
-    assert.equal(s.db.store.notification.length, alerts);
+    assert.deepEqual(s.db.store.notification.slice(alerts).map((n) => [n.recipientId, n.type]), [['buyer-1', 'REFUND_SENT']]);
     assert.deepEqual(
       s.db.store.refundTransaction.map((r) => [r.idempotencyKey, r.paymentId, r.amountMinor, r.currency, r.status]),
-      [[`extra:${s.payment.id}`, s.payment.id, 6027, 'USD', 'PENDING']],
+      [[`extra:${s.payment.id}`, s.payment.id, 6027, 'USD', 'CONFIRMED']],
     );
-    assert.equal((await s.company.check(s.payment)).refundedMinor, 0);
+    assert.equal((await s.company.check(s.payment)).refundedMinor, 6027);
   }
 });
 

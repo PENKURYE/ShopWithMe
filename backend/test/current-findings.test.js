@@ -344,19 +344,19 @@ test('refund approval, rejection, and cancellation release only the correct rese
   assert.equal(writes.length, 0);
 });
 
-test('refund processing cannot mark requests refunded without provider confirmation', async (t) => {
+test('a seller cannot mark a request refunded, or send money for an order that was not paid in the app', async (t) => {
   let transactionStarted = false;
   const loaded = loadWithMocks('controllers/refundController.js', {
     'config/prisma.js': {
-      refundRequest: { findFirst: async () => ({ id: 'refund-1', status: 'APPROVED' }) },
+      refundRequest: { findFirst: async () => ({ id: 'refund-1', status: 'APPROVED', orderItem: { order: { payBy: null } } }) },
       $transaction: async () => { transactionStarted = true; },
     },
   });
   t.after(loaded.restore);
   const res = response();
   await loaded.module.processRefund({ params: { id: 'refund-1' }, user: { id: 'seller-1' } }, res);
-  assert.equal(res.statusCode, 503);
-  assert.equal(res.body.error.includes('Payment refunds are unavailable'), true);
+  assert.equal(res.statusCode, 409);
+  assert.match(res.body.error, /not paid in the app/);
   assert.equal(transactionStarted, false);
   const manualRefundResponse = response();
   await loaded.module.updateRefund({

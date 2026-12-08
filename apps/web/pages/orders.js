@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { activeTotal, awaitingPayment, canCancel, formatAddress, hasRefundRequest, minutesLeft } from '@shopwithme/shared';
+import { activeTotal, awaitingPayment, canCancel, formatAddress, hasRefundRequest, itemRefund, minutesLeft } from '@shopwithme/shared';
 import OrderTracking from '../components/OrderTracking';
 import { api } from '../lib/api';
 import { useRequireAuth } from '../lib/useRequireAuth';
@@ -128,12 +128,13 @@ export default function OrdersPage() {
                   </span>
                 </div>
                 <div className="order-item-list">
-                  {order.items.map((item) => (
+                  {order.items.map((item) => ({ item, refund: itemRefund(item) })).map(({ item, refund }) => (
                     <div className="order-line" key={item.id}>
                       <div className="order-line-copy">
                         <span>{item.product?.title || t('orders.product')} × {item.quantity}</span>
                         <OrderTracking item={item} />
-                        {hasRefundRequest(item) && <Link className="order-line-action" href="/refunds">{t('delivery.refundRequested')}</Link>}
+                        {refund && <span>{t(refund.done ? 'pay.refunded' : 'pay.refundOnWay', { amount: refund.amount })}</span>}
+                        {!refund && hasRefundRequest(item) && <Link className="order-line-action" href="/refunds">{t('delivery.refundRequested')}</Link>}
                         <span className="order-line-links">
                           {item.sellerId && !neverPaid(order) && <Link className="order-refund-link" href={{ pathname: '/support', query: { compose: '1', sellerId: item.sellerId, orderId: order.id, productId: item.productId, subject: t('product.questionAbout', { title: item.product?.title || t('orders.yourOrder') }) } }}>{t('product.contactSeller')}</Link>}
                           {item.status !== 'CANCELLED' && !neverPaid(order) && <Link className="order-refund-link" href={`/refunds?orderItem=${item.id}`}>{t('orders.requestRefund')}</Link>}

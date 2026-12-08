@@ -1,6 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { hasRefundRequest } from '@shopwithme/shared';
+import { hasRefundRequest, itemRefund } from '@shopwithme/shared';
 import Button from './Button';
 import StatusPill from './StatusPill';
 import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
@@ -11,6 +11,7 @@ export default function OrderLine({ item, onCancel, disabled, unpaid }) {
   const { type, t } = usePreferences();
   const styles = useThemedStyles(createStyles);
   const title = item.product?.title || t('orders.product');
+  const refund = itemRefund(item);
   const tracking = [item.courier, item.trackingNumber].filter(Boolean).join(' · ');
   return (
     <View style={styles.line}>
@@ -19,7 +20,8 @@ export default function OrderLine({ item, onCancel, disabled, unpaid }) {
         <Text style={styles.price}>${(Number(item.unitPrice) * item.quantity).toFixed(2)}</Text>
       </View>
       {!!tracking && <Text style={type.small} selectable>{tracking}</Text>}
-      {hasRefundRequest(item) && <Text style={type.small}>{t('delivery.refundRequested')}</Text>}
+      {refund && <Text style={type.small}>{t(refund.done ? 'pay.refunded' : 'pay.refundOnWay', { amount: refund.amount })}</Text>}
+      {!refund && hasRefundRequest(item) && <Text style={type.small}>{t('delivery.refundRequested')}</Text>}
       {!unpaid && (
         <View style={styles.row}>
           <StatusPill status={item.status} />

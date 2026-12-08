@@ -3,7 +3,7 @@
 const crypto = require('crypto');
 const prisma = require('../config/prisma');
 const { getProvider } = require('./provider');
-const { createRefund } = require('./refunds');
+const { createRefund, sendSoon } = require('./refunds');
 const { audit, notify } = require('../utils/moduleEvents');
 const { toMinor, commissionBps } = require('../utils/money');
 
@@ -70,10 +70,10 @@ async function settle(paymentId, { closed = false } = {}) {
   if (!asked || ['PAID', 'MISMATCH'].includes(asked.status)) return;
   const answer = await getProvider(asked.provider).check(asked);
 
-  await prisma.$transaction(async (tx) => {
+  const extra = await prisma.$transaction(async (tx) => {
     await lockOrder(tx, asked.orderId);
     const payment = await tx.payment.findUnique({ where: { id: paymentId }, include: { order: true } });
-    if (['PAID', 'MISMATCH'].includes(payment.status)) return;
+    if (['PAID', 'MISMATCH'].includes(payment.status)) return null;
     const save = (data) => tx.payment.update({ where: { id: paymentId }, data });
 
     if (answer.status === 'PAID') {
@@ -84,13 +84,15 @@ async function settle(paymentId, { closed = false } = {}) {
       } else if (isUnpaid(payment.order)) {
         await markPaid(tx, payment.order);
       } else {
-        await createRefund(tx, { key: `extra:${paymentId}`, payment, amountMinor: payment.amountMinor });
+        return createRefund(tx, { key: `extra:${paymentId}`, payment, amountMinor: payment.amountMinor });
       }
     } else if (payment.status === 'OPEN' && (['DECLINED', 'CLOSED'].includes(answer.status) || (closed && answer.status === 'NOT_FOUND'))) {
       // checkedAt stays empty on a closed payment until the timer's last check.
       await save({ status: 'CLOSED', checkedAt: null });
     }
+    return null;
   });
+  if (extra) sendSoon([extra]);
 }
 
 async function closePayment(payment) {

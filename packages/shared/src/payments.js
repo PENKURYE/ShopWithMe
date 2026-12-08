@@ -8,6 +8,15 @@ const awaitingPayment = (order) => Boolean(order.payBy) && !order.paidAt && orde
 
 const minutesLeft = (order, now = Date.now()) => Math.max(0, Math.ceil((new Date(order.payBy) - now) / 60_000));
 
+// The money going back for an item, or null. A refund the company refused is still owed: the shop owner sends it.
+function itemRefund({ refundTransactions = [] }) {
+  if (!refundTransactions.length) return null;
+  return {
+    done: refundTransactions.every((refund) => ['CONFIRMED', 'MANUAL'].includes(refund.status)),
+    amount: (refundTransactions.reduce((sum, refund) => sum + refund.amountMinor, 0) / 100).toFixed(2),
+  };
+}
+
 // Calls onChange with { status, payBy, paidAt } until the result is final. Returns a function that stops it.
 // status is WAITING, DECLINED, PAID, CANCELLED, PROBLEM or NOT_FOUND.
 function watchPayment(api, orderId, onChange) {
@@ -34,4 +43,4 @@ function watchPayment(api, orderId, onChange) {
   };
 }
 
-module.exports = { PAYMENT_METHODS, awaitingPayment, minutesLeft, watchPayment };
+module.exports = { PAYMENT_METHODS, awaitingPayment, itemRefund, minutesLeft, watchPayment };

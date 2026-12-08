@@ -1,4 +1,6 @@
 const { audit, notify } = require('./moduleEvents');
+const { toMinor } = require('./money');
+const { refundItem } = require('../payments/refunds');
 
 // packages/shared/src/orders.js has a copy for the apps; apps/mobile/test/orders.test.js checks they match.
 // An unpaid order is cancelled or paid as a whole, and only the server marks it paid.
@@ -78,8 +80,9 @@ function deriveOrderStatus(statuses) {
   ));
 }
 
-// The only place order item statuses change, except that payments/payments.js marks new orders paid and cancels unpaid ones. Moves every item matching `where` that may go to `status`,
-// together with its stock, audit record, parent order status and one alert. Must run inside a transaction.
+// The only place order item statuses change, except that payments/payments.js marks new orders paid and cancels unpaid
+// ones. Moves every item matching `where` that may go to `status`, together with its stock, refund, audit record, parent
+// order status and one alert. Must run inside a transaction. Give the returned refunds to sendSoon after it.
 async function changeItemStatus(tx, { orderId, where, actor, actorId, status, shipment }) {
   // Lock the order so two changes can't both derive its status from old item statuses. NO KEY: a plain FOR UPDATE
   // deadlocks with a refund request, whose support ticket references this order (scenario ORD-15).
@@ -93,13 +96,13 @@ async function changeItemStatus(tx, { orderId, where, actor, actorId, status, sh
   if (!allowed.length) {
     throw httpError(409, `This order can't be changed to ${status.toLowerCase()} now.`);
   }
-  if (status === 'CANCELLED' && allowed[0].order.payBy) throw httpError(409, 'Refunds are not ready yet.');
   const ready = status === 'SHIPPED' ? allowed.filter((item) => !isShippingHeld(item)) : allowed;
   if (!ready.length) throw httpError(409, refundMessage);
 
   const data = { status, ...(status === 'SHIPPED' ? shipment : {}), ...(status === 'DELIVERED' ? { deliveredAt: new Date() } : {}) };
   // A refund requested since the items were read must stop a shipment or cancellation.
   const refundGuard = (item) => ({ SHIPPED: { refundReservedQuantity: item.refundReservedQuantity }, CANCELLED: { refundReservedQuantity: 0 } })[status];
+  const refunds = [];
   for (const item of ready) {
     const changed = await tx.orderItem.updateMany({
       where: { id: item.id, status: item.status, ...refundGuard(item) },
@@ -112,6 +115,9 @@ async function changeItemStatus(tx, { orderId, where, actor, actorId, status, sh
     }
     if (status === 'CANCELLED' && item.product.trackInventory) {
       await tx.product.update({ where: { id: item.productId }, data: { stock: { increment: item.quantity } } });
+    }
+    if (status === 'CANCELLED' && item.order.payBy) {
+      refunds.push(await refundItem(tx, item, { key: `cancel:${item.id}`, amountMinor: toMinor(item.unitPrice) * item.quantity, initiatedById: actorId }));
     }
     await audit(tx, actorId, 'ORDER_ITEM', item.id, 'STATUS_CHANGED', item.status, status);
   }
@@ -137,7 +143,7 @@ async function changeItemStatus(tx, { orderId, where, actor, actorId, status, sh
     await notify(tx, ready[0].order.buyerId, type, title, body, 'order', orderId);
   }
 
-  return { items: ready.map(({ product, order: _order, refundRequests, ...item }) => ({ ...item, ...data })), order };
+  return { items: ready.map(({ product, order: _order, refundRequests, ...item }) => ({ ...item, ...data })), order, refunds };
 }
 
 module.exports = {

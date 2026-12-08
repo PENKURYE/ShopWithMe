@@ -78,7 +78,7 @@ function orderDb(...items) {
     order: [{ id: 'order-1', buyerId: 'buyer-1', status: 'PENDING' }],
     product: items.map(([id, sellerId, , extra]) => product(`p-${id}`, sellerId, { title: id, trackInventory: extra?.trackInventory ?? true })),
     orderItem: items.map(([id, sellerId, status, extra]) => ({
-      id, sellerId, status, orderId: 'order-1', productId: `p-${id}`, quantity: 2, refundReservedQuantity: extra?.reserved ?? 0, courier: null, trackingNumber: null,
+      id, sellerId, status, orderId: 'order-1', productId: `p-${id}`, quantity: 2, unitPrice: '10.00', refundReservedQuantity: extra?.reserved ?? 0, courier: null, trackingNumber: null,
       refundRequests: (extra?.refunds || []).map((refundStatus) => ({ status: refundStatus })),
     })),
   });
@@ -89,26 +89,24 @@ const controller = (t, db) => load(t, 'controllers/orderController.js', db);
 
 test('only the approved status changes are allowed', async (t) => {
   const { changeItemStatus } = require('../src/utils/orderStatus');
-  const refused = [];
   for (const age of ['old', 'new']) {
     for (const actor of ['seller', 'buyer']) {
       for (const from of STATUSES) {
         for (const to of STATUSES) {
           const db = orderDb(['Shirt', 'seller-a', from]);
-          if (age === 'new') Object.assign(db.store.order[0], { payBy: new Date(), paidAt: from === 'PENDING' ? null : new Date() });
+          if (age === 'new') {
+            Object.assign(db.store.order[0], { payBy: new Date(), paidAt: from === 'PENDING' ? null : new Date() });
+            await db.payment.create({ data: { orderId: 'order-1', status: from === 'PENDING' ? 'OPEN' : 'PAID', provider: 'test' } });
+          }
           const before = structuredClone(db.store);
           const change = db.$transaction((tx) => changeItemStatus(tx, { orderId: 'order-1', where: {}, actor, actorId: 'someone', status: to }));
-          if (age === 'new' && to === 'CANCELLED' && APPROVED.new[actor].includes(`${from}>${to}`)) {
-            // Until refunds are built, cancelling a paid item would lose the buyer's money.
-            await assert.rejects(change, { status: 409, message: 'Refunds are not ready yet.' });
-            assert.deepEqual(db.store, before);
-            refused.push(`${actor} ${from}`);
-          } else if (APPROVED[age][actor].includes(`${from}>${to}`)) {
+          if (APPROVED[age][actor].includes(`${from}>${to}`)) {
             await change;
             assert.equal(statuses(db).Shirt, to);
             assert.equal(db.store.order[0].status, to);
             assert.equal(db.store.auditEvent.length, 1);
             assert.equal(Boolean(db.store.orderItem[0].deliveredAt), to === 'DELIVERED');
+            assert.equal(db.store.refundTransaction.length, age === 'new' && to === 'CANCELLED' ? 1 : 0);
           } else {
             await assert.rejects(change, { status: 409 }, `${age} ${actor} ${from}>${to}`);
             assert.deepEqual(db.store, before);
@@ -117,7 +115,6 @@ test('only the approved status changes are allowed', async (t) => {
       }
     }
   }
-  assert.deepEqual(refused, ['seller PAID', 'seller SHIPPED', 'buyer PAID']);
 });
 
 // --- Orders waiting for payment ---

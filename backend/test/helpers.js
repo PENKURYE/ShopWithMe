@@ -1,4 +1,5 @@
 // Shared by the tests that run src code against an in-memory stand-in for Prisma.
+const assert = require('node:assert/strict');
 const path = require('node:path');
 
 const source = path.resolve(__dirname, '../src') + path.sep;
@@ -50,6 +51,7 @@ const RELATIONS = {
 const DEFAULTS = {
   order: { status: 'PENDING', payBy: null, paidAt: null },
   orderItem: { status: 'PENDING', refundReservedQuantity: 0, refundReservedAmountMinor: 0, commissionBps: 0, deliveredAt: null },
+  refundRequest: { status: 'SUBMITTED', requestedResolution: 'REFUND', approvedAmountMinor: null, rejectionReason: null, returnTrackingNumber: null, approvedAt: null, refundedAt: null },
   payment: { status: 'OPEN', currency: 'USD', openedAt: null, checkedAt: null, paidAt: null, approvalCode: null },
   refundTransaction: { status: 'PENDING', sentAt: null, confirmedAt: null, failureReason: null, refundRequestId: null, orderItemId: null },
 };
@@ -97,6 +99,7 @@ function fakeDb(seed = {}) {
       });
     }
     const current = row[key] ?? null;
+    if (value instanceof Date) return current !== null && +current === +value;
     return value === null || typeof value !== 'object' ? current === value : test(current, value);
   });
   const attach = (name, row, args = {}) => {
@@ -191,4 +194,47 @@ function setEnv(t, values) {
   }
 }
 
-module.exports = { load, call, fakeDb, product, setEnv };
+// --- A shop with a full cart ---
+
+const buyer = { user: { id: 'buyer-1' } };
+const MINUTE = 60_000;
+const pay = { addressId: 'address-1', method: 'KHQR', client: 'web' };
+
+function shop(t, seed = {}) {
+  setEnv(t, { PAYMENTS: 'test', NODE_ENV: undefined, COMMISSION_PERCENT: '5', CLIENT_URL: 'http://shop.test', API_PUBLIC_URL: undefined });
+  const db = fakeDb({
+    user: [{ id: 'buyer-1' }, { id: 'buyer-2' }],
+    address: [{ id: 'address-1', userId: 'buyer-1', archivedAt: null, phone: '012 345 678' }],
+    product: [product('Shirt', 'seller-a', { price: '19.99' }), product('Hat', 'seller-a', { price: '0.10' }), product('Mug', 'seller-b', { price: '0.20' })],
+    cartItem: [['Shirt', 3], ['Hat', 1], ['Mug', 1]].map(([productId, quantity]) => ({ id: productId, userId: 'buyer-1', productId, quantity })),
+    ...seed,
+  });
+  const orders = load(t, 'controllers/orderController.js', db);
+  const api = {
+    db, orders,
+    payments: require('../src/payments/payments'),
+    pages: require('../src/controllers/paymentController'),
+    work: require('../src/payments/timer').runPaymentWork,
+    company: require('../src/payments/testProvider'),
+    checkout: (body = {}) => call(orders.checkout, { ...buyer, body: { ...pay, ...body } }),
+    stock: (id) => db.store.product.find((p) => p.id === id).stock,
+    alerts: (recipientId) => db.store.notification.filter((n) => n.recipientId === recipientId),
+    // Opens the payment page, as the buyer's browser does.
+    open: (payment) => call(api.pages.paymentPage, { params: { code: payment.code } }),
+    by: (user, name, body = {}) => call(api.pages[name], { user, params: { id: db.store.order.at(-1).id }, body }),
+  };
+  t.mock.method(console, 'error', () => {});
+  return api;
+}
+// Like Object.assign, but getters stay getters: a rolled back transaction replaces the rows.
+const extend = (target, more) => Object.defineProperties(target, Object.getOwnPropertyDescriptors(more));
+
+async function ordered(t, seed) {
+  const s = shop(t, seed);
+  assert.equal((await s.checkout()).statusCode, 201);
+  return extend(s, { get order() { return s.db.store.order[0]; }, get payment() { return s.db.store.payment[0]; } });
+}
+// Waits for work that a reply didn't wait for.
+const idle = async () => { for (let i = 0; i < 100; i += 1) await new Promise(setImmediate); };
+
+module.exports = { load, call, fakeDb, product, setEnv, buyer, MINUTE, shop, ordered, extend, idle };

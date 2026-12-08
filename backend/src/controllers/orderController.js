@@ -3,6 +3,7 @@ const { validateShippingAddress, validatePhone } = require('../utils/addressVali
 const { toMinor } = require('../utils/money');
 const { getProvider } = require('../payments/provider');
 const { PAY_MINUTES, MINUTE, createPayment, inStockOrder } = require('../payments/payments');
+const { sendSoon } = require('../payments/refunds');
 const { apiOrigin, parsePaymentChoice } = require('./paymentController');
 const {
   visibleToSeller, undecidedRefunds, isShippingHeld, parseShipment, deriveOrderStatus, changeItemStatus,
@@ -196,6 +197,7 @@ async function myOrders(req, res) {
               },
             },
           },
+          refundTransactions: { select: { amountMinor: true, status: true } },
         },
       },
       address: true,
@@ -233,10 +235,10 @@ async function updateOrderStatus(req, res) {
   }
   const { data: shipment, error, field } = parseShipment(req.body);
   if (error) return res.status(400).json({ error, field });
-  const result = await prisma.$transaction((tx) => changeItemStatus(tx, {
+  const { items, order } = await prisma.$transaction((tx) => changeItemStatus(tx, {
     orderId: req.params.id, where: { sellerId: req.user.id, order: visibleToSeller }, actor: 'seller', actorId: req.user.id, status, shipment,
   }));
-  res.json(result);
+  res.json({ items, order });
 }
 
 // Seller: change one of their items (the apps use this to cancel).
@@ -250,9 +252,10 @@ async function updateSaleStatus(req, res) {
   const where = { id: req.params.id, sellerId: req.user.id, order: visibleToSeller };
   const item = await prisma.orderItem.findFirst({ where });
   if (!item) return res.status(404).json({ error: 'Sale not found' });
-  const { items } = await prisma.$transaction((tx) => changeItemStatus(tx, {
+  const { items, refunds } = await prisma.$transaction((tx) => changeItemStatus(tx, {
     orderId: item.orderId, where, actor: 'seller', actorId: req.user.id, status, shipment,
   }));
+  sendSoon(refunds);
   res.json({ item: items[0] });
 }
 
@@ -275,9 +278,10 @@ async function cancelOrderItem(req, res) {
   const where = { id: req.params.id, order: { buyerId: req.user.id } };
   const item = await prisma.orderItem.findFirst({ where });
   if (!item) return res.status(404).json({ error: 'Order item not found' });
-  const { items } = await prisma.$transaction((tx) => changeItemStatus(tx, {
+  const { items, refunds } = await prisma.$transaction((tx) => changeItemStatus(tx, {
     orderId: item.orderId, where, actor: 'buyer', actorId: req.user.id, status: 'CANCELLED',
   }));
+  sendSoon(refunds);
   res.json({ item: items[0] });
 }
 

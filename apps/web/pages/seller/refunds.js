@@ -67,11 +67,15 @@ export default function SellerRefundsPage() {
     }
   }
 
-  async function attemptProcessing(refund) {
+  async function sendMoney(refund) {
+    if (!window.confirm(t('sellerRefunds.sendConfirm', { amount: money(refund.approvedAmountMinor) }))) return;
     setSavingId(refund.id);
     setError('');
+    setSuccess('');
     try {
       await api.processSellerRefund(refund.id);
+      setSuccess(t('sellerRefunds.updated'));
+      await load();
     } catch (requestError) {
       setError(requestError?.response?.data?.error || t('sellerRefunds.paymentError'));
     } finally {
@@ -92,7 +96,6 @@ export default function SellerRefundsPage() {
       </div>
       <section className="seller-panel">
         <div className="seller-panel-heading"><div><h2>{t('sellerRefunds.requests')}</h2><p>{t('sellerRefunds.requestsHint')}</p></div></div>
-        <div className="refund-payment-warning" role="note">{t('sellerRefunds.paymentWarning')}</div>
         {loading ? <div className="seller-inline-skeleton" role="status" /> : refunds.length === 0 ? (
           <div className="seller-empty-state"><h2>{t('refunds.none')}</h2><p>{t('sellerRefunds.noneHint')}</p></div>
         ) : (
@@ -129,9 +132,10 @@ export default function SellerRefundsPage() {
                       {draft.status === 'REJECTED' && <label className="seller-field refund-field-wide">{t('sellerRefunds.rejectionReason')}<textarea rows={2} maxLength="2000" value={draft.rejectionReason || ''} onChange={(event) => updateDraft(refund.id, 'rejectionReason', event.target.value)} required /></label>}
                     </div>
                   )}
+                  {refund.status === 'APPROVED' && !refund.orderItem.order.payBy && <p className="refund-payment-warning">{t('sellerRefunds.notPaidInApp')}</p>}
                   <div className="warranty-form-actions">
                     {reviewTransitions[refund.status] && <button className="seller-button seller-button--primary" type="button" disabled={savingId === refund.id || !draft.status} onClick={() => updateRefund(refund.id)}>{savingId === refund.id ? t('common.saving') : t('sellerRefunds.saveReview')}</button>}
-                    {refund.status === 'APPROVED' && <button className="seller-button seller-button--quiet" type="button" disabled={savingId === refund.id} onClick={() => attemptProcessing(refund)}>{t('sellerRefunds.initiate')}</button>}
+                    {refund.status === 'APPROVED' && refund.orderItem.order.payBy && <button className="seller-button seller-button--quiet" type="button" disabled={savingId === refund.id} onClick={() => sendMoney(refund)}>{t('sellerRefunds.initiate', { amount: money(refund.approvedAmountMinor) })}</button>}
                     <a className="seller-button seller-button--quiet" href={`/support?ticket=${refund.supportTicket.id}`}>{t('support.openConversation')}</a>
                   </div>
                 </article>

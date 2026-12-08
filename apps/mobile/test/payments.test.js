@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { awaitingPayment, minutesLeft, watchPayment } = require('@shopwithme/shared');
+const { awaitingPayment, itemRefund, minutesLeft, watchPayment } = require('@shopwithme/shared');
 const { refundableItems } = require('../src/services/orderSupport');
 
 const payBy = '2026-12-11T10:30:00.000Z';
@@ -24,6 +24,15 @@ test('an order waiting for payment has nothing to refund', () => {
   const items = [{ id: 'a', status: 'PENDING', quantity: 1 }];
   assert.deepEqual(refundableItems([{ ...waiting, items }], []), []);
   assert.equal(refundableItems([{ ...waiting, payBy: null, items }], []).length, 1);
+});
+
+test('an item shows its refund as done only when all of its money was sent', () => {
+  const refunds = (...statuses) => itemRefund({ refundTransactions: statuses.map((status) => ({ status, amountMinor: 150 })) });
+  assert.equal(itemRefund({}), null, 'a seller\'s item');
+  assert.equal(refunds(), null);
+  for (const status of ['PENDING', 'SENDING', 'FAILED']) assert.deepEqual(refunds(status), { done: false, amount: '1.50' });
+  for (const status of ['CONFIRMED', 'MANUAL']) assert.deepEqual(refunds(status), { done: true, amount: '1.50' });
+  assert.deepEqual(refunds('CONFIRMED', 'PENDING'), { done: false, amount: '3.00' });
 });
 
 // Answers are given one by one: a status, or an error to throw.

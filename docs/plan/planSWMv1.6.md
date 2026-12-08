@@ -534,7 +534,7 @@ Each phase leaves the app working:
   3. Send. `DONE` → `CONFIRMED`, `BUSY` → `PENDING`, `REFUSED` → `FAILED` with the reason, no answer → stays `SENDING`.
 - `resolveSending(id)`, by the timer once `sentAt` is 2 minutes old: the provider's total includes it → `CONFIRMED`. The total is unchanged → `PENDING`. Anything else → `FAILED`.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - Cancelling a paid or shipped item creates one refund for the full line, in the same transaction as the status and stock.
   - Approving a money request creates one refund for the approved amount, and the request shows Refund processing, then Refunded only after `CONFIRMED`. Replacement and repair create none.
   - The seller's existing "process" button sends one for an approved replacement or repair, at most once.
@@ -542,10 +542,10 @@ Each phase leaves the app working:
   - Every result above, a lost answer with and without the refund done, two refunds for one payment, and a crash between steps 2 and 3.
   - A refund more than 30 days after payment goes straight to `FAILED` without being sent.
   - The buyer is told when the money is sent back, once.
-- [ ] **Step 2:** Run the tests. They fail.
-- [ ] **Step 3: Implement,** and remove the temporary refusal from Task 3. The refund is sent after the transaction, and the reply doesn't wait for it.
-- [ ] **Step 4: Screens:** the buyer sees "Refund on its way" or "Refunded" on the item. Replace the seller page's "payments are not connected" warning.
-- [ ] **Step 5:** Tests pass, and a browser check of cancel and approve. **Commit:** `feat: refunds send the money back`
+- [x] **Step 2:** Run the tests. They fail.
+- [x] **Step 3: Implement,** and remove the temporary refusal from Task 3. The refund is sent after the transaction, and the reply doesn't wait for it.
+- [x] **Step 4: Screens:** the buyer sees "Refund on its way" or "Refunded" on the item. Replace the seller page's "payments are not connected" warning.
+- [x] **Step 5:** Tests pass, and a browser check of cancel and approve. **Commit:** `feat: refunds send the money back`
 
 ## Phase 4: Seller earnings and the owner's page
 

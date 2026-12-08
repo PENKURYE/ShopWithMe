@@ -743,6 +743,16 @@ async function ord() {
   });
 }
 
+// Refunds are sent after the reply, so wait until none is unfinished.
+async function refunded(where) {
+  for (let i = 0; i < 50; i += 1) {
+    const rows = await db.refundTransaction.findMany({ where });
+    if (rows.length && rows.every((row) => row.status === 'CONFIRMED')) return rows;
+    await new Promise((resolve) => { setTimeout(resolve, 100); });
+  }
+  return [];
+}
+
 async function ref() {
   const s = await seller(); const b = await user();
   const p = await product(s, { price: 600 });
@@ -800,10 +810,16 @@ async function ref() {
     const after = await reload(it.id);
     return check(r.status === 200 && after.refundReservedQuantity === 1, `${r.status}, reserved qty=${after.refundReservedQuantity}`);
   });
-  await row('REF-09', 'Process approved refund (no provider)', '503, no transaction', async () => {
-    const r = await api('POST', `/refunds/seller/${refundId}/process`, { token: s.token });
-    const tx = await db.refundTransaction.count({ where: { refundRequestId: refundId } });
-    return check(r.status === 503 && tx === 0, `${r.status}, transactions=${tx}`);
+  await row('REF-09', 'Approved repair, then the seller sends money twice at once', 'no money on approval, then one refund', async () => {
+    const it = await fresh();
+    const rq = await api('POST', '/refunds', { token: b.token, body: refundBody(it.id, { requestedResolution: 'REPAIR' }) });
+    const id = rq.data.refund?.id;
+    const approved = await api('PATCH', `/refunds/seller/${id}`, { token: s.token, body: { status: 'APPROVED' } });
+    const before = await db.refundTransaction.count({ where: { refundRequestId: id } });
+    const codes = (await Promise.all([1, 2].map(() => api('POST', `/refunds/seller/${id}/process`, { token: s.token })))).map((r) => r.status).sort();
+    const done = await refunded({ refundRequestId: id });
+    const request = await db.refundRequest.findUnique({ where: { id } });
+    return check(approved.data.refund?.status === 'APPROVED' && before === 0 && codes.join() === '200,409' && done.length === 1 && request.status === 'REFUNDED', `approval sent ${before}; process twice: ${codes}; refunds=${done.length}, request ${request.status}`);
   });
   await row('REF-10', 'Seller sets REFUNDED manually', '400', async () => {
     const it = await fresh();
@@ -811,7 +827,12 @@ async function ref() {
     const r = await api('PATCH', `/refunds/seller/${rq.data.refund?.id}`, { token: s.token, body: { status: 'REFUNDED' } });
     return check(r.status === 400, short(r));
   });
-  await row('REF-11', 'Consumed reservation cannot refund again', 'blocked', async () => ['NA', 'needs a payment provider; processing returns 503 so nothing is ever consumed']);
+  await row('REF-11', 'Consumed reservation cannot refund again', 'blocked', async () => {
+    const done = await refunded({ refundRequestId: refundId });
+    const again = await api('POST', `/refunds/seller/${refundId}/process`, { token: s.token });
+    const more = await api('POST', '/refunds', { token: b.token, body: refundBody(item.id) });
+    return check(done[0]?.amountMinor === 80000 && again.status === 409 && more.status === 409, `sent ${done[0]?.amountMinor} cents; process again ${again.status}; new request ${more.status}`);
+  });
   await row('REF-12', 'Buyer approves own refund', '403', async () => {
     const it = await fresh();
     const rq = await api('POST', '/refunds', { token: b.token, body: refundBody(it.id) });
