@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement the build tasks one by one. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Design approved by the owner on 2026-12-08, including the six choices at the end of the design. Being built on `v1.4.1-account-basics`.
+**Status:** Design approved by the owner on 2026-12-08, including the six choices at the end of the design. Merge into `master` approved by the owner on 2026-12-09.
 
 **Goal:** People can recover, protect and correct their own account, on web and mobile.
 
@@ -525,4 +525,4 @@ model PasswordReset {
 - [x] **Step 4: Final check.** All three test suites and the web build pass. Search the test backend's log for `passwordHash` and for any code outside a printed email.
 - [x] **Step 5: Commit:** `docs: v1.4.1 account basics and scenario results`
 - [x] **Step 6: One separate reviewer** checks the whole branch. Fix what matters, each with a failing test first.
-- [ ] **Step 7: Ask the owner** to try it and approve the merge into `master`.
+- [x] **Step 7: Ask the owner** to try it and approve the merge into `master`.
