@@ -1,0 +1,13 @@
+const router = require('express').Router();
+const { getPayments, createPayout, getSellerKhqr, retryRefund, finishRefundByHand } = require('../controllers/adminController');
+const { requireAuth, requireAdmin } = require('../middleware/auth');
+const asyncHandler = require('../middleware/asyncHandler');
+
+router.use(requireAuth, requireAdmin);
+router.get('/payments', asyncHandler(getPayments));
+router.post('/payouts', asyncHandler(createPayout));
+router.get('/sellers/:id/khqr', asyncHandler(getSellerKhqr));
+router.post('/refunds/:id/retry', asyncHandler(retryRefund));
+router.post('/refunds/:id/done', asyncHandler(finishRefundByHand));
+
+module.exports = router;

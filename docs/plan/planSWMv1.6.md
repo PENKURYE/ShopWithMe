@@ -574,11 +574,11 @@ Each phase leaves the app working:
 - `GET /api/admin/payments` → `{ toPay, attention }`, and the KHQR, retry and done routes from the design
 - `npm run make-admin -- someone@example.com` in `backend`
 
-- [ ] **Step 1: Write the failing tests.** Earnings with 0% and 5% commission, a part refund, a cancelled item, a refund after payout, a negative total, an old order (nothing) and 6 days 23 hours after delivery. The same payout twice saves once. Buyers, sellers and logged-out visitors get 401 or 403 from every admin route, and `isAdmin` can't be set through sign-up, profile or store routes. Retry works only for `FAILED`. Done needs a reference, works only for `FAILED`, and marks the request Refunded. Admin actions are in the audit log.
-- [ ] **Step 2:** Run the tests. They fail.
-- [ ] **Step 3: Implement.** `requireAdmin` reads the database on each request.
-- [ ] **Step 4: Screens.** The owner's page shows the KHQR large enough to scan, the account name, when it changed (highlighted if under 7 days ago), the amount and Record payout. Payments with a wrong amount are listed for the owner to solve with ABA.
-- [ ] **Step 5:** Tests pass, and a browser check in both languages, dark mode and phone width. **Commit:** `feat: seller earnings and the owner's payments page`
+- [x] **Step 1: Write the failing tests.** Earnings with 0% and 5% commission, a part refund, a cancelled item, a refund after payout, a negative total, an old order (nothing) and 6 days 23 hours after delivery. The same payout twice saves once. Buyers, sellers and logged-out visitors get 401 or 403 from every admin route, and `isAdmin` can't be set through sign-up, profile or store routes. Retry works only for `FAILED`. Done needs a reference, works only for `FAILED`, and marks the request Refunded. Admin actions are in the audit log.
+- [x] **Step 2:** Run the tests. They fail.
+- [x] **Step 3: Implement.** `requireAdmin` reads the database on each request.
+- [x] **Step 4: Screens.** The owner's page shows the KHQR large enough to scan, the account name, when it changed (highlighted if under 7 days ago), the amount and Record payout. Payments with a wrong amount are listed for the owner to solve with ABA.
+- [x] **Step 5:** Tests pass, and a browser check in both languages, dark mode and phone width. **Commit:** `feat: seller earnings and the owner's payments page`
 
 ## Phase 5: PayWay
 

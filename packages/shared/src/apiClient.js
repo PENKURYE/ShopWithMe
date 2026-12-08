@@ -64,6 +64,7 @@ function createApiClient({ baseURL, getToken }) {
     becomeSeller: (data) => instance.post('/sellers/become', data),
     getMyStore: () => instance.get('/sellers/me'),
     updateStore: (data) => instance.put('/sellers/me', data),
+    sellerEarnings: () => instance.get('/sellers/earnings'),
     payoutDetails: () => instance.get('/sellers/payout-details'),
     savePayoutDetails: (formData) => instance.put('/sellers/payout-details', formData),
     payoutKhqr: () => instance.get('/sellers/payout-details/khqr', { responseType: 'blob' }),
@@ -123,6 +124,13 @@ function createApiClient({ baseURL, getToken }) {
     sellerRefunds: () => instance.get('/refunds/seller'),
     updateSellerRefund: (id, data) => instance.patch(`/refunds/seller/${id}`, data),
     processSellerRefund: (id) => instance.post(`/refunds/seller/${id}/process`),
+
+    // The shop owner
+    adminPayments: () => instance.get('/admin/payments'),
+    adminKhqr: (sellerId) => instance.get(`/admin/sellers/${sellerId}/khqr`, { responseType: 'blob' }),
+    recordPayout: (data) => instance.post('/admin/payouts', data),
+    retryRefund: (id) => instance.post(`/admin/refunds/${id}/retry`),
+    finishRefund: (id, reference) => instance.post(`/admin/refunds/${id}/done`, { reference }),
 
     // Support and notifications
     mySupportTickets: () => instance.get('/support/mine'),

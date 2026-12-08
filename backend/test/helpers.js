@@ -43,7 +43,7 @@ async function call(handler, req) {
 const RELATIONS = {
   user: { sellerProfile: ['sellerProfile', 'userId', 'one'], payoutDetails: ['payoutDetails', 'sellerId', 'one'] },
   order: { items: ['orderItem', 'orderId', 'many'], payments: ['payment', 'orderId', 'many'], address: ['address', 'addressId'], buyer: ['user', 'buyerId'] },
-  orderItem: { order: ['order', 'orderId'], product: ['product', 'productId'], refundTransactions: ['refundTransaction', 'orderItemId', 'many'] },
+  orderItem: { order: ['order', 'orderId'], product: ['product', 'productId'], seller: ['user', 'sellerId'], refundTransactions: ['refundTransaction', 'orderItemId', 'many'], payoutItems: ['payoutItem', 'orderItemId', 'many'] },
   cartItem: { product: ['product', 'productId'] },
   warrantyEntitlement: { orderItem: ['orderItem', 'orderItemId'], product: ['product', 'productId'] },
   payment: { order: ['order', 'orderId'], refunds: ['refundTransaction', 'paymentId', 'many'] },
@@ -64,7 +64,7 @@ const UNIQUE = { payment: ['code', 'tranId'], refundTransaction: ['idempotencyKe
 function fakeDb(seed = {}) {
   const store = {
     user: [], address: [], order: [], orderItem: [], product: [], cartItem: [], notification: [], auditEvent: [],
-    payment: [], refundTransaction: [], refundRequest: [], warrantyEntitlement: [], sellerProfile: [], payoutDetails: [], ...seed,
+    payment: [], refundTransaction: [], refundRequest: [], warrantyEntitlement: [], sellerProfile: [], payoutDetails: [], payout: [], payoutItem: [], ...seed,
   };
   for (const [name, rows] of Object.entries(store)) store[name] = rows.map((row) => ({ ...DEFAULTS[name], ...row }));
   const queries = [];
@@ -77,6 +77,7 @@ function fakeDb(seed = {}) {
   const compare = {
     in: (a, b) => b.includes(a),
     not: (a, b) => (b && typeof b === 'object' && !(b instanceof Date) ? !test(a, b) : a !== b),
+    equals: (a, b) => a === b,
     gte: (a, b) => a !== null && a >= b,
     gt: (a, b) => a !== null && a > b,
     lte: (a, b) => a !== null && a <= b,
@@ -106,7 +107,7 @@ function fakeDb(seed = {}) {
     return value === null || typeof value !== 'object' ? current === value : test(current, value);
   });
   const attach = (name, row, args = {}) => {
-    const result = { ...row };
+    const result = args.select ? Object.fromEntries(Object.keys(args.select).filter((key) => args.select[key] && key in row).map((key) => [key, row[key]])) : { ...row };
     for (const [key, wanted] of Object.entries({ ...args.include, ...args.select })) {
       if (!wanted) continue;
       if (name === 'orderItem' && key === 'refundRequests') {
@@ -148,6 +149,7 @@ function fakeDb(seed = {}) {
     findUnique: one(name),
     count: async ({ where } = {}) => store[name].filter((row) => matches(name, row, where)).length,
     create: async ({ data, ...args }) => attach(name, insert(name, data), args),
+    createMany: async ({ data }) => { data.forEach((row) => insert(name, row)); },
     update: async ({ where, data, ...args }) => {
       const row = store[name].find((r) => matches(name, r, where));
       write(row, data);

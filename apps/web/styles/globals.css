@@ -6321,3 +6321,68 @@ html:lang(km) .product-featured-pill {
   border-radius: 12px;
   background: #fff;
 }
+
+.payout-khqr--scan {
+  width: min(320px, 100%);
+  align-self: flex-start;
+}
+
+.admin-page .commerce-panel {
+  margin-bottom: 16px;
+}
+
+.admin-hint {
+  color: var(--text-828ba2);
+  font-size: 11px;
+}
+
+.admin-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  justify-content: space-between;
+  padding: 18px 0;
+  border-top: 1px solid var(--border-475782-a12);
+}
+
+.admin-card-copy {
+  flex: 1 1 260px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.admin-card-copy p {
+  margin: 6px 0;
+}
+
+.admin-amount {
+  color: var(--text-1b2646);
+  font-size: 24px;
+  font-weight: 750;
+}
+
+.admin-reference {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.admin-reference .seller-field {
+  flex: 1 1 180px;
+}
+
+.earnings-panel {
+  margin-bottom: 14px;
+}
+
+.earnings-payouts {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 12px;
+}

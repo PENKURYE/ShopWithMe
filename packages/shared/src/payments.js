@@ -8,6 +8,9 @@ const awaitingPayment = (order) => Boolean(order.payBy) && !order.paidAt && orde
 
 const minutesLeft = (order, now = Date.now()) => Math.max(0, Math.ceil((new Date(order.payBy) - now) / 60_000));
 
+// Whole cents as dollars. What a seller is owed can be below zero after a refund.
+const signedMoney = (minor) => `${minor < 0 ? '-' : ''}$${(Math.abs(minor) / 100).toFixed(2)}`;
+
 // The money going back for an item, or null. A refund the company refused is still owed: the shop owner sends it.
 function itemRefund({ refundTransactions = [] }) {
   if (!refundTransactions.length) return null;
@@ -43,4 +46,4 @@ function watchPayment(api, orderId, onChange) {
   };
 }
 
-module.exports = { PAYMENT_METHODS, awaitingPayment, itemRefund, minutesLeft, watchPayment };
+module.exports = { PAYMENT_METHODS, awaitingPayment, itemRefund, minutesLeft, signedMoney, watchPayment };

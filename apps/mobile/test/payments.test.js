@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { awaitingPayment, itemRefund, minutesLeft, watchPayment } = require('@shopwithme/shared');
+const { awaitingPayment, itemRefund, minutesLeft, signedMoney, watchPayment } = require('@shopwithme/shared');
 const { refundableItems } = require('../src/services/orderSupport');
 
 const payBy = '2026-12-11T10:30:00.000Z';
@@ -11,6 +11,10 @@ test('only a new unpaid order waits for payment', () => {
   assert.equal(awaitingPayment({ ...waiting, payBy: null }), false, 'from before v1.6');
   assert.equal(awaitingPayment({ ...waiting, status: 'PAID', paidAt: payBy }), false);
   assert.equal(awaitingPayment({ ...waiting, status: 'CANCELLED' }), false);
+});
+
+test('money below zero shows its sign before the dollar', () => {
+  assert.deepEqual([0, 5, 1010, -1010].map(signedMoney), ['$0.00', '$0.05', '$10.10', '-$10.10']);
 });
 
 test('minutes left are rounded up and never negative', () => {

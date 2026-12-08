@@ -12,7 +12,8 @@
     "prisma:generate:sqlite": "prisma generate --schema prisma/sqlite/schema.prisma",
     "migrate:sqlite-to-postgres": "node prisma/migrate-sqlite-to-postgres.js",
     "prisma:studio": "prisma studio",
-    "seed": "node prisma/seed.js"
+    "seed": "node prisma/seed.js",
+    "make-admin": "node scripts/make-admin.js"
   },
   "dependencies": {
     "@prisma/client": "^5.19.1",

@@ -45,4 +45,11 @@ function requireSeller(req, res, next) {
   }).catch(next);
 }
 
-module.exports = { requireAuth, requireSeller };
+// The owner. Read from the database each time, so taking the right away works at once.
+function requireAdmin(req, res, next) {
+  prisma.user.findUnique({ where: { id: req.user.id }, select: { isAdmin: true } })
+    .then((user) => (user?.isAdmin ? next() : res.status(403).json({ error: 'Only the shop owner can do this' })))
+    .catch(next);
+}
+
+module.exports = { requireAuth, requireSeller, requireAdmin };

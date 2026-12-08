@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const prisma = require('../config/prisma');
 const { comparePassword } = require('../utils/auth');
 const { audit, notify } = require('../utils/moduleEvents');
+const { sellerEarnings } = require('../payments/earnings');
 const { emailAvailable, sendEmail, sendInBackground } = require('../utils/mailer');
 const { privateUploadDirectory } = require('../middleware/upload');
 const { matchesImageSignature } = require('./sellerController');
@@ -14,7 +15,7 @@ const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'web
 const fileOf = (key) => path.join(privateUploadDirectory, key);
 const removeFile = (key) => fs.promises.unlink(fileOf(key)).catch((error) => console.error('Could not remove a KHQR picture:', error.message));
 
-const present = (details) => details && {
+const presentDetails = (details) => details && {
   method: details.method,
   accountName: details.accountName,
   bankName: details.bankName ?? null,
@@ -39,7 +40,7 @@ function parseDetails(body) {
 }
 
 async function getPayoutDetails(req, res) {
-  res.json({ details: present(await prisma.payoutDetails.findUnique({ where: { sellerId: req.user.id } })) });
+  res.json({ details: presentDetails(await prisma.payoutDetails.findUnique({ where: { sellerId: req.user.id } })) });
 }
 
 // Needs the password, so someone at a seller's open account can't send the payouts to themselves.
@@ -95,7 +96,7 @@ If this wasn't you, change your password now, then check your payout details on 
 ប្រសិនបើមិនមែនជាអ្នក សូមប្ដូរពាក្យសម្ងាត់ឥឡូវនេះ រួចពិនិត្យព័ត៌មានទទួលប្រាក់នៅទំព័រចំណូល។`,
     }));
   }
-  return res.json({ details: present(saved) });
+  return res.json({ details: presentDetails(saved) });
 }
 
 async function sendKhqr(res, sellerId) {
@@ -109,4 +110,12 @@ async function sendKhqr(res, sellerId) {
 
 const getKhqr = (req, res) => sendKhqr(res, req.user.id);
 
-module.exports = { getPayoutDetails, savePayoutDetails, getKhqr, sendKhqr };
+async function getEarnings(req, res) {
+  const earnings = await sellerEarnings(prisma, req.user.id);
+  const payouts = await prisma.payout.findMany({
+    where: { sellerId: req.user.id }, select: { id: true, amountMinor: true, reference: true, createdAt: true }, orderBy: { createdAt: 'desc' },
+  });
+  res.json({ ...earnings, payouts });
+}
+
+module.exports = { getPayoutDetails, savePayoutDetails, getKhqr, getEarnings, presentDetails, sendKhqr };
