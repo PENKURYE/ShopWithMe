@@ -1,0 +1,193 @@
+// Shared by the tests that run src code against an in-memory stand-in for Prisma.
+const path = require('node:path');
+
+const source = path.resolve(__dirname, '../src') + path.sep;
+const prismaPath = path.join(source, 'config', 'prisma.js');
+
+// Loads a src module, and everything it uses, with Prisma replaced by `db`.
+function load(t, targetFile, db) {
+  const ours = () => Object.keys(require.cache).filter((file) => file.startsWith(source));
+  const saved = ours().map((file) => [file, require.cache[file]]);
+  ours().forEach((file) => delete require.cache[file]);
+  require.cache[prismaPath] = { id: prismaPath, filename: prismaPath, loaded: true, exports: db };
+  t.after(() => {
+    ours().forEach((file) => delete require.cache[file]);
+    saved.forEach(([file, original]) => { require.cache[file] = original; });
+  });
+  return require(path.join(source, targetFile));
+}
+
+// Runs a handler; thrown { status } errors become responses, as in app.js.
+async function call(handler, req) {
+  const res = {
+    statusCode: 200,
+    headers: {},
+    status(code) { this.statusCode = code; return this; },
+    set(name, value) { this.headers[name.toLowerCase()] = value; return this; },
+    type() { return this; },
+    json(body) { this.body = body; return this; },
+    send(body) { this.body = body; return this; },
+  };
+  try {
+    await handler({ params: {}, body: {}, protocol: 'http', get: () => 'api.test', ...req }, res);
+  } catch (error) {
+    if (!error.status) throw error;
+    res.status(error.status).json({ error: error.message });
+  }
+  return res;
+}
+
+// [table, column here] for one related row, [table, column there, 'many'] for several.
+const RELATIONS = {
+  order: { items: ['orderItem', 'orderId', 'many'], payments: ['payment', 'orderId', 'many'], address: ['address', 'addressId'] },
+  orderItem: { order: ['order', 'orderId'], product: ['product', 'productId'], refundTransactions: ['refundTransaction', 'orderItemId', 'many'] },
+  cartItem: { product: ['product', 'productId'] },
+  payment: { order: ['order', 'orderId'], refunds: ['refundTransaction', 'paymentId', 'many'] },
+  refundTransaction: { payment: ['payment', 'paymentId'], orderItem: ['orderItem', 'orderItemId'], refundRequest: ['refundRequest', 'refundRequestId'] },
+  refundRequest: { orderItem: ['orderItem', 'orderItemId'], transactions: ['refundTransaction', 'refundRequestId', 'many'] },
+};
+const DEFAULTS = {
+  order: { status: 'PENDING', payBy: null, paidAt: null },
+  orderItem: { status: 'PENDING', refundReservedQuantity: 0, refundReservedAmountMinor: 0, commissionBps: 0, deliveredAt: null },
+  payment: { status: 'OPEN', currency: 'USD', openedAt: null, checkedAt: null, paidAt: null, approvalCode: null },
+  refundTransaction: { status: 'PENDING', sentAt: null, confirmedAt: null, failureReason: null, refundRequestId: null, orderItemId: null },
+};
+const UNIQUE = { payment: ['code', 'tranId'], refundTransaction: ['idempotencyKey'] };
+
+// In-memory stand-in for the Prisma calls the order and payment code makes. Related rows are attached only when asked
+// for, as in Prisma. Transactions run one after another, and a failed one is rolled back.
+function fakeDb(seed = {}) {
+  const store = {
+    user: [], address: [], order: [], orderItem: [], product: [], cartItem: [], notification: [], auditEvent: [],
+    payment: [], refundTransaction: [], refundRequest: [], warrantyEntitlement: [], ...seed,
+  };
+  for (const [name, rows] of Object.entries(store)) store[name] = rows.map((row) => ({ ...DEFAULTS[name], ...row }));
+  const queries = [];
+  let seq = 0;
+  const related = (name, row, key) => {
+    const [other, column, many] = RELATIONS[name][key];
+    return many ? store[other].filter((r) => r[column] === row.id) : store[other].find((r) => r.id === row[column]) || null;
+  };
+  const compare = {
+    in: (a, b) => b.includes(a),
+    not: (a, b) => (b && typeof b === 'object' && !(b instanceof Date) ? !test(a, b) : a !== b),
+    gte: (a, b) => a !== null && a >= b,
+    gt: (a, b) => a !== null && a > b,
+    lte: (a, b) => a !== null && a <= b,
+    lt: (a, b) => a !== null && a < b,
+  };
+  const test = (value, filter) => Object.entries(filter).every(([op, wanted]) => {
+    if (!compare[op]) throw new Error(`fakeDb: unsupported filter ${op}`);
+    return compare[op](value, wanted);
+  });
+  const matches = (name, row, where = {}) => Object.entries(where).every(([key, value]) => {
+    if (value === undefined) return true;
+    if (key === 'OR') return value.some((part) => matches(name, row, part));
+    if (key === 'AND') return [value].flat().every((part) => matches(name, row, part));
+    if (RELATIONS[name]?.[key]) {
+      const [other, , many] = RELATIONS[name][key];
+      const found = related(name, row, key);
+      if (!many) return Boolean(found) && matches(other, found, value);
+      return Object.entries(value).every(([op, part]) => {
+        const some = found.some((r) => matches(other, r, part));
+        if (op === 'some') return some;
+        if (op === 'none') return !some;
+        throw new Error(`fakeDb: unsupported filter ${key}.${op}`);
+      });
+    }
+    const current = row[key] ?? null;
+    return value === null || typeof value !== 'object' ? current === value : test(current, value);
+  });
+  const attach = (name, row, args = {}) => {
+    const result = { ...row };
+    for (const [key, wanted] of Object.entries({ ...args.include, ...args.select })) {
+      if (!wanted) continue;
+      if (name === 'orderItem' && key === 'refundRequests') {
+        result.refundRequests = (row.refundRequests || []).filter((refund) => matches('', refund, wanted.where));
+      } else if (RELATIONS[name]?.[key]) {
+        const [other, , many] = RELATIONS[name][key];
+        const found = related(name, row, key);
+        const nested = wanted === true ? {} : wanted;
+        result[key] = many
+          ? found.filter((r) => matches(other, r, nested.where)).map((r) => attach(other, r, nested))
+          : found && attach(other, found, nested);
+      }
+    }
+    return result;
+  };
+  const write = (row, data) => Object.entries(data).forEach(([key, value]) => {
+    if (value === undefined) return;
+    row[key] = value && typeof value === 'object' && 'increment' in value ? row[key] + value.increment
+      : value && typeof value === 'object' && 'decrement' in value ? row[key] - value.decrement : value;
+  });
+  const insert = (name, data) => {
+    for (const key of UNIQUE[name] || []) {
+      if (store[name].some((row) => row[key] === data[key])) throw Object.assign(new Error(`Unique: ${key}`), { code: 'P2002' });
+    }
+    const row = { id: `${name}-${++seq}`, createdAt: new Date(), ...DEFAULTS[name], ...data };
+    store[name].push(row);
+    return row;
+  };
+  const one = (name) => async ({ where, ...args }) => {
+    const row = store[name].find((r) => matches(name, r, where));
+    return row ? attach(name, row, args) : null;
+  };
+  const table = (name) => ({
+    findMany: async (args = {}) => {
+      queries.push({ name, args });
+      return store[name].filter((row) => matches(name, row, args.where)).map((row) => attach(name, row, args));
+    },
+    findFirst: one(name),
+    findUnique: one(name),
+    count: async ({ where } = {}) => store[name].filter((row) => matches(name, row, where)).length,
+    create: async ({ data, ...args }) => attach(name, insert(name, data), args),
+    update: async ({ where, data, ...args }) => {
+      const row = store[name].find((r) => matches(name, r, where));
+      write(row, data);
+      return attach(name, row, args);
+    },
+    updateMany: async ({ where, data }) => {
+      const rows = store[name].filter((r) => matches(name, r, where));
+      rows.forEach((row) => write(row, data));
+      return { count: rows.length };
+    },
+    deleteMany: async ({ where }) => { store[name] = store[name].filter((row) => !matches(name, row, where)); },
+  });
+  const db = { store, queries, transactions: 0 };
+  for (const name of Object.keys(store)) db[name] = table(name);
+  db.order.create = async ({ data: { items, ...data } }) => {
+    const order = insert('order', data);
+    return { ...order, items: items.create.map((item) => ({ ...insert('orderItem', { orderId: order.id, ...item }) })) };
+  };
+  db.$queryRaw = async () => [];
+  let last = Promise.resolve();
+  db.$transaction = (callback) => {
+    const run = last.then(async () => {
+      db.transactions += 1;
+      const before = structuredClone(store);
+      try {
+        return await callback(db);
+      } catch (error) {
+        Object.assign(store, before);
+        throw error;
+      }
+    });
+    last = run.catch(() => {});
+    return run;
+  };
+  return db;
+}
+
+const product = (id, sellerId, extra = {}) => ({
+  id, sellerId, title: id, price: '10.00', status: 'PUBLISHED', isActive: true, trackInventory: true, stock: 10, warrantyPolicy: null, ...extra,
+});
+
+function setEnv(t, values) {
+  for (const [key, value] of Object.entries(values)) {
+    const before = process.env[key];
+    if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    t.after(() => { if (before === undefined) delete process.env[key]; else process.env[key] = before; });
+  }
+}
+
+module.exports = { load, call, fakeDb, product, setEnv };

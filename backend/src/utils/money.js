@@ -24,4 +24,11 @@ const toMinor = (value) => parseAmountMinor(value);
 // bps is hundredths of a percent, so 5% is 500. Rounds half up.
 const commissionMinor = (amountMinor, bps) => Math.floor((amountMinor * bps + 5000) / 10000);
 
-module.exports = { parseAmountMinor, toMinor, commissionMinor };
+// The shop's share from COMMISSION_PERCENT, such as "5" or "2.5".
+function commissionBps() {
+  const bps = toMinor(process.env.COMMISSION_PERCENT || '0');
+  if (bps === null || bps > 10000) throw new Error('COMMISSION_PERCENT must be between 0 and 100, with at most 2 decimals');
+  return bps;
+}
+
+module.exports = { parseAmountMinor, toMinor, commissionMinor, commissionBps };

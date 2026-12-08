@@ -452,7 +452,7 @@ Each phase leaves the app working:
 | `DECLINED`, `CLOSED`, `NOT_FOUND` | Payment `CLOSED` only after we closed it, or it was declined | The same |
 | No answer | Nothing. The timer tries again. | Nothing |
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - Checkout without `PAYMENTS` returns 503 and changes nothing. A wrong method returns 400.
   - Checkout takes stock, empties the cart and saves `payBy` 30 minutes ahead, but alerts no seller. The total is the exact sum in cents, and a total above the limit is refused.
   - A fourth unpaid order returns 409. Two checkouts at once from one cart make one order.
@@ -463,11 +463,11 @@ Each phase leaves the app working:
   - Expiry: closes, then checks, then returns stock once. An unreachable provider changes nothing. If it was paid, the order is Paid.
   - Cancelling an unpaid order never alerts a seller.
   - The payment page works only for an `OPEN` payment before `payBy`, escapes every value, and its security header allows only its own script and the provider's address.
-- [ ] **Step 2:** Run the tests. The new ones fail.
-- [ ] **Step 3: Checkout.** Lock the buyer's `User` row, and read the cart inside the transaction. Warranty records are still created here, so they keep the seller's terms from that moment.
-- [ ] **Step 4: Settle and close.** `GET /payment` asks the provider at most once every 3 seconds per payment. `code` is 32 random bytes, and `tranId` is 20 random hex characters.
-- [ ] **Step 5: Timer,** every minute from `server.js`, not from `app.js`. It settles open payments, closes orders past `payBy`, and checks each closed payment that was opened once more an hour after `payBy`, in case its form was sent late. One failure doesn't stop the rest.
-- [ ] **Step 6:** Tests pass. **Commit:** `feat(api): orders are paid before sellers see them`
+- [x] **Step 2:** Run the tests. The new ones fail.
+- [x] **Step 3: Checkout.** Lock the buyer's `User` row, and read the cart inside the transaction. Warranty records are still created here, so they keep the seller's terms from that moment.
+- [x] **Step 4: Settle and close.** `GET /payment` asks the provider at most once every 3 seconds per payment. `code` is 32 random bytes, and `tranId` is 20 random hex characters.
+- [x] **Step 5: Timer,** every minute from `server.js`, not from `app.js`. It settles open payments, closes orders past `payBy`, and checks each closed payment that was opened once more an hour after `payBy`, in case its form was sent late. One failure doesn't stop the rest.
+- [x] **Step 6:** Tests pass. **Commit:** `feat(api): orders are paid before sellers see them`
 
 ### Task 3: Order rules and who sees an unpaid order
 

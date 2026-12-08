@@ -21,6 +21,7 @@ module.exports = {
     limit(100, { skipSuccessfulRequests: true }),
   ],
   changePasswordLimit: limit(10, { skipSuccessfulRequests: true, keyGenerator: (req) => req.user.id }),
+  payLimit: limit(30, { keyGenerator: (req) => req.user.id }),
   forgotPasswordLimit: limit(30),
   resetPasswordLimit: limit(30),
   // SIGNUP_LIMIT exists for the scenario runner, which creates many accounts.

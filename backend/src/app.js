@@ -13,11 +13,14 @@ const warrantyRoutes = require('./routes/warrantyRoutes');
 const refundRoutes = require('./routes/refundRoutes');
 const supportRoutes = require('./routes/supportRoutes');
 const addressRoutes = require('./routes/addressRoutes');
+const paymentRoutes = require('./routes/paymentRoutes');
 
 const app = express();
 
 app.use(helmet());
 app.use(cors({ origin: process.env.CLIENT_URL || '*' }));
+// The code in a payment page's address is a secret, so the log leaves it out.
+morgan.token('url', (req) => req.originalUrl.replace(/[0-9a-f]{64}/gi, '[code]'));
 app.use(morgan('dev'));
 app.use(express.json());
 app.use('/uploads', (req, res, next) => {
@@ -36,6 +39,7 @@ app.use('/api/warranties', warrantyRoutes);
 app.use('/api/refunds', refundRoutes);
 app.use('/api/support', supportRoutes);
 app.use('/api/addresses', addressRoutes);
+app.use('/api/payments', paymentRoutes);
 
 // 404 handler
 app.use((req, res) => res.status(404).json({ error: 'Route not found' }));

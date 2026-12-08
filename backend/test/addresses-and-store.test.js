@@ -1,3 +1,4 @@
+process.env.PAYMENTS = 'test'; // checkout needs a payment company
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
@@ -155,8 +156,8 @@ test('archiving hides the address from the list and checkout rejects it like a m
   const list = await call(c.orders.myAddresses, asBuyer('buyer-a'));
   assert.deepEqual(list.body.addresses.map((a) => a.id), [keep.body.address.id]);
 
-  const archivedCheckout = await call(c.orders.checkout, asBuyer('buyer-a', { body: { addressId: gone.body.address.id } }));
-  const missingCheckout = await call(c.orders.checkout, asBuyer('buyer-a', { body: { addressId: 'no-such-address' } }));
+  const archivedCheckout = await call(c.orders.checkout, asBuyer('buyer-a', { body: { method: 'KHQR', addressId: gone.body.address.id } }));
+  const missingCheckout = await call(c.orders.checkout, asBuyer('buyer-a', { body: { method: 'KHQR', addressId: 'no-such-address' } }));
   assert.equal(archivedCheckout.statusCode, 404);
   assert.deepEqual(archivedCheckout.body, missingCheckout.body);
 });

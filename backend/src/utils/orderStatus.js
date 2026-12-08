@@ -60,7 +60,7 @@ function deriveOrderStatus(statuses) {
   ));
 }
 
-// The only place order item statuses change. Moves every item matching `where` that may go to `status`,
+// The only place order item statuses change, except that payments/payments.js marks new orders paid and cancels unpaid ones. Moves every item matching `where` that may go to `status`,
 // together with its stock, audit record, parent order status and one alert. Must run inside a transaction.
 async function changeItemStatus(tx, { orderId, where, actor, actorId, status, shipment }) {
   // Lock the order so two changes can't both derive its status from old item statuses. NO KEY: a plain FOR UPDATE
