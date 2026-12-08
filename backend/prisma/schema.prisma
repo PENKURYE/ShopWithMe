@@ -21,6 +21,7 @@ model User {
   phone        String?
   avatarUrl    String?
   isSeller     Boolean  @default(false)
+  isAdmin      Boolean  @default(false) // the owner; set only by a command on the server
   tokenVersion Int      @default(0) // goes up when the password changes, which ends older logins
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -53,6 +54,9 @@ model User {
   staffMemberships             SellerStaffMembership[] @relation("SellerMembershipStaff")
   assignmentsMade              SupportAssignment[]     @relation("AssignmentActor")
   assignmentsReceived          SupportAssignment[]     @relation("AssignmentRecipient")
+  payoutDetails                PayoutDetails?
+  payouts                      Payout[]                @relation("PayoutSeller")
+  payoutsRecorded              Payout[]                @relation("PayoutRecorder")
 }
 
 // At most one reset code per account; see src/utils/passwordReset.js.
@@ -138,59 +142,93 @@ model CartItem {
 }
 
 model Address {
-  id        String  @id @default(uuid())
-  userId    String
-  user      User    @relation(fields: [userId], references: [id], onDelete: Cascade)
-  label     String  @default("Home")
-  line1     String
-  line2     String?
-  city      String
-  state     String?
-  country   String
-  zip       String
+  id         String    @id @default(uuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label      String    @default("Home")
+  line1      String
+  line2      String?
+  city       String
+  state      String?
+  country    String
+  zip        String
   // Required for new addresses; null only on rows saved before v1.4.
-  phone     String?
-  isDefault Boolean @default(false)
+  phone      String?
+  isDefault  Boolean   @default(false)
   // Deleting an address archives it; archived rows stay so past orders keep their address.
   archivedAt DateTime?
-  createdAt  DateTime @default(now())
-  orders    Order[]
+  createdAt  DateTime  @default(now())
+  orders     Order[]
 }
 
 // Use string values: "PENDING", "PAID", "SHIPPED", "DELIVERED", "CANCELLED"
 // Application logic should validate these values
 model Order {
-  id          String   @id @default(uuid())
+  id          String    @id @default(uuid())
   buyerId     String
-  buyer       User     @relation("BuyerOrders", fields: [buyerId], references: [id])
+  buyer       User      @relation("BuyerOrders", fields: [buyerId], references: [id])
   addressId   String
-  address     Address  @relation(fields: [addressId], references: [id])
-  status      String   @default("PENDING") // Changed from Enum to String
+  address     Address   @relation(fields: [addressId], references: [id])
+  status      String    @default("PENDING") // Changed from Enum to String
   totalAmount String
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  payBy       DateTime? // empty on orders from before v1.6, which were never charged and keep the old rules
+  paidAt      DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 
   items          OrderItem[]
   supportTickets SupportTicket[]
+  payments       Payment[]
+
+  @@index([status, payBy])
+}
+
+// One try to pay an order. Amounts are whole cents.
+model Payment {
+  id           String    @id @default(uuid())
+  orderId      String
+  order        Order     @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  code         String    @unique // secret part of the payment page's address
+  tranId       String    @unique // our number at the payment company, at most 20 characters
+  provider     String
+  method       String // CARD, KHQR
+  client       String // web, mobile
+  amountMinor  Int
+  currency     String    @default("USD")
+  status       String    @default("OPEN") // OPEN, PAID, CLOSED, MISMATCH
+  openedAt     DateTime?
+  checkedAt    DateTime?
+  paidAt       DateTime?
+  approvalCode String?
+  createdAt    DateTime  @default(now())
+
+  refunds RefundTransaction[]
+
+  @@index([orderId, status])
+  @@index([status, createdAt])
 }
 
 model OrderItem {
-  id                        String  @id @default(uuid())
+  id                        String    @id @default(uuid())
   orderId                   String
-  order                     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  order                     Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
   productId                 String
-  product                   Product @relation(fields: [productId], references: [id])
+  product                   Product   @relation(fields: [productId], references: [id])
   sellerId                  String
   quantity                  Int
   unitPrice                 String
-  status                    String  @default("PENDING")
-  refundReservedAmountMinor Int     @default(0)
-  refundReservedQuantity    Int     @default(0)
+  status                    String    @default("PENDING")
+  refundReservedAmountMinor Int       @default(0)
+  refundReservedQuantity    Int       @default(0)
   courier                   String?
   trackingNumber            String?
+  commissionBps             Int       @default(0) // hundredths of a percent, saved when the item is paid
+  deliveredAt               DateTime?
 
   warrantyEntitlement WarrantyEntitlement?
   refundRequests      RefundRequest[]
+  refundTransactions  RefundTransaction[]
+  payoutItems         PayoutItem[]
 }
 
 model Review {
@@ -302,22 +340,70 @@ model RefundRequest {
 }
 
 model RefundTransaction {
-  id                String        @id @default(uuid())
-  refundRequestId   String
-  refundRequest     RefundRequest @relation(fields: [refundRequestId], references: [id], onDelete: Cascade)
-  initiatedById     String
-  initiatedBy       User          @relation("RefundTransactionInitiator", fields: [initiatedById], references: [id], onDelete: Restrict)
+  id                String         @id @default(uuid())
+  refundRequestId   String? // empty when an item was cancelled or an extra payment arrived
+  refundRequest     RefundRequest? @relation(fields: [refundRequestId], references: [id], onDelete: Cascade)
+  paymentId         String?
+  payment           Payment?       @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  orderItemId       String?
+  orderItem         OrderItem?     @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  initiatedById     String? // empty when the server started it
+  initiatedBy       User?          @relation("RefundTransactionInitiator", fields: [initiatedById], references: [id], onDelete: Restrict)
   amountMinor       Int
   currency          String
   provider          String
   providerReference String?
-  idempotencyKey    String        @unique
-  status            String        @default("PENDING")
+  idempotencyKey    String         @unique
+  status            String         @default("PENDING") // PENDING, SENDING, CONFIRMED, FAILED, MANUAL
   failureReason     String?
+  sentAt            DateTime?
   confirmedAt       DateTime?
-  createdAt         DateTime      @default(now())
+  createdAt         DateTime       @default(now())
 
   @@index([refundRequestId, status])
+  @@index([paymentId, status])
+  @@index([orderItemId])
+  @@index([status, createdAt])
+}
+
+// Money the owner sent to a seller outside the app, and what it was for.
+model Payout {
+  id          String       @id @default(uuid())
+  sellerId    String
+  seller      User         @relation("PayoutSeller", fields: [sellerId], references: [id], onDelete: Restrict)
+  amountMinor Int
+  reference   String
+  createdById String
+  createdBy   User         @relation("PayoutRecorder", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime     @default(now())
+  items       PayoutItem[]
+
+  @@index([sellerId, createdAt])
+}
+
+// Negative when a refund after an earlier payout is taken back.
+model PayoutItem {
+  payoutId    String
+  payout      Payout    @relation(fields: [payoutId], references: [id], onDelete: Restrict)
+  orderItemId String
+  orderItem   OrderItem @relation(fields: [orderItemId], references: [id], onDelete: Restrict)
+  amountMinor Int
+
+  @@id([payoutId, orderItemId])
+  @@index([orderItemId])
+}
+
+// Only the seller and the owner may see these.
+model PayoutDetails {
+  sellerId      String   @id
+  seller        User     @relation(fields: [sellerId], references: [id], onDelete: Cascade)
+  method        String // KHQR, BANK
+  accountName   String
+  bankName      String?
+  accountNumber String?
+  khqrKey       String? // file name in private-uploads
+  khqrType      String?
+  updatedAt     DateTime @updatedAt
 }
 
 model SupportTicket {

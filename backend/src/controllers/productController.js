@@ -2,8 +2,10 @@ const prisma = require('../config/prisma');
 const {
   MAX_PRICE, text, searchWhere, parseCatalogQuery, paging, otherLast,
 } = require('../utils/catalogQuery');
+const { toMinor } = require('../utils/money');
 
 const categoryNeeded = { error: 'Choose a category to publish this product', field: 'categoryId' };
+const priceDecimals = { error: 'Selling price can have at most 2 decimal places', field: 'price' };
 const productStatuses = ['DRAFT', 'PUBLISHED', 'UNPUBLISHED'];
 const productSorts = {
   createdAt: [{ createdAt: 'desc' }, { id: 'asc' }],
@@ -122,6 +124,7 @@ async function createProduct(req, res) {
     trackInventory, categoryId, images, status,
   });
   if (validationError) return res.status(400).json({ error: validationError });
+  if (toMinor(price) === null) return res.status(400).json(priceDecimals);
   if (status === 'PUBLISHED' && !categoryId) return res.status(400).json(categoryNeeded);
 
   try {
@@ -178,6 +181,10 @@ async function updateProduct(req, res) {
     status: input.status ?? existing.status,
   });
   if (validationError) return res.status(400).json({ error: validationError });
+  // A price from before this rule doesn't block other changes.
+  if (input.price !== undefined && Number(input.price) !== Number(existing.price) && toMinor(input.price) === null) {
+    return res.status(400).json(priceDecimals);
+  }
   // Products published before categories were required stay on sale, and changes such as stock still work.
   const categoryId = input.categoryId === undefined ? existing.categoryId : input.categoryId;
   const publishing = existing.status !== 'PUBLISHED' || input.categoryId !== undefined;

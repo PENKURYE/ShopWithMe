@@ -1,5 +1,6 @@
 const prisma = require('../config/prisma');
 const { audit, notify } = require('../utils/moduleEvents');
+const { parseAmountMinor } = require('../utils/money');
 
 const refundStatuses = [
   'SUBMITTED',
@@ -267,23 +268,6 @@ async function processRefund(req, res) {
   if (!refund) return res.status(404).json({ error: 'Refund request not found' });
   if (refund.status !== 'APPROVED') return res.status(409).json({ error: 'Only approved refunds can be processed' });
   return res.status(503).json({ error: 'Payment refunds are unavailable because no payment provider is configured. The request remains approved and has not been marked refunded.' });
-}
-
-function parseAmountMinor(value, roundExtraPrecision = false) {
-  if (typeof value !== 'string' && typeof value !== 'number') return null;
-  const text = String(value).trim();
-  const match = /^(\d+)(?:\.(\d+))?$/.exec(text);
-  if (!match) return null;
-  let minor;
-  try {
-    const fraction = match[2] || '';
-    if (!roundExtraPrecision && fraction.length > 2) return null;
-    minor = BigInt(match[1]) * 100n + BigInt((fraction + '00').slice(0, 2));
-    if (fraction.length > 2 && Number(fraction[2]) >= 5) minor += 1n;
-  } catch {
-    return null;
-  }
-  return minor <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(minor) : null;
 }
 
 async function releaseRefundReservation(tx, refund, nextStatus, approvedAmountMinor) {

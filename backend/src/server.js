@@ -1,5 +1,8 @@
 require('dotenv').config();
 const app = require('./app');
+const { getProvider } = require('./payments/provider');
+
+getProvider(); // stops the server here if PAYMENTS is wrong
 
 const PORT = process.env.PORT || 4000;
 

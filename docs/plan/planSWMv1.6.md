@@ -416,16 +416,16 @@ Each phase leaves the app working:
 | `PayoutDetails` | `sellerId @id, method, accountName, bankName?, accountNumber?, khqrKey?, khqrType?, updatedAt`. `method`: `KHQR, BANK`. |
 | `User` | `isAdmin @default(false)` |
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `cents are exact`: `"0.1"` + `"0.2"` is 30, `"19.99"` × 3 is 5997, and `"1.005"`, `"1e3"`, `"-1"` and `""` give `null`.
   - `commission rounds half up`: 5% of 1010 cents is 51, and 0% is 0.
   - `test payments are refused in production`, and an unknown `PAYMENTS` value too.
   - `the pretend company` pays, declines, closes and refunds, refuses a refund above the paid amount, and can be told to be unreachable or to lose one refund answer after doing the refund.
   - `a price needs at most two decimals` when creating a product or changing its price. A stock-only change still works.
-- [ ] **Step 2:** Run `npm --prefix backend test`. The new tests fail.
-- [ ] **Step 3: Apply the migration** `20261211090000_payments`. First check that nothing listens on port 4000 and no Node process uses `backend/generated/postgres-client`, because Windows locks that file. If something does, ask the owner to stop it. It only adds tables and columns and drops two NOT NULL rules. Use `npx prisma migrate deploy` on `shopwithme` and on `shopwithme_test` (Tasks 3 and 4 need it), then `npx prisma generate`, and compare the row counts of both databases before and after.
-- [ ] **Step 4: Implement.** Also leave `commissionBps` out of normal replies in `config/prisma.js`, the way `priceAmount` is.
-- [ ] **Step 5:** All backend tests pass. **Commit:** `feat(api): payment data, exact cents and a pretend payment company`
+- [x] **Step 2:** Run `npm --prefix backend test`. The new tests fail.
+- [x] **Step 3: Apply the migration** `20261211090000_payments`. First check that nothing listens on port 4000 and no Node process uses `backend/generated/postgres-client`, because Windows locks that file. If something does, ask the owner to stop it. It only adds tables and columns and drops two NOT NULL rules. Use `npx prisma migrate deploy` on `shopwithme` and on `shopwithme_test` (Tasks 3 and 4 need it), then `npx prisma generate`, and compare the row counts of both databases before and after.
+- [x] **Step 4: Implement.** Also leave `commissionBps` out of normal replies in `config/prisma.js`, the way `priceAmount` is.
+- [x] **Step 5:** All backend tests pass. **Commit:** `feat(api): payment data, exact cents and a pretend payment company`
 
 ### Task 2: Pay, confirm, expire and cancel
 
