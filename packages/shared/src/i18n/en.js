@@ -8,6 +8,10 @@ module.exports = {
   'category.electronics': 'Electronics',
   'category.fashion': 'Fashion',
   'category.home': 'Home & Living',
+  'category.beauty': 'Beauty',
+  'category.sports': 'Sports',
+  'category.toys': 'Toys',
+  'category.other': 'Other',
   // Navigation
   'nav.marketplace': "Marketplace",
   'nav.cart': "Cart",

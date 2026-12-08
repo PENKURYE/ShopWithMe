@@ -1,11 +1,12 @@
 const prisma = require('../config/prisma');
+const { text, searchWhere, parseCatalogQuery, paging } = require('../utils/catalogQuery');
 
 const productStatuses = ['DRAFT', 'PUBLISHED', 'UNPUBLISHED'];
 const productSorts = {
-  createdAt: { createdAt: 'desc' },
-  name: { title: 'asc' },
-  price: { price: 'asc' },
-  stock: { stock: 'asc' },
+  createdAt: [{ createdAt: 'desc' }, { id: 'asc' }],
+  name: [{ title: 'asc' }, { id: 'asc' }],
+  price: [{ priceAmount: 'asc' }, { id: 'asc' }],
+  stock: [{ stock: 'asc' }, { id: 'asc' }],
 };
 
 function parseImages(value) {
@@ -23,49 +24,56 @@ function presentProduct(product) {
   return { ...product, images: parseImages(product.images) };
 }
 
-// Public marketplace feed (buyer side): search, filter by category, pagination.
+// Public marketplace feed (buyer side): search, filters, sorting and pages.
 async function listProducts(req, res) {
-  const { q, categoryId } = req.query;
-  const page = Math.max(1, Number(req.query.page) || 1);
-  const take = Math.min(50, Math.max(1, Number(req.query.pageSize) || 20)); // Prisma reads a negative take as "from the end"
-  const skip = (page - 1) * take;
+  const { page, pageSize, skip } = paging(req.query, 20);
+  const { groups, orderBy } = parseCatalogQuery(req.query);
+  const totals = await Promise.all(groups.map((where) => prisma.product.count({ where })));
 
-  const where = {
-    status: 'PUBLISHED',
-    isActive: true,
-    ...(categoryId ? { categoryId } : {}),
-    ...(q ? { title: { contains: q } } : {}),
-  };
-
-  const [items, total] = await Promise.all([
-    prisma.product.findMany({
-      where,
-      take,
-      skip,
-      orderBy: { createdAt: 'desc' },
-      include: {
-        seller: {
-          select: {
-            id: true,
-            fullName: true,
-            sellerProfile: {
-              select: { storeName: true, description: true, logoUrl: true, bannerUrl: true, rating: true },
+  const items = [];
+  let offset = skip;
+  for (const [index, where] of groups.entries()) {
+    const take = pageSize - items.length;
+    if (take && offset < totals[index]) {
+      items.push(...await prisma.product.findMany({
+        where,
+        orderBy,
+        skip: offset,
+        take,
+        include: {
+          seller: {
+            select: {
+              id: true,
+              fullName: true,
+              sellerProfile: {
+                select: { storeName: true, description: true, logoUrl: true, bannerUrl: true, rating: true },
+              },
             },
           },
+          category: true,
         },
-        category: true,
-      },
-    }),
-    prisma.product.count({ where }),
-  ]);
+      }));
+    }
+    offset = Math.max(0, offset - totals[index]);
+  }
 
   // Convert images JSON string back to array for each product
-  res.json({ items: items.map(presentProduct), total, page, pageSize: take });
+  res.json({ items: items.map(presentProduct), total: totals.reduce((sum, count) => sum + count, 0), page, pageSize });
 }
 
+// How many products on sale each category has, for the current search and price.
 async function listCategories(req, res) {
-  const categories = await prisma.category.findMany({ orderBy: { name: 'asc' } });
-  res.json({ categories });
+  const { q, minPrice, maxPrice, belowPrice } = req.query;
+  const [where] = parseCatalogQuery({ q, minPrice, maxPrice, belowPrice, sort: 'newest' }).groups;
+  const [categories, counted] = await Promise.all([
+    prisma.category.findMany({ orderBy: { name: 'asc' } }),
+    prisma.product.groupBy({ by: ['categoryId'], where, _count: true }),
+  ]);
+  const counts = new Map(counted.map((row) => [row.categoryId, row._count]));
+  res.json({
+    categories: categories.map(({ id, name }) => ({ id, name, count: counts.get(id) || 0 })),
+    total: counted.reduce((sum, row) => sum + row._count, 0),
+  });
 }
 
 async function getProduct(req, res) {
@@ -213,26 +221,22 @@ async function deleteProduct(req, res) {
 }
 
 async function listSellerProducts(req, res) {
-  const page = Math.max(1, Number(req.query.page) || 1);
-  const pageSize = Math.min(50, Math.max(1, Number(req.query.pageSize) || 10));
+  const { page, pageSize, skip } = paging(req.query, 10);
   const sort = productSorts[req.query.sort] || productSorts.createdAt;
+  const categoryId = text(req.query.categoryId);
+  const search = searchWhere(req.query.q, (match) => [{ title: match }, { sku: match }]);
   const where = {
     sellerId: req.user.id,
     ...(req.query.status && productStatuses.includes(req.query.status) ? { status: req.query.status } : {}),
-    ...(req.query.categoryId ? { categoryId: req.query.categoryId } : {}),
-    ...(req.query.q ? {
-      OR: [
-        { title: { contains: String(req.query.q) } },
-        { sku: { contains: String(req.query.q) } },
-      ],
-    } : {}),
+    ...(categoryId ? { categoryId } : {}),
+    ...(search.length ? { AND: search } : {}),
   };
   const [items, total] = await Promise.all([
     prisma.product.findMany({
       where,
       include: { category: true },
       orderBy: sort,
-      skip: (page - 1) * pageSize,
+      skip,
       take: pageSize,
     }),
     prisma.product.count({ where }),

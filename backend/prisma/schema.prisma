@@ -3,8 +3,9 @@
 // instead `isSeller` + a SellerProfile unlock seller features once a user opts in.
 
 generator client {
-  provider = "prisma-client-js"
-  output   = "../generated/postgres-client"
+  provider        = "prisma-client-js"
+  output          = "../generated/postgres-client"
+  previewFeatures = ["omitApi"]
 }
 
 datasource db {
@@ -103,6 +104,7 @@ model Product {
   sku               String?
   brand             String?
   price             String
+  priceAmount       Decimal?  @default(dbgenerated()) // price as a number, calculated by PostgreSQL; never write it
   originalPrice     String?
   stock             Int       @default(0)
   lowStockThreshold Int       @default(5)

@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement the build tasks one by one. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Design approved by the owner on 2026-12-09, including the six choices at the end of the design. Nothing is built yet; the build waits for the owner's go.
+**Status:** Design approved by the owner on 2026-12-09, including the six choices at the end of the design. Being built on `v1.4.5-browse-search`.
 
 **Goal:** Buyers can find any product on sale by browsing, filtering, sorting or searching, on web and mobile.
 
@@ -280,7 +280,7 @@ To see "Load more" you need more than 20 products on sale, and the dev database 
 - `GET /api/products` accepts `q, category, categoryId, minPrice, maxPrice, belowPrice, sort, page, pageSize`. `sort` is `best`, `newest`, `price-low` or `price-high`. The default is `best` with a search and `newest` without.
 - `GET /api/products/categories` → `{ categories: [{ id, name, count }], total }`. Accepts `q, minPrice, maxPrice, belowPrice`. `total` includes products without a category.
 
-- [ ] **Step 1: Write the failing tests.**
+- [x] **Step 1: Write the failing tests.**
   - `every word must match, in any field`: "red nike" gives two conditions joined with AND, each covering title, brand, description, category and store name.
   - `% _ and \ are ordinary characters`: each gets a backslash in the condition.
   - `long searches are cut`: 100 characters, then 8 words.
@@ -289,8 +289,8 @@ To see "Load more" you need more than 20 products on sale, and the dev database 
   - `price limits`: `minPrice` and `maxPrice` include the value, and `belowPrice` doesn't.
   - `odd values fall back to the defaults`: repeated values, text as a number, negative and very large pages.
   - `replies don't contain priceAmount`: list, detail, create, update and the seller's routes.
-- [ ] **Step 2:** Run `npm --prefix backend test`. The new tests fail.
-- [ ] **Step 3: Apply the migration.** Ask the owner to stop the backend dev server first, because Windows locks the Prisma client. First confirm, read-only, that every `price` is a number below 10^12. Name it `migrations/20261210090000_browse_search`:
+- [x] **Step 2:** Run `npm --prefix backend test`. The new tests fail.
+- [x] **Step 3: Apply the migration.** Ask the owner to stop the backend dev server first, because Windows locks the Prisma client. First confirm, read-only, that every `price` is a number below 10^12. Name it `migrations/20261210090000_browse_search`:
 
 ```sql
 ALTER TABLE "Product" ADD COLUMN "priceAmount" DECIMAL(65,30) GENERATED ALWAYS AS ("price"::numeric) STORED;
@@ -298,10 +298,10 @@ INSERT INTO "Category" ("id", "name") VALUES (gen_random_uuid()::text, 'Other') 
 ```
 
   Apply it with `npx prisma migrate deploy` to `shopwithme`, then run `npx prisma generate`. Never reset the database. Add Other to `seed.js`.
-- [ ] **Step 4: Implement.** Count each group, then read only the part of each group that the page needs. Use `groupBy` on `categoryId` for the counts. Keep the Khmer category names in `catalogQuery.js`, because the backend doesn't use the shared package.
-- [ ] **Step 5: The seller's product list** searches title and SKU through `searchWhere`, and sorts by `priceAmount`.
-- [ ] **Step 6:** `npm --prefix backend test` passes.
-- [ ] **Step 7: Commit:** `feat(api): search, filter and sort the whole catalog`
+- [x] **Step 4: Implement.** Count each group, then read only the part of each group that the page needs. Use `groupBy` on `categoryId` for the counts. Keep the Khmer category names in `catalogQuery.js`, because the backend doesn't use the shared package.
+- [x] **Step 5: The seller's product list** searches title and SKU through `searchWhere`, and sorts by `priceAmount`.
+- [x] **Step 6:** `npm --prefix backend test` passes.
+- [x] **Step 7: Commit:** `feat(api): search, filter and sort the whole catalog`
 
 ### Task 2: Category rule and product forms
 

@@ -8,6 +8,10 @@ module.exports = {
   'category.electronics': 'គ្រឿងអេឡិចត្រូនិក',
   'category.fashion': 'ម៉ូដ',
   'category.home': 'គេហដ្ឋាន និងការរស់នៅ',
+  'category.beauty': 'សម្រស់',
+  'category.sports': 'កីឡា',
+  'category.toys': 'ប្រដាប់ក្មេងលេង',
+  'category.other': 'ផ្សេងៗ',
   // Navigation
   'nav.marketplace': "ទីផ្សារ",
   'nav.cart': "រទេះទិញទំនិញ",

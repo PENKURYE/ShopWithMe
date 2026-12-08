@@ -54,7 +54,7 @@ test('a file system failure is a 500 without server paths', async (t) => {
 
 test('the public product list always returns between 1 and 50 products', async () => {
   let args;
-  db.product = { findMany: async (input) => { args = input; return []; }, count: async () => 0 };
+  db.product = { findMany: async (input) => { args = input; return []; }, count: async () => 1000 };
   for (const [query, take, skip] of [
     ['', 20, 0],
     ['?page=3&pageSize=10', 10, 20],

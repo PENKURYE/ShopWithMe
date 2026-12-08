@@ -23,9 +23,17 @@ function pickLocale(saved, deviceLanguages = []) {
   return deviceLanguages.some((tag) => String(tag).toLowerCase().startsWith('km')) ? 'km' : 'en';
 }
 
-const CATEGORY_KEYS = { Electronics: 'category.electronics', Fashion: 'category.fashion', 'Home & Living': 'category.home' };
+const CATEGORY_KEYS = {
+  Beauty: 'category.beauty',
+  Electronics: 'category.electronics',
+  Fashion: 'category.fashion',
+  'Home & Living': 'category.home',
+  Sports: 'category.sports',
+  Toys: 'category.toys',
+  Other: 'category.other',
+};
 
-// Seller-made categories have no key and show their name as written.
+// A category without a key shows its name as written.
 function categoryLabelKey(name) {
   return CATEGORY_KEYS[name] || null;
 }
