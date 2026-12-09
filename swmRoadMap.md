@@ -129,6 +129,7 @@ Phase 1 to 3 are built, except for the open boxes above.
 
 - [README.md](./README.md) — setup, current feature summary, and known gaps.
 - [TEST_SCENARIO_RESULTS.md](./TEST_SCENARIO_RESULTS.md) — recorded scenario results, including the order-transition and login-throttling findings.
+- [PHASE6_COMPLETION_SUMMARY.md](./PHASE6_COMPLETION_SUMMARY.md) — payments, seller care on mobile, order history and reviews (v1.6 to v1.8).
 - [PHASE3_COMPLETION_SUMMARY.md](./PHASE3_COMPLETION_SUMMARY.md) — buyer addresses and seller setup; includes historical mobile verification limitations.
 - [planSWMv1.3.6.md](./docs/plan/planSWMv1.3.6.md) — marketplace views, theme, and language implementation plan.
 - [planSWMv1.6.md](./docs/plan/planSWMv1.6.md) — payments, refunds and payouts, with the open PayWay questions.

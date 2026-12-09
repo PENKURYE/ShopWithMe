@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Approved by the owner on 2026-12-10 with the recommended decisions D1 to D6. Built on 2026-12-10 on the branch `v1.8-reviews` in Tasks 1 to 6, reviewed, and fixed after review. Open: the phone check in Expo Go (Task 5 Step 4). Not merged yet.
+**Status:** Approved by the owner on 2026-12-10 with the recommended decisions D1 to D6. Built on 2026-12-10 on the branch `v1.8-reviews` in Tasks 1 to 6, reviewed, and fixed after review. The owner approved the merge on 2026-12-10, with the phone check in Expo Go (Task 5 Step 4) still open. Merged into `master`.
 
 **Goal:** A buyer who received a product can rate it from 1 to 5 stars and write a short review. Everyone sees the product's average rating and its reviews, and the shop owner can hide a review that breaks the rules.
 
