@@ -2,6 +2,7 @@
 const prisma = require('../config/prisma');
 const { MINUTE, settle, closePayment, closeUnpaid } = require('./payments');
 const { sendRefund, resolveSending } = require('./refunds');
+const { removeOldLimits } = require('../utils/limitStore');
 
 const LOST_MINUTES = 2; // longer than a try can take, so its answer is lost
 
@@ -60,7 +61,11 @@ function runPaymentWork() {
 }
 
 function startPaymentTimer() {
-  return setInterval(() => runPaymentWork().catch((error) => console.error('Payment work failed:', error.message)), MINUTE);
+  return setInterval(() => {
+    runPaymentWork().catch((error) => console.error('Payment work failed:', error.message));
+    // Counts of tries whose time is up; kept apart so neither job stops the other.
+    removeOldLimits(prisma).catch((error) => console.error('Could not remove old limit counts:', error.message));
+  }, MINUTE);
 }
 
 module.exports = { runPaymentWork, startPaymentTimer };
