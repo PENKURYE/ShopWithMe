@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Alert } from 'react-native';
 import { api } from '../services/api';
 import Screen from '../components/Screen';
@@ -6,6 +6,7 @@ import GlassCard from '../components/GlassCard';
 import ProductImage from '../components/ProductImage';
 import Button from '../components/Button';
 import QuantityStepper from '../components/QuantityStepper';
+import ProductReviews from '../components/ProductReviews';
 import { maxQuantity, quantityError } from '../services/quantity';
 import { radii } from '../theme';
 import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
@@ -13,7 +14,8 @@ import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 export default function ProductDetailScreen({ route }) {
   const { type, t, locale, categoryLabel } = usePreferences();
   const styles = useThemedStyles(createStyles);
-  const { id } = route.params;
+  const { id, review } = route.params;
+  const scrollRef = useRef(null);
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -50,7 +52,7 @@ export default function ProductDetailScreen({ route }) {
   if (error || !product) return <Screen><Text style={[styles.status, styles.error]}>{error || t('product.unavailable')}</Text></Screen>;
 
   return (
-    <Screen scroll>
+    <Screen scroll scrollRef={scrollRef}>
       <ProductImage uri={product.images?.[0]} height={260} style={styles.image} />
       <GlassCard style={styles.panel} padding={20}>
         {product.category?.name ? <Text style={type.category}>{categoryLabel(product.category.name)}</Text> : null}
@@ -58,7 +60,6 @@ export default function ProductDetailScreen({ route }) {
         <Text style={styles.seller}>{t('product.soldBy', { name: product.seller?.sellerProfile?.storeName || product.seller?.fullName })}</Text>
         <Text style={[type.price, styles.price]}>${Number(product.price).toFixed(2)}</Text>
         <Text style={styles.description}>{product.description}</Text>
-        <Text style={styles.reviewNote}>{t('product.reviewsUnavailable')}</Text>
         {maxQuantity(product) < 1 ? (
           <Button title={t('product.outOfStockShort')} disabled style={styles.button} />
         ) : (
@@ -71,18 +72,19 @@ export default function ProductDetailScreen({ route }) {
           </>
         )}
       </GlassCard>
+      {/* From Orders' Write a review: scroll down to the reviews once they are laid out. */}
+      <ProductReviews product={product} onLayout={review ? (event) => scrollRef.current?.scrollTo({ y: event.nativeEvent.layout.y, animated: true }) : undefined} />
     </Screen>
   );
 }
 
 const createStyles = (colors, type) => StyleSheet.create({
   image: { borderRadius: radii.card },
-  panel: { marginTop: 16, marginBottom: 24, borderRadius: radii.panel },
+  panel: { marginTop: 16, marginBottom: 16, borderRadius: radii.panel },
   title: { fontSize: 22, marginTop: 4 },
   seller: { ...type.small, fontSize: 13, marginTop: 4 },
   price: { fontSize: 20, marginTop: 10 },
   description: { ...type.body, lineHeight: 21, marginTop: 12 },
-  reviewNote: { ...type.small, marginTop: 16 },
   quantityRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 20 },
   button: { marginTop: 16 },
   status: { ...type.body, textAlign: 'center', marginTop: 40 },

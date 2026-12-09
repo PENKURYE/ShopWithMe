@@ -6,9 +6,10 @@ import Button from './Button';
 import StatusPill from './StatusPill';
 import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
-// One item of an order, for buyers and sellers. Pass onCancel only when the item can be cancelled,
+// One item of an order, for buyers and sellers. Pass onCancel only when the item can be cancelled, onReview only for
+// buyers (shown once the item is delivered),
 // and unpaid while the order waits for payment: its own status says so already.
-export default function OrderLine({ item, onCancel, disabled, unpaid }) {
+export default function OrderLine({ item, onCancel, onReview, disabled, unpaid }) {
   const { type, t } = usePreferences();
   const styles = useThemedStyles(createStyles);
   const title = item.product?.title || t('orders.product');
@@ -34,6 +35,9 @@ export default function OrderLine({ item, onCancel, disabled, unpaid }) {
           <StatusPill status={item.status} />
           {onCancel && (
             <Button title={t('delivery.cancelItem')} accessibilityLabel={`${t('delivery.cancelItem')}: ${title}`} variant="danger" onPress={onCancel} disabled={disabled} style={styles.cancel} />
+          )}
+          {onReview && item.status === 'DELIVERED' && (
+            <Button title={t('reviews.write')} accessibilityLabel={`${t('reviews.write')}: ${title}`} variant="quiet" onPress={onReview} style={styles.cancel} />
           )}
         </View>
       )}

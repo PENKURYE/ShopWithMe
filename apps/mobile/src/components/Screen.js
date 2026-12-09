@@ -7,12 +7,14 @@ import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
 // keepBottomVisible: for short forms whose submit button sits at the bottom (Login). The scroll area shrinks to the
 // space above the keyboard and scrolls to the end, instead of only revealing the focused field.
-export default function Screen({ children, scroll = false, padded = true, safeTop = false, style, contentContainerStyle, refreshControl, keepBottomVisible = false }) {
+// scrollRef: optional, for screens that scroll to a part of themselves (ProductDetail to its reviews).
+export default function Screen({ children, scroll = false, padded = true, safeTop = false, style, contentContainerStyle, refreshControl, keepBottomVisible = false, scrollRef: outerScrollRef }) {
   const { gradients } = usePreferences();
   const styles = useThemedStyles(createStyles);
   const insets = useSafeAreaInsets();
   const pad = [padded && styles.padded, safeTop && { paddingTop: insets.top + 12 }];
-  const scrollRef = useRef(null);
+  const ownScrollRef = useRef(null);
+  const scrollRef = outerScrollRef || ownScrollRef;
   const rootRef = useRef(null);
   // KeyboardAvoidingView measures itself relative to its parent; under a navigation header it needs that header's height.
   const [windowTop, setWindowTop] = useState(0);
