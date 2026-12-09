@@ -28,7 +28,7 @@ Set these on the host, not in a file in the code. `backend/.env.example` has the
 | `CLIENT_URL` | **Required** | The website's address. Only it may call the API from a browser |
 | `TRUST_PROXY` | **Required:** usually `1` | How many proxies are in front of the API. Without it, every visitor counts as one for the limits on tries, and 100 wrong logins by anyone would block logins for everyone |
 | `API_PUBLIC_URL` | **Required for PayWay** | The API's own `https://` address. PayWay sends its messages there |
-| `STORAGE` | **Required:** `folders` or `s3` | Where files are kept |
+| `STORAGE` | `folders` (default) or `s3` | Where files are kept. With `folders` the API warns at start, as a reminder that the disk must last |
 | `UPLOAD_DIR`, `PRIVATE_UPLOAD_DIR` | With `folders` | Two folders on a disk that survives a restart and a new deploy |
 | `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | With `s3` | The bucket's service address, region (`auto` for Cloudflare R2), name and keys |
 | `SMTP_URL`, `MAIL_FROM` | **Required for email** | The mail server and sender. Without them, password reset codes can't be sent |
@@ -50,7 +50,7 @@ It warns, but starts, when files are in folders, there's no mail server, or `TRU
 
 **Folders** (`STORAGE=folders`) need a disk that survives a restart and a new deploy. On many hosts the normal disk is wiped on every deploy, and then pictures and attachments are lost. Use the host's "volume" or "persistent disk", and point both folder settings at it.
 
-**A bucket** (`STORAGE=s3`) works on any host. Use one **private** bucket at an S3-compatible service, such as Cloudflare R2, DigitalOcean Spaces, Backblaze B2 or Amazon S3. Don't make it public: the API sends every file, and checks who may see private ones. Files go to `public/<name>` and `private/<name>` in the bucket. Give the API a key that can read, write and delete in this bucket only.
+**A bucket** (`STORAGE=s3`) works on any host. Use one **private** bucket at an S3-compatible service, such as Cloudflare R2, DigitalOcean Spaces, Backblaze B2 or Amazon S3. Don't make it public: the API sends every file, and checks who may see private ones. Files go to `public/<name>` and `private/<name>` in the bucket. Give the API a key that can read, write, delete and list in this bucket only. Without list permission, Amazon S3 answers a missing file with "access denied" instead of "not found". The API would then report an error for every old picture address, and `npm run copy-files` would stop at the first file.
 
 Moving from folders to a bucket:
 1. Create the bucket and key, and put the S3 settings on the host or in `backend/.env`.

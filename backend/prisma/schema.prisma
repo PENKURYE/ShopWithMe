@@ -558,7 +558,7 @@ model AuditEvent {
 model RateLimit {
   key     String   @id
   hits    Int
-  resetAt DateTime
+  resetAt DateTime @db.Timestamptz(3) // with the time zone, since the database writes now() into it
 
   @@index([resetAt])
 }

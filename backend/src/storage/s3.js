@@ -4,12 +4,16 @@ const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand } = re
 // Files in one private bucket of an S3-compatible service (Cloudflare R2, DigitalOcean Spaces, Backblaze B2, Amazon S3).
 // Nothing in the bucket is public: the API sends every file, after the same checks as with folders.
 const keyOf = (area, key) => `${area}/${key}`;
-const missing = (error) => error?.name === 'NoSuchKey' || error?.$metadata?.httpStatusCode === 404;
+// Only a missing file. A missing bucket (NoSuchBucket, also 404) is a setting error and must show up as one.
+const missing = (error) => error?.name === 'NoSuchKey' || error?.name === 'NotFound';
+// A network error such as ECONNRESET has a code but no syscall, which the app's error handler would answer as 400 with
+// its message. The service failing is the server's problem: 500, "Internal server error".
+const serverError = (error) => { throw Object.assign(error, { status: 500 }); };
 
 function createS3Storage({ client, bucket }) {
   return {
     async save(area, key, buffer, contentType) {
-      await client.send(new PutObjectCommand({ Bucket: bucket, Key: keyOf(area, key), Body: buffer, ContentType: contentType }));
+      await client.send(new PutObjectCommand({ Bucket: bucket, Key: keyOf(area, key), Body: buffer, ContentType: contentType })).catch(serverError);
     },
     async send(res, area, key, { headers = {}, sendOptions = {}, notFound }) {
       let object;
@@ -17,7 +21,7 @@ function createS3Storage({ client, bucket }) {
         object = await client.send(new GetObjectCommand({ Bucket: bucket, Key: keyOf(area, key) }));
       } catch (error) {
         if (missing(error)) return notFound();
-        throw error;
+        return serverError(error);
       }
       if (object.ContentType) res.set('Content-Type', object.ContentType);
       if (object.ContentLength != null) res.set('Content-Length', String(object.ContentLength));
@@ -27,7 +31,7 @@ function createS3Storage({ client, bucket }) {
     },
     async remove(area, key) {
       // S3 answers success for a key that isn't there.
-      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: keyOf(area, key) }));
+      await client.send(new DeleteObjectCommand({ Bucket: bucket, Key: keyOf(area, key) })).catch(serverError);
     },
   };
 }

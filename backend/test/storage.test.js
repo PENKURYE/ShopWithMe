@@ -196,3 +196,42 @@ test('copy-files copies each folder to its area once, and skips what is there', 
   assert.equal(objects.get('private/b.pdf').type, 'application/pdf');
   fs.rmSync(from, { recursive: true, force: true });
 });
+
+// --- Fixes after the final review ---
+
+test('a storage service that drops the connection gives 500 "Internal server error" through the app', async (t) => {
+  const { signToken } = require('../src/utils/auth');
+  const db = require('../src/config/prisma');
+  db.user = { findUnique: async () => ({ tokenVersion: 0, isSeller: true, sellerProfile: { userId: 'seller-1' } }) };
+  t.mock.method(console, 'error', () => {});
+  const dropped = { async send() { throw Object.assign(new Error('socket hang up'), { code: 'ECONNRESET' }); } };
+  const failing = checked(createS3Storage({ client: dropped, bucket: 'swm' }));
+  t.mock.method(storage, 'save', failing.save);
+  const form = new FormData();
+  form.append('images', new Blob([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])], { type: 'image/png' }), 'a.png');
+  const token = signToken({ id: 'seller-1', email: 'seller@example.com', isSeller: true });
+  const res = await fetch(`${origin}/api/sellers/images`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, body: form });
+  assert.equal(res.status, 500);
+  assert.deepEqual(await res.json(), { error: 'Internal server error' });
+});
+
+test('s3: a wrong bucket is an error, not a missing file', async () => {
+  const wrongBucket = { async send() { throw Object.assign(new Error('The specified bucket does not exist'), { name: 'NoSuchBucket', $metadata: { httpStatusCode: 404 } }); } };
+  const store = checked(createS3Storage({ client: wrongBucket, bucket: 'nope' }));
+  const res = await sendThrough(store, 'public', 'a.png');
+  assert.equal(res.status, 500);
+  assert.equal(res.found, 0);
+});
+
+test('folders: a file that cannot be read is an error, not a missing file', async () => {
+  let found = 0;
+  const res = {
+    set() {}, headersSent: false,
+    sendFile: (file, options, callback) => callback(Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES', status: 500 })),
+  };
+  await assert.rejects(storage.send(res, 'public', 'locked.png', { notFound: () => { found += 1; } }), /EACCES/);
+  assert.equal(found, 0);
+  const aborted = { ...res, sendFile: (file, options, callback) => callback(Object.assign(new Error('Request aborted'), { code: 'ECONNABORTED' })) };
+  await storage.send(aborted, 'public', 'a.png', { notFound: () => { found += 1; } });
+  assert.equal(found, 0, 'a visitor who leaves is neither missing nor an error');
+});

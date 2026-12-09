@@ -12,11 +12,17 @@ function createFolderStorage({ publicDir, privateDir }) {
       await fs.promises.writeFile(fileOf(area, key), buffer, { flag: 'wx' });
     },
     send(res, area, key, { headers = {}, sendOptions = {}, notFound }) {
-      return new Promise((resolve) => {
+      return new Promise((resolve, reject) => {
         res.set(headers);
         res.sendFile(fileOf(area, key), sendOptions, (error) => {
-          if (error && !res.headersSent) notFound();
-          resolve();
+          // A visitor who left, or a reply already under way, needs nothing more.
+          if (!error || res.headersSent || error.code === 'ECONNABORTED') return resolve();
+          // Missing (404). Anything else, such as a folder the server may not read, is an error the log must show.
+          if (error.status === 404 || error.statusCode === 404 || error.code === 'ENOENT') {
+            notFound();
+            return resolve();
+          }
+          return reject(error);
         });
       });
     },

@@ -26,7 +26,11 @@ test('limits counted in PostgreSQL', { skip: !usable && 'set TEST_DATABASE_URL t
     const login = store('login');
     const results = await Promise.all(Array.from({ length: 20 }, () => login.increment(`${run} k`)));
     assert.deepEqual(results.map((r) => r.totalHits).sort((a, b) => a - b), Array.from({ length: 20 }, (_, i) => i + 1));
-    assert.ok(results.every((r) => r.resetTime instanceof Date && r.resetTime > new Date()));
+    // The end of the window is a minute from now, whatever the database's time zone is.
+    for (const { resetTime } of results) {
+      const ahead = resetTime - Date.now();
+      assert.ok(ahead > 50_000 && ahead <= 61_000, `resetTime is ${ahead} ms ahead`);
+    }
   });
 
   await t.test('a new store sees the earlier count, and other prefixes do not', async () => {
