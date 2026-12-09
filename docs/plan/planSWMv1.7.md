@@ -46,6 +46,7 @@ Sellers, on web and mobile:
 - The server checks this when shipping and when correcting tracking (`parseShipment`). The apps show a link only if `trackingHost(url)` finds a host, so a bad stored value is never a link.
 - Web opens it in a new tab with `rel="noopener noreferrer nofollow"`. Mobile opens it with `expo-web-browser`, already installed in v1.6.
 - The shipping alert to the buyer doesn't change.
+- A correction that leaves out `trackingUrl` clears it, as it already does for the courier and tracking number. Both seller forms always send all three fields, so this only matters between Task 1 and Task 5.
 
 ## Not included
 
@@ -116,16 +117,23 @@ test('a tracking link must be a plain https address', () => {
 });
 
 test('shipping and correcting tracking save the link', async (t) => {
-  // Use the orderDb / sellerA setup of 'tracking can be corrected only while shipped':
-  // ship with trackingUrl 'https://a.com/1', then correct to 'https://a.com/2'.
-  // Assert the stored item's trackingUrl after each call.
+  const db = orderDb(['Shirt', 'seller-a', 'PAID']); // same setup as 'tracking can be corrected only while shipped'
+  const { updateSaleStatus, updateTracking } = controller(t, db);
+  await call(updateSaleStatus, { ...sellerA, params: { id: 'Shirt' }, body: { status: 'SHIPPED', trackingUrl: 'https://a.com/1' } });
+  assert.equal(db.store.orderItem[0].trackingUrl, 'https://a.com/1');
+  await call(updateTracking, { ...sellerA, params: { id: 'order-1' }, body: { trackingUrl: 'https://a.com/2' } });
+  assert.equal(db.store.orderItem[0].trackingUrl, 'https://a.com/2');
+  const res = await call(updateTracking, { ...sellerA, params: { id: 'order-1' }, body: { trackingUrl: 'http://a.com/3' } });
+  assert.equal(res.statusCode, 400);
+  assert.equal(db.store.orderItem[0].trackingUrl, 'https://a.com/2');
 });
 ```
 
 - [ ] **Step 2:** Run `npm --prefix backend test`. Expect the two new tests to fail.
 - [ ] **Step 3:** Add the column and migration (`ALTER TABLE "OrderItem" ADD COLUMN "trackingUrl" TEXT;`). In `parseShipment`, keep the loop for the two text fields and check `trackingUrl` after it: text, trimmed, blank becomes `null`, at most 500 characters, then `new URL()` must succeed with `protocol === 'https:'`, empty `username` and `password`, and a `hostname` containing a dot. Errors: `Tracking link must be text`, `Tracking link must be 500 characters or fewer`, `Tracking link must be a web address starting with https://`.
 - [ ] **Step 4:** Run `npm --prefix backend test` and `npx --prefix backend prisma validate`. Expect all to pass.
-- [ ] **Step 5: Commit** `feat(api): sellers can add a tracking link`
+- [ ] **Step 5: Apply the migration,** as in v1.6 Task 4 Step 3. First check that nothing listens on port 4000 and no Node process uses `backend/generated/postgres-client`, because Windows locks that file. If something does, ask the owner to stop it. Run `npx prisma migrate deploy` on `shopwithme` and on `shopwithme_test`, then `npx prisma generate`. The migration only adds one empty column. Without this the tests still pass (they use `fakeDb`), but the real server refuses `trackingUrl`.
+- [ ] **Step 6: Commit** `feat(api): sellers can add a tracking link`
 
 ## Task 2: Order history on the server
 
@@ -162,13 +170,38 @@ test('order history lists events oldest first and groups one change to several i
   ]);
 });
 
-test('order history of an order with no events, and of an expired one', () => {
-  // No events -> only PLACED. EXPIRED -> { event: 'EXPIRED', by: 'system' }. CANCELLED_UNPAID -> { event: 'CANCELLED', by: 'you' }.
+test('order history of an order with no events, and of unpaid ones', () => {
+  const placed = new Date(Date.UTC(2026, 11, 12, 9));
+  const later = new Date(Date.UTC(2026, 11, 12, 9, 30));
+  const order = { id: 'order-1', buyerId: 'buyer-1', createdAt: placed, items: [{ id: 'a' }] };
+  const orderEvent = (action, actorId) => [{ entityType: 'ORDER', entityId: 'order-1', action, actorId, createdAt: later }];
+  assert.deepEqual(orderHistory(order, []), [{ at: placed, event: 'PLACED', by: 'you', itemIds: [] }]);
+  assert.deepEqual(orderHistory(order, orderEvent('EXPIRED', null))[1], { at: later, event: 'EXPIRED', by: 'system', itemIds: [] });
+  assert.deepEqual(orderHistory(order, orderEvent('CANCELLED_UNPAID', 'buyer-1'))[1], { at: later, event: 'CANCELLED', by: 'you', itemIds: [] });
 });
 
 test('my orders include their history and read only their own events', async (t) => {
-  // fakeDb with two buyers' orders and audit events for both. Call myOrders as buyer-1.
-  // Assert each order has `history`, and that no row mentions buyer-2's order or item ids.
+  const at = new Date(Date.UTC(2026, 11, 12, 9));
+  const db = fakeDb({
+    order: [{ id: 'order-1', buyerId: 'buyer-1', createdAt: at }, { id: 'order-2', buyerId: 'buyer-2', createdAt: at }],
+    product: [product('Shirt', 'seller-a'), product('Mug', 'seller-a')],
+    orderItem: [
+      { id: 'a', orderId: 'order-1', productId: 'Shirt', sellerId: 'seller-a', quantity: 1, unitPrice: '5.00', status: 'SHIPPED' },
+      { id: 'z', orderId: 'order-2', productId: 'Mug', sellerId: 'seller-a', quantity: 1, unitPrice: '5.00', status: 'SHIPPED' },
+    ],
+    auditEvent: [
+      { entityType: 'ORDER', entityId: 'order-1', action: 'PAID', actorId: null, createdAt: at },
+      { entityType: 'ORDER_ITEM', entityId: 'a', action: 'STATUS_CHANGED', toStatus: 'SHIPPED', actorId: 'seller-a', createdAt: at },
+      { entityType: 'ORDER', entityId: 'order-2', action: 'PAID', actorId: null, createdAt: at },
+      { entityType: 'ORDER_ITEM', entityId: 'z', action: 'STATUS_CHANGED', toStatus: 'SHIPPED', actorId: 'seller-a', createdAt: at },
+    ],
+  });
+  const { myOrders } = load(t, 'controllers/orderController.js', db);
+  const res = await call(myOrders, buyer);
+  assert.equal(res.body.orders.length, 1);
+  assert.deepEqual(res.body.orders[0].history.map(({ event, itemIds }) => [event, itemIds]), [['PLACED', []], ['PAID', []], ['SHIPPED', ['a']]]);
+  const auditQuery = db.queries.find((query) => query.name === 'auditEvent');
+  assert.ok(!JSON.stringify(auditQuery.args.where).includes('order-2') && !JSON.stringify(auditQuery.args.where).includes('"z"'));
 });
 ```
 
@@ -188,7 +221,7 @@ test('my orders include their history and read only their own events', async (t)
 **Interfaces:**
 - Consumes: `order.history` from Task 2, `item.trackingUrl` from Task 1.
 - Produces, from `@shopwithme/shared`:
-  - `trackingHost(url) → string | null`: the host of an `https://` address without `user@`, with a leading `www.` removed, else `null`. No `URL` object (React Native's is incomplete); match `^https:\/\/([^/?#@\s]+)` case-insensitively.
+  - `trackingHost(url) → string | null`: the host of an `https://` address without `user@`, with a leading `www.` removed, else `null`. No `URL` object (React Native's is incomplete); match `^https:\/\/([^/?#@\s]+)(?=[/?#]|$)` case-insensitively. The lookahead matters: without it, `https://aba.com.kh@evil.example` returns `aba.com.kh`.
   - `historyLines(order) → Array<{ at: string, key: string, titles: string[] }>`: one per `order.history` row. `key` is `history.${event}`, except `CANCELLED`, which is `history.CANCELLED.${by}`. `titles` are the rows' items' product titles, in the row's order, leaving out items with no product title. `[]` when `order.history` is missing.
 
 New keys (English; Khmer in `km.js`):
