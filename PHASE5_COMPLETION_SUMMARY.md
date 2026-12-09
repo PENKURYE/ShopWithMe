@@ -127,7 +127,7 @@ Built on 2026-12-09 on the branch `v1.6.1-seller-care` from [planSWMv1.6.1](docs
 
 Support, refund and warranty notifications open these screens. Web and mobile now share one copy of the status rules, and a backend test checks it against the server.
 
-Tests on the branch: backend **206**, mobile **68**, web **10**, all passing. The web build succeeds. **Not yet checked on a phone.**
+Tests: backend **207**, mobile **71**, web **10**, all passing. The web build succeeds. The owner checked it on a phone on 2026-12-09. The final review found three bugs, which were fixed. One of them, warranty claims failing with "Invalid claim resolution", was also broken on web.
 
 ## Plans
 
