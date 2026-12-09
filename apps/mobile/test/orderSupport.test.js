@@ -47,3 +47,9 @@ test('notificationTarget opens the seller screens in seller mode', () => {
   assert.deepEqual(notificationTarget({ resourceType: 'warrantyClaim', resourceId: 'w1' }, 'seller'), inProfile('SellerWarranties'));
   assert.equal(notificationTarget({ resourceType: 'order' }, 'seller'), null);
 });
+
+test('a seller opening their own purchase ticket gets the buyer conversation', () => {
+  const { ticketScreenFor } = require('../src/services/orderSupport');
+  assert.equal(ticketScreenFor({ buyerId: 'me', sellerId: 'shop' }, 'me'), 'SupportTicket');
+  assert.equal(ticketScreenFor({ buyerId: 'customer', sellerId: 'me' }, 'me'), 'SellerSupportTicket');
+});

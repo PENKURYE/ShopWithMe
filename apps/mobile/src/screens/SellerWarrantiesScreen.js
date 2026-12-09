@@ -1,7 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { View, Text, Pressable, StyleSheet, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { CLAIM_RESOLUTIONS, CLAIM_TRANSITIONS, canSaveClaim, nextStatuses } from '@shopwithme/shared';
+import { CLAIM_RESOLUTIONS, CLAIM_TRANSITIONS, canSaveClaim, claimPayload, nextStatuses } from '@shopwithme/shared';
 import { api } from '../services/api';
 import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
@@ -60,7 +60,7 @@ export default function SellerWarrantiesScreen({ navigation }) {
     setError('');
     setSuccess('');
     try {
-      await api.updateWarrantyClaim(claim.id, drafts[claim.id]);
+      await api.updateWarrantyClaim(claim.id, claimPayload(drafts[claim.id]));
       await load();
       setSuccess(t('sellerWarranties.claimUpdated'));
     } catch (requestError) {

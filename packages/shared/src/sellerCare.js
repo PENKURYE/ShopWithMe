@@ -51,8 +51,15 @@ function canSaveRefund(draft) {
 
 const canSaveClaim = (draft) => !(draft.status === 'RESOLVED' && !draft.resolution);
 
+// The server accepts no resolution, but refuses an empty one.
+const claimPayload = (draft) => ({ ...draft, resolution: draft.resolution || undefined });
+
+// Approving a refund-type request paid in the app sends the money at once, so callers confirm first.
+const approvalSendsMoney = (refund, draft) => draft.status === 'APPROVED'
+  && refund.requestedResolution === 'REFUND' && Boolean(refund.orderItem?.order?.payBy);
+
 module.exports = {
   TICKET_STATUSES, TICKET_PRIORITIES, CLAIM_RESOLUTIONS,
   TICKET_TRANSITIONS, REFUND_TRANSITIONS, CLAIM_TRANSITIONS,
-  nextStatuses, canSendRefund, refundDraft, canSaveRefund, canSaveClaim,
+  nextStatuses, canSendRefund, refundDraft, canSaveRefund, canSaveClaim, claimPayload, approvalSendsMoney,
 };

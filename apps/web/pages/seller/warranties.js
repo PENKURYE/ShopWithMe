@@ -3,7 +3,7 @@ import SellerShell from '../../components/SellerShell';
 import GlassSelect from '../../components/GlassSelect';
 import { api } from '../../lib/api';
 import { usePreferences } from '../../lib/PreferencesContext';
-import { CLAIM_RESOLUTIONS as claimResolutions, CLAIM_TRANSITIONS, canSaveClaim, nextStatuses } from '@shopwithme/shared';
+import { CLAIM_RESOLUTIONS as claimResolutions, CLAIM_TRANSITIONS, canSaveClaim, claimPayload, nextStatuses } from '@shopwithme/shared';
 
 const warrantyTypes = ['manufacturer', 'seller', 'extended'];
 const durationUnits = ['days', 'months', 'years'];
@@ -85,7 +85,7 @@ export default function SellerWarrantiesPage() {
     setError('');
     setSuccess('');
     try {
-      const { data } = await api.updateWarrantyClaim(claimId, draft);
+      const { data } = await api.updateWarrantyClaim(claimId, claimPayload(draft));
       setClaims((current) => current.map((claim) => claim.id === claimId ? { ...claim, ...data.claim } : claim));
       setSuccess(t('sellerWarranties.claimUpdated'));
     } catch (requestError) {

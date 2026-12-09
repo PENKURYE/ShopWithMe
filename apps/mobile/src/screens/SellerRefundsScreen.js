@@ -1,7 +1,7 @@
 import React, { useCallback, useRef, useState } from 'react';
 import { View, Text, StyleSheet, Alert, RefreshControl } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { REFUND_TRANSITIONS, canSaveRefund, canSendRefund, nextStatuses, refundDraft, signedMoney } from '@shopwithme/shared';
+import { REFUND_TRANSITIONS, approvalSendsMoney, canSaveRefund, canSendRefund, nextStatuses, refundDraft, signedMoney } from '@shopwithme/shared';
 import { api } from '../services/api';
 import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
@@ -71,6 +71,16 @@ export default function SellerRefundsScreen({ navigation }) {
     }
   }
 
+  function saveReview(refund, draft) {
+    const save = () => run(refund.id, () => api.updateSellerRefund(refund.id, draft), 'sellerRefunds.updateError');
+    if (!approvalSendsMoney(refund, draft)) return save();
+    const amount = `$${draft.approvedAmount}`;
+    return Alert.alert(t('sellerRefunds.initiate', { amount }), t('sellerRefunds.sendConfirm', { amount }), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('sellerRefunds.initiate', { amount }), onPress: save },
+    ]);
+  }
+
   function sendMoney(refund) {
     const amount = signedMoney(refund.approvedAmountMinor);
     Alert.alert(t('sellerRefunds.initiate', { amount }), t('sellerRefunds.sendConfirm', { amount }), [
@@ -130,7 +140,7 @@ export default function SellerRefundsScreen({ navigation }) {
                 <TextField label={t('sellerRefunds.approvedAmount')} keyboardType="decimal-pad" value={draft.approvedAmount} onChangeText={(value) => updateDraft(refund.id, 'approvedAmount', value)} />
                 <TextField label={t('sellerRefunds.tracking')} maxLength={120} value={draft.returnTrackingNumber} onChangeText={(value) => updateDraft(refund.id, 'returnTrackingNumber', value)} />
                 {draft.status === 'REJECTED' && <TextField label={t('sellerRefunds.rejectionReason')} multiline maxLength={2000} value={draft.rejectionReason} onChangeText={(value) => updateDraft(refund.id, 'rejectionReason', value)} />}
-                <Button title={t('sellerRefunds.saveReview')} onPress={() => run(refund.id, () => api.updateSellerRefund(refund.id, draft), 'sellerRefunds.updateError')} disabled={saving || !canSaveRefund(draft)} loading={saving} />
+                <Button title={t('sellerRefunds.saveReview')} onPress={() => saveReview(refund, draft)} disabled={saving || !canSaveRefund(draft)} loading={saving} />
               </View>
             )}
             {refund.status === 'APPROVED' && !paidInApp && <Text style={styles.warning}>{t('sellerRefunds.notPaidInApp')}</Text>}

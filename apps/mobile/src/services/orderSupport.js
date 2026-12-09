@@ -44,4 +44,9 @@ function sellerName(seller, fallback = 'Seller') {
   return seller?.sellerProfile?.storeName || seller?.fullName || fallback;
 }
 
-module.exports = { formatStatus, refundableItems, notificationTarget, sellerName };
+// Sellers buy too: their own purchase tickets belong in the buyer conversation, where they can't change status.
+function ticketScreenFor(ticket, userId) {
+  return ticket.buyerId === userId ? 'SupportTicket' : 'SellerSupportTicket';
+}
+
+module.exports = { formatStatus, refundableItems, notificationTarget, sellerName, ticketScreenFor };

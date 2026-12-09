@@ -4,6 +4,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { TICKET_PRIORITIES, TICKET_TRANSITIONS, nextStatuses } from '@shopwithme/shared';
 import { useAuth } from '../context/AuthContext';
 import { api } from '../services/api';
+import { ticketScreenFor } from '../services/orderSupport';
 import Screen from '../components/Screen';
 import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
@@ -33,9 +34,10 @@ export default function SellerSupportTicketScreen({ route, navigation }) {
 
   const load = useCallback(async () => {
     const { data } = await api.getSupportTicket(ticketId);
+    if (ticketScreenFor(data.ticket, user?.id) === 'SupportTicket') return navigation.replace('SupportTicket', { ticketId });
     setTicket(data.ticket);
     navigation.setOptions({ title: data.ticket.subject });
-  }, [ticketId, navigation]);
+  }, [ticketId, navigation, user?.id]);
 
   useFocusEffect(useCallback(() => {
     load().catch((requestError) => setError(requestError?.response?.data?.error || t('sellerSupport.loadTicketError')));

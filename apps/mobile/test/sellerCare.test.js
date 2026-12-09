@@ -40,3 +40,19 @@ test('canSaveClaim needs a resolution to resolve', () => {
   assert.equal(canSaveClaim({ status: 'RESOLVED', resolution: 'REPAIR' }), true);
   assert.equal(canSaveClaim({ status: 'UNDER_REVIEW', resolution: '' }), true);
 });
+
+test('claimPayload leaves out an empty resolution, which the server refuses', () => {
+  const { claimPayload } = require('@shopwithme/shared');
+  assert.deepEqual(claimPayload({ status: 'UNDER_REVIEW', resolution: '', resolutionDetails: '' }), { status: 'UNDER_REVIEW', resolution: undefined, resolutionDetails: '' });
+  assert.equal(claimPayload({ status: 'RESOLVED', resolution: 'REPAIR', resolutionDetails: 'Fixed' }).resolution, 'REPAIR');
+});
+
+test('approvalSendsMoney when approving a refund-type request paid in the app', () => {
+  const { approvalSendsMoney } = require('@shopwithme/shared');
+  const refund = (requestedResolution, payBy) => ({ requestedResolution, orderItem: { order: { payBy } } });
+  const paid = '2026-12-09T10:00:00Z';
+  assert.equal(approvalSendsMoney(refund('REFUND', paid), { status: 'APPROVED' }), true);
+  assert.equal(approvalSendsMoney(refund('REFUND', paid), { status: 'AWAITING_RETURN' }), false);
+  assert.equal(approvalSendsMoney(refund('REPAIR', paid), { status: 'APPROVED' }), false);
+  assert.equal(approvalSendsMoney(refund('REFUND', null), { status: 'APPROVED' }), false, 'order from before v1.6');
+});

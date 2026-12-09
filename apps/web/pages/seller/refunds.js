@@ -3,7 +3,7 @@ import SellerShell from '../../components/SellerShell';
 import GlassSelect from '../../components/GlassSelect';
 import { api } from '../../lib/api';
 import { usePreferences } from '../../lib/PreferencesContext';
-import { REFUND_TRANSITIONS as reviewTransitions } from '@shopwithme/shared';
+import { REFUND_TRANSITIONS as reviewTransitions, approvalSendsMoney } from '@shopwithme/shared';
 
 
 function money(minor) {
@@ -47,6 +47,8 @@ export default function SellerRefundsPage() {
   }
 
   async function updateRefund(id) {
+    const refund = refunds.find((item) => item.id === id);
+    if (approvalSendsMoney(refund, drafts[id]) && !window.confirm(t('sellerRefunds.sendConfirm', { amount: `$${drafts[id].approvedAmount}` }))) return;
     setSavingId(id);
     setError('');
     setSuccess('');
