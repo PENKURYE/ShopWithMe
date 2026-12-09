@@ -64,4 +64,21 @@ function formatAddress(address) {
   return ['line1', 'line2', 'city', 'state', 'zip', 'country'].map((field) => address[field]).filter(Boolean).join(', ');
 }
 
-module.exports = { transitionsFor, groupSales, sellerActions, canCancel, hasRefundRequest, activeTotal, formatAddress };
+// Host of a seller's tracking link, for "Track on …", or null when it isn't a plain https link. A regex, because
+// React Native's URL is incomplete. The lookahead refuses "https://aba.com.kh@evil.example", which would pose as ABA.
+function trackingHost(url) {
+  const match = typeof url === 'string' && url.match(/^https:\/\/([^/?#@\s]+)(?=[/?#]|$)/i);
+  return match ? match[1].replace(/^www\./i, '') : null;
+}
+
+// order.history from the server -> rows to show: an i18n key, the time, and the items' titles.
+function historyLines(order) {
+  const titles = new Map((order.items || []).map((item) => [item.id, item.product?.title]));
+  return (order.history || []).map(({ at, event, by, itemIds }) => ({
+    at,
+    key: event === 'CANCELLED' ? `history.CANCELLED.${by}` : `history.${event}`,
+    titles: itemIds.map((id) => titles.get(id)).filter(Boolean),
+  }));
+}
+
+module.exports = { transitionsFor, groupSales, sellerActions, canCancel, hasRefundRequest, activeTotal, formatAddress, trackingHost, historyLines };
