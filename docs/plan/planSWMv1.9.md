@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Draft, waiting for the owner's decisions D1 to D4.
+**Status:** Approved by the owner on 2026-12-10 with the recommended decisions D1 to D4. Building on the branch `v1.9-hosting-prep`.
 
 **Goal:** Once the owner chooses a host, the server can go online by changing settings, with no code changes. Uploaded files survive a move to another machine, login limits survive a restart, the server refuses unsafe settings, and there are written backup and restore steps that have been tried once for real.
 
