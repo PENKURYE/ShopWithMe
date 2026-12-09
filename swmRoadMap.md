@@ -1,6 +1,6 @@
 # ShopWithMe Roadmap
 
-**Status date:** 2026-12-09, after v1.6.1  
+**Status date:** 2026-12-10, after v1.9  
 **Purpose:** Compare what is already in the codebase with the recommended work to prepare ShopWithMe for a real multi-seller launch. This is a product and delivery roadmap, not a claim that every existing flow has passed production acceptance testing.
 
 ## Executive summary
@@ -92,10 +92,10 @@ Priorities assume the goal is to launch a marketplace that accepts real customer
 **Priority:** Required before public launch  
 **Size:** Medium
 
-- [ ] Host the backend and website with HTTPS, and then let PayWay send its messages there.
-- [ ] Replace local product and private upload directories with durable, access-controlled object storage. The private one also holds sellers' KHQR pictures.
-- [ ] Define backup/restore and retention policies for order, payment, refund, and support data.
-- [ ] Add monitoring and alerts for failed payments, refunds and storage. Failed refunds appear only on the Owner payments page now.
+- [ ] Host the backend and website with HTTPS, and then let PayWay send its messages there. v1.9 made this a matter of settings: the server refuses unsafe ones, trusts the host's proxy with `TRUST_PROXY`, and keeps limits on tries in the database. See `docs/HOSTING.md`.
+- [x] Replace local product and private upload directories with durable, access-controlled object storage. The private one also holds sellers' KHQR pictures. v1.9: folders on a lasting disk or one private S3-compatible bucket, chosen by settings. Checked with a stand-in only until a bucket exists.
+- [x] Define backup/restore and retention policies for order, payment, refund, and support data. v1.9: `docs/HOSTING.md`, daily backups kept 30 days, with one restore tried for real.
+- [ ] Add monitoring and alerts for failed payments, refunds and storage. Failed refunds appear only on the Owner payments page now. v1.9 added `/health`, which also checks the database, for an uptime service.
 - [ ] Decide whether order emails are required at launch. The only emails now are about passwords and payout details. Push notifications can follow.
 - [ ] Complete web form and mobile device acceptance checks for checkout and after-sales workflows.
 - [ ] Re-run backend, mobile, and web validation and update the test-result documentation.
@@ -122,7 +122,7 @@ Phase 1 to 3 are built, except for the open boxes above.
 2. Check v1.7 (order history and tracking links) and v1.8 (reviews) on a phone.
 3. Test PayWay in its sandbox.
 4. Make the open Phase 0 decisions.
-5. Finish Phase 4 (hosting, storage, backups and monitoring), then switch on real payments.
+5. Choose a host and follow `docs/HOSTING.md` (v1.9 prepared the code), then switch on real payments.
 6. Later: ratings on marketplace cards, with the UI consistency work, and a Report button for reviews.
 
 ## Existing project references
@@ -130,6 +130,7 @@ Phase 1 to 3 are built, except for the open boxes above.
 - [README.md](./README.md) — setup, current feature summary, and known gaps.
 - [TEST_SCENARIO_RESULTS.md](./TEST_SCENARIO_RESULTS.md) — recorded scenario results, including the order-transition and login-throttling findings.
 - [PHASE6_COMPLETION_SUMMARY.md](./PHASE6_COMPLETION_SUMMARY.md) — payments, seller care on mobile, order history and reviews (v1.6 to v1.8).
+- [HOSTING.md](./docs/HOSTING.md) — settings, first start, backups and restore for the live server.
 - [PHASE3_COMPLETION_SUMMARY.md](./PHASE3_COMPLETION_SUMMARY.md) — buyer addresses and seller setup; includes historical mobile verification limitations.
 - [planSWMv1.3.6.md](./docs/plan/planSWMv1.3.6.md) — marketplace views, theme, and language implementation plan.
 - [planSWMv1.6.md](./docs/plan/planSWMv1.6.md) — payments, refunds and payouts, with the open PayWay questions.

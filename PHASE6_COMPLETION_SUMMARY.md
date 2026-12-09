@@ -105,6 +105,20 @@ Three migrations, applied to `shopwithme` and `shopwithme_test`. None of them re
 
 51 commits from `dfc3872` to the end of v1.8, and 122 files changed, not counting `package-lock.json`.
 
+## Added later: v1.9, ready for hosting
+
+Built on 2026-12-10 on the branch `v1.9-hosting-prep` from [planSWMv1.9](docs/plan/planSWMv1.9.md). Nothing changes in the apps. Once the owner chooses a host, the server can go online by changing settings:
+
+- **Uploaded files** live in folders on a lasting disk, or in one private bucket at an S3-compatible service such as Cloudflare R2. `npm run copy-files` moves the existing files. Picture addresses don't change.
+- **Limits on tries** are counted in the database on a live server, so a restart no longer resets them.
+- **The server refuses unsafe settings,** such as a sample `JWT_SECRET`, no `CLIENT_URL` or an `http://` public address. `TRUST_PROXY` stops every visitor counting as one behind the host's HTTPS layer.
+- **`/health`** also checks the database, for an uptime service.
+- **[docs/HOSTING.md](docs/HOSTING.md)** lists every setting, the first start, backups and restore. A restore of the test database was tried: 30 tables and 21,080 rows came back the same.
+
+Two migrations add the `RateLimit` table. One new package: `@aws-sdk/client-s3` (server).
+
+Tests: backend **241** (and 5 more against the test database), mobile **77**, web **10**, all passing. The web build succeeds. The final review found that a dropped connection to the storage service gave error 400 instead of 500, that limit end times were stored 7 hours off, that an unreadable upload folder looked like "not found", and that a wrong bucket name looked like a missing file. All four were fixed. Storage services are checked only with a stand-in until there's a bucket.
+
 ## Plans
 
-[v1.6](docs/plan/planSWMv1.6.md) · [v1.6.1](docs/plan/planSWMv1.6.1.md) · [v1.7](docs/plan/planSWMv1.7.md) · [v1.8](docs/plan/planSWMv1.8.md)
+[v1.6](docs/plan/planSWMv1.6.md) · [v1.6.1](docs/plan/planSWMv1.6.1.md) · [v1.7](docs/plan/planSWMv1.7.md) · [v1.8](docs/plan/planSWMv1.8.md) · [v1.9](docs/plan/planSWMv1.9.md)

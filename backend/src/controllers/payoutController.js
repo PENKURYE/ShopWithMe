@@ -1,19 +1,16 @@
 // Where a seller wants their money. Only that seller and the owner may see it; buyers never do.
-const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
 const prisma = require('../config/prisma');
 const { comparePassword } = require('../utils/auth');
 const { audit, notify } = require('../utils/moduleEvents');
 const { sellerEarnings } = require('../payments/earnings');
 const { emailAvailable, sendEmail, sendInBackground } = require('../utils/mailer');
-const { privateUploadDirectory } = require('../middleware/upload');
+const storage = require('../storage');
 const { matchesImageSignature } = require('./sellerController');
 
 const METHODS = ['KHQR', 'BANK'];
 const extensions = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
-const fileOf = (key) => path.join(privateUploadDirectory, key);
-const removeFile = (key) => fs.promises.unlink(fileOf(key)).catch((error) => console.error('Could not remove a KHQR picture:', error.message));
+const removeFile = (key) => storage.remove('private', key).catch((error) => console.error('Could not remove a KHQR picture:', error.message));
 
 const presentDetails = (details) => details && {
   method: details.method,
@@ -65,8 +62,7 @@ async function savePayoutDetails(req, res) {
 
   if (file) {
     Object.assign(data, { khqrKey: `${crypto.randomUUID()}.${extensions[file.mimetype]}`, khqrType: file.mimetype });
-    await fs.promises.mkdir(privateUploadDirectory, { recursive: true });
-    await fs.promises.writeFile(fileOf(data.khqrKey), file.buffer, { flag: 'wx' });
+    await storage.save('private', data.khqrKey, file.buffer, file.mimetype);
   }
   let saved;
   let before;
@@ -102,9 +98,10 @@ If this wasn't you, change your password now, then check your payout details on 
 async function sendKhqr(res, sellerId) {
   const details = await prisma.payoutDetails.findUnique({ where: { sellerId } });
   if (!details?.khqrKey) return res.status(404).json({ error: 'There is no KHQR picture' });
-  res.set({ 'Content-Type': details.khqrType, 'X-Content-Type-Options': 'nosniff' });
-  return res.sendFile(fileOf(details.khqrKey), { cacheControl: false, headers: { 'Cache-Control': 'private, no-store' } }, (error) => {
-    if (error && !res.headersSent) res.status(404).json({ error: 'There is no KHQR picture' });
+  return storage.send(res, 'private', details.khqrKey, {
+    headers: { 'Content-Type': details.khqrType, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' },
+    sendOptions: { cacheControl: false },
+    notFound: () => res.status(404).json({ error: 'There is no KHQR picture' }),
   });
 }
 

@@ -1,10 +1,9 @@
-const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const prisma = require('../config/prisma');
 const { audit, notify } = require('../utils/moduleEvents');
 const { visibleToSeller } = require('../utils/orderStatus');
-const { privateUploadDirectory } = require('../middleware/upload');
+const storage = require('../storage');
 
 const ticketStatuses = ['OPEN', 'IN_PROGRESS', 'WAITING_FOR_BUYER', 'RESOLVED', 'CLOSED'];
 const priorities = ['LOW', 'NORMAL', 'HIGH', 'URGENT'];
@@ -413,15 +412,13 @@ async function uploadAttachments(req, res) {
   if (!req.files?.length) return res.status(400).json({ error: 'Choose at least one attachment' });
   const invalidFile = req.files.find((file) => !matchesSignature(file.buffer, file.mimetype));
   if (invalidFile) return res.status(400).json({ error: `${invalidFile.originalname} does not match an allowed file type` });
-  await fs.promises.mkdir(privateUploadDirectory, { recursive: true });
 
   const saved = [];
   try {
     for (const file of req.files) {
       const storageKey = `${crypto.randomUUID()}.${extensionFor(file.mimetype)}`;
-      const storagePath = path.join(privateUploadDirectory, storageKey);
-      await fs.promises.writeFile(storagePath, file.buffer, { flag: 'wx' });
-      saved.push({ storageKey, storagePath, file });
+      await storage.save('private', storageKey, file.buffer, file.mimetype);
+      saved.push({ storageKey, file });
     }
     const attachments = await prisma.$transaction(async (tx) => {
       const records = [];
@@ -443,9 +440,7 @@ async function uploadAttachments(req, res) {
     });
     res.status(201).json({ attachments });
   } catch (error) {
-    await Promise.all(saved.map((stored) => fs.promises.unlink(stored.storagePath).catch((unlinkError) => {
-      if (unlinkError.code !== 'ENOENT') throw unlinkError;
-    })));
+    await Promise.all(saved.map((stored) => storage.remove('private', stored.storageKey)));
     throw error;
   }
 }
@@ -456,12 +451,13 @@ async function downloadAttachment(req, res) {
     select: { storageKey: true, fileName: true, mimeType: true },
   });
   if (!attachment) return res.status(404).json({ error: 'Attachment not found' });
-  const filePath = path.join(privateUploadDirectory, attachment.storageKey);
-  res.setHeader('Content-Type', attachment.mimeType);
-  res.setHeader('Content-Disposition', `attachment; filename*=UTF-8''${encodeURIComponent(attachment.fileName)}`);
-  res.setHeader('X-Content-Type-Options', 'nosniff');
-  res.sendFile(filePath, (error) => {
-    if (error && !res.headersSent) res.status(error.statusCode || 404).json({ error: 'Attachment could not be retrieved' });
+  await storage.send(res, 'private', attachment.storageKey, {
+    headers: {
+      'Content-Type': attachment.mimeType,
+      'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(attachment.fileName)}`,
+      'X-Content-Type-Options': 'nosniff',
+    },
+    notFound: () => res.status(404).json({ error: 'Attachment could not be retrieved' }),
   });
 }
 
