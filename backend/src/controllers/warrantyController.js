@@ -246,6 +246,7 @@ function validatePolicy({ enabled, type, durationValue, durationUnit, coverage, 
 }
 
 module.exports = {
+  allowedClaimTransitions,
   listMyWarranties,
   listSellerPolicies,
   savePolicy,

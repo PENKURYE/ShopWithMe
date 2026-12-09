@@ -313,6 +313,7 @@ async function releaseRefundReservation(tx, refund, nextStatus, approvedAmountMi
 }
 
 module.exports = {
+  allowedTransitions,
   listMyRefunds,
   requestRefund,
   listSellerRefunds,
