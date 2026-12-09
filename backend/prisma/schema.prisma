@@ -222,6 +222,7 @@ model OrderItem {
   refundReservedQuantity    Int       @default(0)
   courier                   String?
   trackingNumber            String?
+  trackingUrl               String? // https only, checked by parseShipment
   commissionBps             Int       @default(0) // hundredths of a percent, saved when the item is paid
   deliveredAt               DateTime?
 

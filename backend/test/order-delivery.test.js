@@ -325,12 +325,33 @@ test('tracking can be corrected only while shipped', async (t) => {
 
 test('shipment text is trimmed and limited', () => {
   const { parseShipment } = require('../src/utils/orderStatus');
-  assert.deepEqual(parseShipment({ courier: ' J&T ', trackingNumber: '  ' }), { data: { courier: 'J&T', trackingNumber: null } });
-  assert.deepEqual(parseShipment({}), { data: { courier: null, trackingNumber: null } });
+  assert.deepEqual(parseShipment({ courier: ' J&T ', trackingNumber: '  ' }), { data: { courier: 'J&T', trackingNumber: null, trackingUrl: null } });
+  assert.deepEqual(parseShipment({}), { data: { courier: null, trackingNumber: null, trackingUrl: null } });
   assert.equal(parseShipment({ courier: 'x'.repeat(80), trackingNumber: 'x'.repeat(120) }).error, undefined);
   assert.equal(parseShipment({ courier: 'x'.repeat(81) }).field, 'courier');
   assert.equal(parseShipment({ trackingNumber: 'x'.repeat(121) }).field, 'trackingNumber');
   assert.equal(parseShipment({ courier: 5 }).field, 'courier');
+});
+
+test('a tracking link must be a plain https address', () => {
+  const { parseShipment } = require('../src/utils/orderStatus');
+  assert.equal(parseShipment({ trackingUrl: ' https://jtexpress.com.kh/track?no=1 ' }).data.trackingUrl, 'https://jtexpress.com.kh/track?no=1');
+  assert.equal(parseShipment({ trackingUrl: '  ' }).data.trackingUrl, null);
+  for (const bad of ['javascript:alert(1)', 'http://jtexpress.com.kh', 'https://aba.com.kh@evil.example/x', 'https://localhost/x', `https://a.com/${'x'.repeat(490)}`, 42]) {
+    assert.equal(parseShipment({ trackingUrl: bad }).field, 'trackingUrl', String(bad));
+  }
+});
+
+test('shipping and correcting tracking save the link', async (t) => {
+  const db = orderDb(['Shirt', 'seller-a', 'PAID']);
+  const { updateSaleStatus, updateTracking } = controller(t, db);
+  await call(updateSaleStatus, { ...sellerA, params: { id: 'Shirt' }, body: { status: 'SHIPPED', trackingUrl: 'https://a.com/1' } });
+  assert.equal(db.store.orderItem[0].trackingUrl, 'https://a.com/1');
+  await call(updateTracking, { ...sellerA, params: { id: 'order-1' }, body: { trackingUrl: 'https://a.com/2' } });
+  assert.equal(db.store.orderItem[0].trackingUrl, 'https://a.com/2');
+  const res = await call(updateTracking, { ...sellerA, params: { id: 'order-1' }, body: { trackingUrl: 'http://a.com/3' } });
+  assert.equal(res.statusCode, 400);
+  assert.equal(db.store.orderItem[0].trackingUrl, 'https://a.com/2');
 });
 
 test('the order route does not accept CANCELLED or PENDING', async (t) => {

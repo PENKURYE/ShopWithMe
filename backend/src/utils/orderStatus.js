@@ -67,6 +67,18 @@ function parseShipment(body) {
     if (value.length > max) return { error: `${label} must be ${max} characters or fewer`, field };
     data[field] = value || null;
   }
+  const raw = body?.trackingUrl ?? '';
+  if (typeof raw !== 'string') return { error: 'Tracking link must be text', field: 'trackingUrl' };
+  data.trackingUrl = raw.trim() || null;
+  if (data.trackingUrl) {
+    if (data.trackingUrl.length > 500) return { error: 'Tracking link must be 500 characters or fewer', field: 'trackingUrl' };
+    // Buyers open this link, so only a plain https address. "user@" would let any site pose as the courier.
+    let url = null;
+    try { url = new URL(data.trackingUrl); } catch { /* checked below */ }
+    if (!url || url.protocol !== 'https:' || url.username || url.password || !url.hostname.includes('.')) {
+      return { error: 'Tracking link must be a web address starting with https://', field: 'trackingUrl' };
+    }
+  }
   return { data };
 }
 
