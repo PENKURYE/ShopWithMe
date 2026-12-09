@@ -27,6 +27,12 @@ function requireAuth(req, res, next) {
   }).catch(next);
 }
 
+// For public pages that show more to some users: requireAuth's checks, but a missing or bad token carries on as anyone.
+// A database failure still goes to next(error).
+function optionalAuth(req, res, next) {
+  requireAuth(req, { status: () => ({ json: () => next() }) }, next);
+}
+
 function requireSeller(req, res, next) {
   if (!req.user?.id) {
     return res.status(401).json({ error: 'Authentication required' });
@@ -52,4 +58,4 @@ function requireAdmin(req, res, next) {
     .catch(next);
 }
 
-module.exports = { requireAuth, requireSeller, requireAdmin };
+module.exports = { requireAuth, optionalAuth, requireSeller, requireAdmin };

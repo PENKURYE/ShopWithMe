@@ -71,7 +71,7 @@ export default function OrdersScreen({ navigation }) {
               <StatusPill status={awaitingPayment(order) ? 'AWAITING_PAYMENT' : order.status} />
             </View>
             {order.items.map((item) => (
-              <OrderLine key={item.id} item={item} disabled={busy} unpaid={awaitingPayment(order)} onCancel={canCancel(item, 'buyer', order) ? () => confirmCancel(item) : undefined} />
+              <OrderLine key={item.id} item={item} disabled={busy} unpaid={awaitingPayment(order)} onCancel={canCancel(item, 'buyer', order) ? () => confirmCancel(item) : undefined} onReview={() => navigation.navigate('ProductDetail', { id: item.productId, review: true })} />
             ))}
             {order.address && <Text style={type.small}>{t('orders.deliveringTo', { address: formatAddress(order.address) })}</Text>}
             <Text style={styles.total}>{t('cart.totalAmount', { amount: activeTotal(order.items).toFixed(2) })}</Text>

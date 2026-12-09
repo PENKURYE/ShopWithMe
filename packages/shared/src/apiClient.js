@@ -82,6 +82,13 @@ function createApiClient({ baseURL, getToken }) {
     updateProduct: (id, data) => instance.put(`/products/${id}`, data),
     deleteProduct: (id) => instance.delete(`/products/${id}`),
 
+    // Reviews
+    productReviews: (id, page = 1) => instance.get(`/products/${id}/reviews`, { params: { page } }),
+    myReview: (id) => instance.get(`/products/${id}/reviews/mine`),
+    saveReview: (id, data) => instance.put(`/products/${id}/reviews/mine`, data),
+    deleteReview: (id) => instance.delete(`/products/${id}/reviews/mine`),
+    setReviewHidden: (reviewId, hidden) => instance.patch(`/admin/reviews/${reviewId}`, { hidden }),
+
     // Cart
     getCart: () => instance.get('/cart'),
     addToCart: (data) => instance.post('/cart', data),

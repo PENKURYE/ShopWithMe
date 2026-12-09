@@ -22,7 +22,7 @@ Real payments are not switched on yet. The code for ABA PayWay is written, but o
 | Customer care | Warranty claims, refund requests/review, seller conversations, support tickets, attachments, and in-app notifications | Implemented on web and mobile, for buyers and sellers. The seller screens on mobile were checked on a phone (v1.6.1). Mobile shows attachment names but can't open them |
 | Refund execution | Cancelling a paid item, or approving a request for money, sends the money back. Refused refunds go to the shop owner | Implemented with the pretend payment company |
 | Seller payouts | Sellers add a KHQR or bank account and see their earnings. The shop owner sends the money by hand and records it | Implemented on web. Automatic payouts are not planned for the first release |
-| Reviews | A legacy `Review` model remains | No reviews API/UI; product pages state reviews are unavailable |
+| Reviews | Buyers who received a product rate it 1 to 5 stars and may write a review; product pages show the average and the reviews; the shop owner can hide a review | Implemented on web and mobile (v1.8). Not shown on marketplace cards yet; no Report button |
 
 Each version's plan is in `docs/plan`.
 
@@ -107,10 +107,10 @@ Priorities assume the goal is to launch a marketplace that accepts real customer
 **Priority:** Trust and marketplace growth  
 **Size:** Medium
 
-- [ ] Allow reviews only for eligible completed purchases.
-- [ ] Enforce one review per eligible order item and validate rating/content.
-- [ ] Add review listing and submission UI to product details on web and mobile.
-- [ ] Add moderation/reporting policy and tests for ownership and eligibility.
+- [x] Allow reviews only for eligible completed purchases: a delivered item, and never the product's own seller.
+- [x] Enforce one review per buyer per product (decided in v1.8, instead of one per order item) and validate rating/content.
+- [x] Add review listing and submission UI to product details on web and mobile. The phone check in Expo Go is still open.
+- [ ] Add moderation/reporting policy and tests for ownership and eligibility. The shop owner can hide reviews; a Report button and a written policy are still to do.
 
 **Acceptance:** Product ratings and reviews are tied to genuine eligible purchases and cannot be submitted or edited by unrelated users.
 
@@ -119,16 +119,17 @@ Priorities assume the goal is to launch a marketplace that accepts real customer
 Phase 1 to 3 are built, except for the open boxes above.
 
 1. Check the mobile payment flow on a phone.
-2. Check v1.7 (order history and tracking links) on a phone.
+2. Check v1.7 (order history and tracking links) and v1.8 (reviews) on a phone.
 3. Test PayWay in its sandbox.
 4. Make the open Phase 0 decisions.
 5. Finish Phase 4 (hosting, storage, backups and monitoring), then switch on real payments.
-6. Add reviews (Phase 5).
+6. Later: ratings on marketplace cards, with the UI consistency work, and a Report button for reviews.
 
 ## Existing project references
 
 - [README.md](./README.md) — setup, current feature summary, and known gaps.
 - [TEST_SCENARIO_RESULTS.md](./TEST_SCENARIO_RESULTS.md) — recorded scenario results, including the order-transition and login-throttling findings.
+- [PHASE6_COMPLETION_SUMMARY.md](./PHASE6_COMPLETION_SUMMARY.md) — payments, seller care on mobile, order history and reviews (v1.6 to v1.8).
 - [PHASE3_COMPLETION_SUMMARY.md](./PHASE3_COMPLETION_SUMMARY.md) — buyer addresses and seller setup; includes historical mobile verification limitations.
 - [planSWMv1.3.6.md](./docs/plan/planSWMv1.3.6.md) — marketplace views, theme, and language implementation plan.
 - [planSWMv1.6.md](./docs/plan/planSWMv1.6.md) — payments, refunds and payouts, with the open PayWay questions.

@@ -117,28 +117,9 @@ Three migrations. They only add things, and no data is removed:
 
 38 commits from `f53236d` to `dfc3872`, and 105 files changed, not counting `package-lock.json`. The v1.6 plan is one more commit.
 
-## Added later: v1.6.1, seller care on mobile
+## Later work
 
-Built on 2026-12-09 on the branch `v1.6.1-seller-care` from [planSWMv1.6.1](docs/plan/planSWMv1.6.1.md). In seller mode, Profile has a **Customer care** card. From there, sellers can:
-
-- answer support tickets, with photos, status, priority and internal notes
-- review refund requests and send the money back
-- move warranty claims forward
-
-Support, refund and warranty notifications open these screens. Web and mobile now share one copy of the status rules, and a backend test checks it against the server.
-
-Tests: backend **207**, mobile **71**, web **10**, all passing. The web build succeeds. The owner checked it on a phone on 2026-12-09. The final review found three bugs, which were fixed. One of them, warranty claims failing with "Invalid claim resolution", was also broken on web.
-
-## Added later: v1.7, order history and tracking links
-
-Built on 2026-12-10 on the branch `v1.7-order-history` from [planSWMv1.7](docs/plan/planSWMv1.7.md). On web and mobile:
-
-- buyers can open **Order history** under each order. It shows when the order was placed, paid, shipped, delivered or cancelled, which items each step was for, and who cancelled
-- sellers can add a **Tracking link** when they ship, and buyers see **Track on** followed by the link's site name
-
-The history comes from records the server already kept, so older orders show it too. The server accepts only plain `https://` links with an ordinary site name, so a link can't pose as ABA or a courier. One new database column, `OrderItem.trackingUrl`, was added to `shopwithme` and `shopwithme_test`.
-
-Tests: backend **212**, mobile **74**, web **10**, all passing. The web build and the iOS and Android bundles succeed. Checked in a browser on the test database in English and Khmer, light and dark, at desktop and phone width. The final review found lookalike-letter links getting through and an owner's cancellation shown as the seller's; both were fixed. The phone check in Expo Go is still open.
+v1.6 to v1.8 (payments, seller care on mobile, order history and reviews) are in [Phase 6](PHASE6_COMPLETION_SUMMARY.md).
 
 ## Plans
 

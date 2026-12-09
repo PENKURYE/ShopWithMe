@@ -4,6 +4,7 @@ import { useRouter } from 'next/router';
 import { api, assetUrl } from '../../lib/api';
 import { useAuth } from '../../lib/AuthContext';
 import { usePreferences } from '../../lib/PreferencesContext';
+import ProductReviews from '../../components/ProductReviews';
 
 export default function ProductDetailPage() {
   const router = useRouter();
@@ -110,10 +111,6 @@ export default function ProductDetailPage() {
             {product.warrantyPolicy.exclusions && <small>{t('product.exclusions', { text: product.warrantyPolicy.exclusions })}</small>}
           </section>
         )}
-        <section className="product-review-unavailable" aria-label={t('product.reviewsLabel')}>
-          <h2>{t('product.reviews')}</h2>
-          <p>{t('product.reviewsUnavailable')}</p>
-        </section>
         {product.trackInventory && (
           <p className="product-stock-note">
             {product.stock > 0 ? t('product.inStock', { count: product.stock }) : t('product.outOfStock')}
@@ -144,6 +141,7 @@ export default function ProductDetailPage() {
             {message} {addedToCart && <Link href="/cart">{t('product.viewCart')}</Link>}
           </p>
         )}
+        <ProductReviews product={product} />
       </div>
     </div>
   );
