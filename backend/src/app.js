@@ -3,6 +3,7 @@ const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
 const storage = require('./storage');
+const prisma = require('./config/prisma');
 
 const authRoutes = require('./routes/authRoutes');
 const sellerRoutes = require('./routes/sellerRoutes');
@@ -17,6 +18,8 @@ const paymentRoutes = require('./routes/paymentRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 
 const app = express();
+// The host's proxy passes on the visitor's address; without this every visitor would look like the proxy.
+if (/^[1-9]\d*$/.test(process.env.TRUST_PROXY || '')) app.set('trust proxy', Number(process.env.TRUST_PROXY));
 
 app.use(helmet());
 app.use(cors({ origin: process.env.CLIENT_URL || '*' }));
@@ -31,7 +34,16 @@ app.get('/uploads/:file', (req, res, next) => storage.send(res, 'public', req.pa
   notFound: next,
 }).catch(next));
 
-app.get('/health', (req, res) => res.json({ status: 'ok' }));
+// For the host's health check: answers 503 when the database can't be reached.
+app.get('/health', async (req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ status: 'ok' });
+  } catch (error) {
+    console.error('Health check: database unavailable:', error.message);
+    res.status(503).json({ status: 'database unavailable' });
+  }
+});
 
 app.use('/api/auth', authRoutes);
 app.use('/api/sellers', sellerRoutes);
