@@ -68,6 +68,8 @@ async function deleteReview(req, res) {
   if (!product) return res.status(404).json({ error: 'Product not found' });
   const review = await prisma.review.findUnique({ where: own(product.id, req.user.id) });
   if (!review) return res.status(404).json({ error: 'Review not found' });
+  // Deleting and writing it again would make a hidden review public again.
+  if (review.hiddenAt) return res.status(409).json({ error: 'The shop hid this review, so it cannot be deleted' });
   await prisma.review.deleteMany({ where: { id: review.id } });
   res.status(204).send();
 }

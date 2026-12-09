@@ -169,3 +169,12 @@ test('optional sign-in lets a missing or bad token through as anyone', async (t)
     assert.equal(req.user, undefined);
   }
 });
+
+test('a hidden review cannot be deleted and posted again to undo the hide', async (t) => {
+  const db = listedDb();
+  db.store.review.find((r) => r.id === 'r-sok').hiddenAt = new Date();
+  const { deleteReview } = controller(t, db);
+  const res = await call(deleteReview, as('buyer-1'));
+  assert.equal(res.statusCode, 409);
+  assert.ok(db.store.review.some((r) => r.id === 'r-sok'), 'still there, still hidden');
+});

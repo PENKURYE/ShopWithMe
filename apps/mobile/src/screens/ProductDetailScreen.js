@@ -16,6 +16,7 @@ export default function ProductDetailScreen({ route }) {
   const styles = useThemedStyles(createStyles);
   const { id, review } = route.params;
   const scrollRef = useRef(null);
+  const scrolled = useRef(false); // once: later layout changes (typing, Show more) must not pull the view back
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -73,7 +74,11 @@ export default function ProductDetailScreen({ route }) {
         )}
       </GlassCard>
       {/* From Orders' Write a review: scroll down to the reviews once they are laid out. */}
-      <ProductReviews product={product} onLayout={review ? (event) => scrollRef.current?.scrollTo({ y: event.nativeEvent.layout.y, animated: true }) : undefined} />
+      <ProductReviews product={product} onLayout={review ? (event) => {
+        if (scrolled.current) return;
+        scrolled.current = true;
+        scrollRef.current?.scrollTo({ y: event.nativeEvent.layout.y, animated: true });
+      } : undefined} />
     </Screen>
   );
 }

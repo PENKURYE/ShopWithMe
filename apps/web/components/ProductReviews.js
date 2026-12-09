@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { REVIEW_MAX, reviewDraftError, starText } from '@shopwithme/shared';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
@@ -17,6 +17,8 @@ export default function ProductReviews({ product }) {
   const [draft, setDraft] = useState(draftFrom(null));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [loadingMore, setLoadingMore] = useState(false);
+  const scrolled = useRef(false);
   const errorText = (err, key) => err?.response?.data?.error || t(key);
 
   async function loadList(page = 1) {
@@ -44,7 +46,9 @@ export default function ProductReviews({ product }) {
   useEffect(() => { loadMine(); }, [product.id, user?.id]);
   // Orders links here with #write-review; the form appears only after loading, so the browser can't scroll to it alone.
   useEffect(() => {
-    if (mine && window.location.hash === '#write-review') document.getElementById('write-review')?.scrollIntoView({ block: 'center' });
+    if (!mine || scrolled.current || window.location.hash !== '#write-review') return;
+    scrolled.current = true;
+    document.getElementById('write-review')?.scrollIntoView({ block: 'center' });
   }, [mine]);
 
   async function run(request) {
@@ -107,7 +111,7 @@ export default function ProductReviews({ product }) {
           </label>
           {error && <p className="commerce-error" role="alert">{error}</p>}
           <div className="product-review-actions">
-            {mine.review && <button type="button" className="order-line-action is-danger" disabled={busy} onClick={remove}>{t('reviews.delete')}</button>}
+            {mine.review && !mine.review.hidden && <button type="button" className="order-line-action is-danger" disabled={busy} onClick={remove}>{t('reviews.delete')}</button>}
             <button type="submit" className="commerce-primary-button" disabled={busy || Boolean(reviewDraftError(draft))}>
               {busy ? t('common.saving') : t('reviews.save')}
             </button>
@@ -138,7 +142,8 @@ export default function ProductReviews({ product }) {
         </ul>
       )}
       {list && list.reviews.length < list.total && (
-        <button type="button" className="order-line-action" onClick={() => loadList(list.page + 1)}>{t('reviews.showMore')}</button>
+        <button type="button" className="order-line-action" disabled={loadingMore}
+          onClick={() => { setLoadingMore(true); loadList(list.page + 1).finally(() => setLoadingMore(false)); }}>{t('reviews.showMore')}</button>
       )}
     </section>
   );

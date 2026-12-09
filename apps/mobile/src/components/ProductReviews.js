@@ -25,6 +25,7 @@ export default function ProductReviews({ product, onLayout }) {
   const [draft, setDraft] = useState(draftFrom(null));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [loadingMore, setLoadingMore] = useState(false);
   const errorText = (err, key) => err?.response?.data?.error || t(key);
 
   async function loadList(page = 1) {
@@ -72,7 +73,8 @@ export default function ProductReviews({ product, onLayout }) {
 
   const summary = list?.summary;
   return (
-    <View onLayout={onLayout}>
+    // onLayout only once the buyer's part has loaded, so the screen scrolls to the finished card, not a half-loaded one.
+    <View onLayout={mine || !user ? onLayout : undefined}>
     <GlassCard style={styles.card} padding={20}>
       <Text style={type.cardTitle} accessibilityRole="header">{t('reviews.title')}</Text>
       <Notice text={listError} />
@@ -100,7 +102,7 @@ export default function ProductReviews({ product, onLayout }) {
             hint={`${draft.comment.length}/${REVIEW_MAX}`} onChangeText={(comment) => setDraft((current) => ({ ...current, comment }))} />
           <Notice text={error} />
           <View style={styles.actions}>
-            {mine.review && <Button title={t('reviews.delete')} variant="danger" onPress={confirmDelete} disabled={busy} />}
+            {mine.review && !mine.review.hidden && <Button title={t('reviews.delete')} variant="danger" onPress={confirmDelete} disabled={busy} />}
             <Button title={t('reviews.save')} onPress={() => run(() => api.saveReview(product.id, draft))} loading={busy} disabled={Boolean(reviewDraftError(draft))} />
           </View>
         </View>
@@ -116,7 +118,8 @@ export default function ProductReviews({ product, onLayout }) {
         </View>
       ))}
       {list && list.reviews.length < list.total && (
-        <Button title={t('reviews.showMore')} variant="quiet" onPress={() => loadList(list.page + 1)} />
+        <Button title={t('reviews.showMore')} variant="quiet" disabled={loadingMore}
+          onPress={() => { setLoadingMore(true); loadList(list.page + 1).finally(() => setLoadingMore(false)); }} />
       )}
     </GlassCard>
     </View>
