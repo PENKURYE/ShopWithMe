@@ -87,6 +87,7 @@ function fakeDb() {
     },
     user: table('user'),
     sellerProfile: table('sellerProfile'),
+    auditEvent: { findMany: async () => [] }, // order history; tested in order-delivery.test.js
   };
   db.$transaction = async (callback) => callback(db);
   return db;

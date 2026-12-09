@@ -8,6 +8,7 @@ const { apiOrigin, parsePaymentChoice } = require('./paymentController');
 const {
   visibleToSeller, undecidedRefunds, isShippingHeld, parseShipment, deriveOrderStatus, changeItemStatus,
 } = require('../utils/orderStatus');
+const { orderHistory } = require('../utils/orderHistory');
 
 const MAX_UNPAID_ORDERS = 3; // so nobody can lock up a shop's stock
 const MAX_TOTAL_MINOR = 2_147_483_647; // the largest whole number a payment can hold
@@ -204,7 +205,18 @@ async function myOrders(req, res) {
     },
     orderBy: { createdAt: 'desc' },
   });
-  res.json({ orders });
+  // Limited to this buyer's own order and item ids, so no one else's events are read.
+  const events = orders.length ? await prisma.auditEvent.findMany({
+    where: {
+      OR: [
+        { entityType: 'ORDER', entityId: { in: orders.map((order) => order.id) } },
+        { entityType: 'ORDER_ITEM', entityId: { in: orders.flatMap((order) => order.items.map((item) => item.id)) } },
+      ],
+    },
+    orderBy: { createdAt: 'asc' },
+    select: { entityType: true, entityId: true, action: true, toStatus: true, actorId: true, createdAt: true },
+  }) : [];
+  res.json({ orders: orders.map((order) => ({ ...order, history: orderHistory(order, events) })) });
 }
 
 // Seller: view incoming order items for products they sell.
