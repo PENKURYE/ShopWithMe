@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Draft, waiting for the owner's decisions D1 to D6. Branch `v1.8-reviews`.
+**Status:** Approved by the owner on 2026-12-10 with the recommended decisions D1 to D6, built natively. Branch `v1.8-reviews`.
 
 **Goal:** A buyer who received a product can rate it from 1 to 5 stars and write a short review. Everyone sees the product's average rating and its reviews, and the shop owner can hide a review that breaks the rules.
 
