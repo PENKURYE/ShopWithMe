@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Approved by the owner on 2026-12-09 with the recommended decisions D1 to D3. Built on 2026-12-10 on the branch `v1.7-order-history` in Tasks 1 to 6, reviewed, and fixed after review. Open: the phone check in Expo Go (Task 5 Step 5). Not merged yet.
+**Status:** Approved by the owner on 2026-12-09 with the recommended decisions D1 to D3. Built on 2026-12-10 on the branch `v1.7-order-history` in Tasks 1 to 6, reviewed, and fixed after review. The owner approved the merge on 2026-12-10. Merged into `master`.
 
 **Goal:** A buyer can see when each part of their order was placed, paid, shipped, delivered or cancelled, and who did it, and can open the courier's tracking page from the order.
 
