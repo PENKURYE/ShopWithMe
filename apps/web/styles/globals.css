@@ -3090,7 +3090,9 @@ textarea:focus-visible {
   white-space: pre-wrap;
 }
 
-.product-review-unavailable {
+.product-reviews {
+  display: grid;
+  gap: 12px;
   margin-top: 24px;
   padding-top: 16px;
   border-top: 1px solid var(--border-7080b1-a16);
@@ -3098,14 +3100,121 @@ textarea:focus-visible {
   font-size: 13px;
 }
 
-.product-review-unavailable h2 {
-  margin: 0 0 6px;
+.product-reviews h2,
+.product-reviews h3 {
+  margin: 0;
   color: var(--text-1b2c5d);
   font-size: 16px;
 }
 
-.product-review-unavailable p {
+.product-reviews p {
   margin: 0;
+}
+
+.product-reviews-stars {
+  color: #e0a526;
+  letter-spacing: 1px;
+}
+
+.product-reviews-summary {
+  color: var(--text-1b2c5d);
+  font-weight: 600;
+}
+
+.product-reviews-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.product-review-form {
+  display: grid;
+  gap: 10px;
+  padding: 13px 15px;
+  border: 1px solid var(--border-ffffff-a80);
+  border-radius: 15px;
+  background: var(--surface-f7f8ff-a72);
+}
+
+.product-review-form fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.product-review-picker {
+  display: flex;
+  gap: 4px;
+}
+
+.product-review-picker button {
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  background: none;
+  color: var(--text-77809a);
+  font-size: 26px;
+  cursor: pointer;
+}
+
+.product-review-picker button.is-on {
+  color: #e0a526;
+}
+
+.product-review-comment {
+  display: grid;
+  gap: 4px;
+}
+
+.product-review-comment textarea {
+  width: 100%;
+  font: inherit;
+  resize: vertical;
+}
+
+.product-review-comment small {
+  justify-self: end;
+}
+
+.product-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.product-review-list {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.product-review-list li.is-hidden {
+  opacity: 0.6;
+}
+
+.product-review-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.product-review-text {
+  color: var(--text-465477);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.product-review-tag,
+.product-review-hidden-note {
+  color: var(--text-96384a);
+  font-weight: 600;
 }
 
 .product-quantity-field {

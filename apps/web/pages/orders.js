@@ -138,6 +138,7 @@ export default function OrdersPage() {
                         {!refund && hasRefundRequest(item) && <Link className="order-line-action" href="/refunds">{t('delivery.refundRequested')}</Link>}
                         <span className="order-line-links">
                           {item.sellerId && !neverPaid(order) && <Link className="order-refund-link" href={{ pathname: '/support', query: { compose: '1', sellerId: item.sellerId, orderId: order.id, productId: item.productId, subject: t('product.questionAbout', { title: item.product?.title || t('orders.yourOrder') }) } }}>{t('product.contactSeller')}</Link>}
+                          {item.status === 'DELIVERED' && <Link className="order-refund-link" href={`/products/${item.productId}#write-review`}>{t('reviews.write')}</Link>}
                           {item.status !== 'CANCELLED' && !neverPaid(order) && <Link className="order-refund-link" href={`/refunds?orderItem=${item.id}`}>{t('orders.requestRefund')}</Link>}
                           {canCancel(item, 'buyer', order) && (
                             <button type="button" className="order-line-action is-danger" disabled={Boolean(cancellingId)} onClick={() => cancelItem(order, item)}
