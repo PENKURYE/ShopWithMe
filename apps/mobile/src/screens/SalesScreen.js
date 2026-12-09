@@ -46,8 +46,8 @@ function SaleCard({ sale, reload }) {
   function openForm(isCorrection) {
     setCorrecting(isCorrection);
     setShipment(isCorrection
-      ? { courier: shipped.courier || '', trackingNumber: shipped.trackingNumber || '' }
-      : { courier: '', trackingNumber: '' });
+      ? { courier: shipped.courier || '', trackingNumber: shipped.trackingNumber || '', trackingUrl: shipped.trackingUrl || '' }
+      : { courier: '', trackingNumber: '', trackingUrl: '' });
   }
 
   function confirmCancel(item) {
@@ -81,6 +81,7 @@ function SaleCard({ sale, reload }) {
         <View>
           <TextField label={t('delivery.courier')} value={shipment.courier} maxLength={80} onChangeText={(courier) => setShipment((current) => ({ ...current, courier }))} />
           <TextField label={t('delivery.tracking')} value={shipment.trackingNumber} maxLength={120} autoCapitalize="characters" autoCorrect={false} onChangeText={(trackingNumber) => setShipment((current) => ({ ...current, trackingNumber }))} />
+          <TextField label={t('delivery.trackingLink')} value={shipment.trackingUrl} maxLength={500} keyboardType="url" autoCapitalize="none" autoCorrect={false} placeholder="https://" onChangeText={(trackingUrl) => setShipment((current) => ({ ...current, trackingUrl }))} />
           <View style={styles.actions}>
             <Button title={t('delivery.back')} variant="quiet" onPress={() => setShipment(null)} disabled={busy} />
             <Button
