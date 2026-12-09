@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Draft, waiting for the owner's decisions D1 to D3. Branch `v1.7-order-history`.
+**Status:** Approved by the owner on 2026-12-09 with the recommended decisions D1 to D3, built natively in one session. Branch `v1.7-order-history`.
 
 **Goal:** A buyer can see when each part of their order was placed, paid, shipped, delivered or cancelled, and who did it, and can open the courier's tracking page from the order.
 
