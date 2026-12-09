@@ -337,7 +337,9 @@ test('a tracking link must be a plain https address', () => {
   const { parseShipment } = require('../src/utils/orderStatus');
   assert.equal(parseShipment({ trackingUrl: ' https://jtexpress.com.kh/track?no=1 ' }).data.trackingUrl, 'https://jtexpress.com.kh/track?no=1');
   assert.equal(parseShipment({ trackingUrl: '  ' }).data.trackingUrl, null);
-  for (const bad of ['javascript:alert(1)', 'http://jtexpress.com.kh', 'https://aba.com.kh@evil.example/x', 'https://localhost/x', `https://a.com/${'x'.repeat(490)}`, 42]) {
+  for (const bad of ['javascript:alert(1)', 'http://jtexpress.com.kh', 'https://aba.com.kh@evil.example/x', 'https://localhost/x', `https://a.com/${'x'.repeat(490)}`, 42,
+    // Lookalike and malformed hosts: the buyer would see a host that isn't where the link goes, or no link at all.
+    'https://\u0430ba.com.kh/x', 'https://aba.com.kh\u2215evil.example', 'https:/aba.com.kh', 'https://evil.com\\@aba.com.kh', 'https://.', 'https://aba.com.kh\\.evil.example', 'https://a.com/x y']) {
     assert.equal(parseShipment({ trackingUrl: bad }).field, 'trackingUrl', String(bad));
   }
 });
@@ -426,6 +428,8 @@ test('order history of an order with no events, and of unpaid ones', () => {
   assert.deepEqual(orderHistory(order, []), [{ at: placed, event: 'PLACED', by: 'you', itemIds: [] }]);
   assert.deepEqual(orderHistory(order, orderEvent('EXPIRED', null))[1], { at: later, event: 'EXPIRED', by: 'system', itemIds: [] });
   assert.deepEqual(orderHistory(order, orderEvent('CANCELLED_UNPAID', 'buyer-1'))[1], { at: later, event: 'CANCELLED', by: 'you', itemIds: [] });
+  // The shop owner closing an unpaid order (adminController solvePayment) is not the seller.
+  assert.deepEqual(orderHistory(order, orderEvent('CANCELLED_UNPAID', 'admin-1'))[1], { at: later, event: 'CANCELLED', by: 'system', itemIds: [] });
 });
 
 test('my orders include their history and read only their own events', async (t) => {

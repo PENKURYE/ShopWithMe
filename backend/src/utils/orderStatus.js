@@ -53,6 +53,11 @@ function isShippingHeld(item) {
   return !item.order.payBy || item.refundReservedAmountMinor >= toMinor(item.unitPrice) * item.quantity;
 }
 
+// Buyers see "Track on <host>" and open this link, so only a plain https address whose host is ASCII letters, digits,
+// dashes and dots: "user@", lookalike letters or slashes, and backslashes would let a link pose as ABA or a courier.
+// packages/shared/src/orders.js (trackingHost) has a copy; apps/mobile/test/orders.test.js checks they agree.
+const TRACKING_LINK = /^https:\/\/((?:[a-z0-9-]+\.)+[a-z0-9-]+)(?::\d{1,5})?(?:[/?#][^\s\\]*)?$/i;
+
 function httpError(status, message) {
   return Object.assign(new Error(message), { status });
 }
@@ -72,10 +77,7 @@ function parseShipment(body) {
   data.trackingUrl = raw.trim() || null;
   if (data.trackingUrl) {
     if (data.trackingUrl.length > 500) return { error: 'Tracking link must be 500 characters or fewer', field: 'trackingUrl' };
-    // Buyers open this link, so only a plain https address. "user@" would let any site pose as the courier.
-    let url = null;
-    try { url = new URL(data.trackingUrl); } catch { /* checked below */ }
-    if (!url || url.protocol !== 'https:' || url.username || url.password || !url.hostname.includes('.')) {
+    if (!TRACKING_LINK.test(data.trackingUrl)) {
       return { error: 'Tracking link must be a web address starting with https://', field: 'trackingUrl' };
     }
   }

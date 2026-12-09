@@ -79,7 +79,13 @@ test('every v1.4 key has a Khmer translation', () => {
 test('trackingHost only trusts plain https links', () => {
   assert.equal(trackingHost('https://www.jtexpress.com.kh/track?no=1'), 'jtexpress.com.kh');
   assert.equal(trackingHost('HTTPS://VET.com.kh'), 'VET.com.kh');
-  for (const bad of [null, '', 'http://a.com', 'javascript:alert(1)', 'https://aba.com.kh@evil.example']) assert.equal(trackingHost(bad), null);
+  for (const bad of [null, '', 'http://a.com', 'javascript:alert(1)', 'https://aba.com.kh@evil.example', 'https://\u0430ba.com.kh/x', 'https://aba.com.kh\u2215evil.example', 'https:/aba.com.kh', 'https://evil.com\\@aba.com.kh', 'https://.', 'https://aba.com.kh\\.evil.example', 'https://a.com/x y']) assert.equal(trackingHost(bad), null, bad);
+});
+
+test('the server saves exactly the tracking links the apps show', () => {
+  for (const url of ['https://www.jtexpress.com.kh/track?no=1', 'https://a.com', 'https://a.com:8080/x#y', 'http://a.com', 'javascript:alert(1)', 'https://aba.com.kh@evil.example', 'https://\u0430ba.com.kh/x', 'https://aba.com.kh\u2215evil.example', 'https:/aba.com.kh', 'https://evil.com\\@aba.com.kh', 'https://.', 'https://aba.com.kh\\.evil.example', 'https://a.com/x y']) {
+    assert.equal(!server.parseShipment({ trackingUrl: url }).error, Boolean(trackingHost(url)), url);
+  }
 });
 
 test('historyLines names the items and who cancelled', () => {

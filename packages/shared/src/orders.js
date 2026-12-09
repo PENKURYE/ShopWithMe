@@ -65,9 +65,11 @@ function formatAddress(address) {
 }
 
 // Host of a seller's tracking link, for "Track on …", or null when it isn't a plain https link. A regex, because
-// React Native's URL is incomplete. The lookahead refuses "https://aba.com.kh@evil.example", which would pose as ABA.
+// React Native's URL is incomplete. Same rule as the server's TRACKING_LINK (backend/src/utils/orderStatus.js): an ASCII
+// host only, so "user@", lookalike letters or slashes, and backslashes can't make a link pose as ABA or a courier.
+const TRACKING_LINK = /^https:\/\/((?:[a-z0-9-]+\.)+[a-z0-9-]+)(?::\d{1,5})?(?:[/?#][^\s\\]*)?$/i;
 function trackingHost(url) {
-  const match = typeof url === 'string' && url.match(/^https:\/\/([^/?#@\s]+)(?=[/?#]|$)/i);
+  const match = typeof url === 'string' && url.match(TRACKING_LINK);
   return match ? match[1].replace(/^www\./i, '') : null;
 }
 
