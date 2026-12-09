@@ -80,7 +80,7 @@ Priorities assume the goal is to launch a marketplace that accepts real customer
 **Size:** Medium
 
 - [x] Add shipment carrier and tracking reference to the seller fulfilment workflow.
-- [ ] Show buyers a history of status changes and a tracking link. They now see the current status, courier and tracking number. Planned in v1.7: `docs/plan/planSWMv1.7.md`.
+- [x] Show buyers a history of status changes and a tracking link. Built in v1.7 (`docs/plan/planSWMv1.7.md`); the phone check in Expo Go is still open.
 - [x] Add buyer cancellation only at policy-approved points in the order lifecycle.
 - [x] Notify the buyer in the app about shipping, delivery, cancellation by the seller, and refunds. Payment is confirmed on the payment page.
 - [x] Test mixed-seller orders so each seller can update only their own items.
@@ -119,7 +119,7 @@ Priorities assume the goal is to launch a marketplace that accepts real customer
 Phase 1 to 3 are built, except for the open boxes above.
 
 1. Check the mobile payment flow on a phone.
-2. Build v1.7: order history and a tracking link for buyers. It needs nothing from outside.
+2. Check v1.7 (order history and tracking links) on a phone.
 3. Test PayWay in its sandbox.
 4. Make the open Phase 0 decisions.
 5. Finish Phase 4 (hosting, storage, backups and monitoring), then switch on real payments.

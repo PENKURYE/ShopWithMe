@@ -8,6 +8,7 @@ import GlassCard from '../components/GlassCard';
 import Button from '../components/Button';
 import Notice from '../components/Notice';
 import OrderLine from '../components/OrderLine';
+import OrderHistory from '../components/OrderHistory';
 import StatusPill from '../components/StatusPill';
 import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
@@ -83,6 +84,7 @@ export default function OrdersScreen({ navigation }) {
                 </View>
               </>
             )}
+            <OrderHistory order={order} />
           </GlassCard>
         )}
         ListEmptyComponent={orders ? <Text style={styles.empty}>{t('orders.empty')}</Text> : !error && <Text style={styles.empty}>{t('orders.loading')}</Text>}

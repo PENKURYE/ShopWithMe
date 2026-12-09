@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { transitionsFor, groupSales, sellerActions, canCancel, hasRefundRequest, activeTotal, formatAddress } = require('@shopwithme/shared');
+const { transitionsFor, groupSales, sellerActions, canCancel, hasRefundRequest, activeTotal, formatAddress, trackingHost, historyLines } = require('@shopwithme/shared');
 const server = require('../../../backend/src/utils/orderStatus');
 const en = require('@shopwithme/shared/src/i18n/en');
 const km = require('@shopwithme/shared/src/i18n/km');
@@ -72,6 +72,33 @@ test('formatAddress joins the filled-in parts in order', () => {
 
 test('every v1.4 key has a Khmer translation', () => {
   const keys = Object.keys(en).filter((key) => key.startsWith('delivery.') || ['address.phone', 'cart.phoneNeeded'].includes(key));
-  assert.equal(keys.length, 19);
+  assert.equal(keys.length, 21); // v1.7 added delivery.trackingLink and delivery.trackOn
   assert.deepEqual(keys.filter((key) => !km[key]), []);
+});
+
+test('trackingHost only trusts plain https links', () => {
+  assert.equal(trackingHost('https://www.jtexpress.com.kh/track?no=1'), 'jtexpress.com.kh');
+  assert.equal(trackingHost('HTTPS://VET.com.kh'), 'VET.com.kh');
+  for (const bad of [null, '', 'http://a.com', 'javascript:alert(1)', 'https://aba.com.kh@evil.example', 'https://\u0430ba.com.kh/x', 'https://aba.com.kh\u2215evil.example', 'https:/aba.com.kh', 'https://evil.com\\@aba.com.kh', 'https://.', 'https://aba.com.kh\\.evil.example', 'https://a.com/x y']) assert.equal(trackingHost(bad), null, bad);
+});
+
+test('the server saves exactly the tracking links the apps show', () => {
+  for (const url of ['https://www.jtexpress.com.kh/track?no=1', 'https://a.com', 'https://a.com:8080/x#y', 'http://a.com', 'javascript:alert(1)', 'https://aba.com.kh@evil.example', 'https://\u0430ba.com.kh/x', 'https://aba.com.kh\u2215evil.example', 'https:/aba.com.kh', 'https://evil.com\\@aba.com.kh', 'https://.', 'https://aba.com.kh\\.evil.example', 'https://a.com/x y']) {
+    assert.equal(!server.parseShipment({ trackingUrl: url }).error, Boolean(trackingHost(url)), url);
+  }
+});
+
+test('historyLines names the items and who cancelled', () => {
+  const order = {
+    items: [{ id: 'a', product: { title: 'Shirt' } }, { id: 'b', product: { title: 'Hat' } }],
+    history: [
+      { at: '2026-12-12T09:00:00.000Z', event: 'PLACED', by: 'you', itemIds: [] },
+      { at: '2026-12-12T09:04:00.000Z', event: 'SHIPPED', by: 'seller', itemIds: ['a', 'b'] },
+      { at: '2026-12-12T09:06:00.000Z', event: 'CANCELLED', by: 'seller', itemIds: ['a'] },
+    ],
+  };
+  assert.deepEqual(historyLines(order).map(({ key, titles }) => [key, titles]), [
+    ['history.PLACED', []], ['history.SHIPPED', ['Shirt', 'Hat']], ['history.CANCELLED.seller', ['Shirt']],
+  ]);
+  assert.deepEqual(historyLines({ items: [] }), []);
 });

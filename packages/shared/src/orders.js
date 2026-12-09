@@ -64,4 +64,23 @@ function formatAddress(address) {
   return ['line1', 'line2', 'city', 'state', 'zip', 'country'].map((field) => address[field]).filter(Boolean).join(', ');
 }
 
-module.exports = { transitionsFor, groupSales, sellerActions, canCancel, hasRefundRequest, activeTotal, formatAddress };
+// Host of a seller's tracking link, for "Track on …", or null when it isn't a plain https link. A regex, because
+// React Native's URL is incomplete. Same rule as the server's TRACKING_LINK (backend/src/utils/orderStatus.js): an ASCII
+// host only, so "user@", lookalike letters or slashes, and backslashes can't make a link pose as ABA or a courier.
+const TRACKING_LINK = /^https:\/\/((?:[a-z0-9-]+\.)+[a-z0-9-]+)(?::\d{1,5})?(?:[/?#][^\s\\]*)?$/i;
+function trackingHost(url) {
+  const match = typeof url === 'string' && url.match(TRACKING_LINK);
+  return match ? match[1].replace(/^www\./i, '') : null;
+}
+
+// order.history from the server -> rows to show: an i18n key, the time, and the items' titles.
+function historyLines(order) {
+  const titles = new Map((order.items || []).map((item) => [item.id, item.product?.title]));
+  return (order.history || []).map(({ at, event, by, itemIds }) => ({
+    at,
+    key: event === 'CANCELLED' ? `history.CANCELLED.${by}` : `history.${event}`,
+    titles: itemIds.map((id) => titles.get(id)).filter(Boolean),
+  }));
+}
+
+module.exports = { transitionsFor, groupSales, sellerActions, canCancel, hasRefundRequest, activeTotal, formatAddress, trackingHost, historyLines };

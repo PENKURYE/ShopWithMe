@@ -129,6 +129,17 @@ Support, refund and warranty notifications open these screens. Web and mobile no
 
 Tests: backend **207**, mobile **71**, web **10**, all passing. The web build succeeds. The owner checked it on a phone on 2026-12-09. The final review found three bugs, which were fixed. One of them, warranty claims failing with "Invalid claim resolution", was also broken on web.
 
+## Added later: v1.7, order history and tracking links
+
+Built on 2026-12-10 on the branch `v1.7-order-history` from [planSWMv1.7](docs/plan/planSWMv1.7.md). On web and mobile:
+
+- buyers can open **Order history** under each order. It shows when the order was placed, paid, shipped, delivered or cancelled, which items each step was for, and who cancelled
+- sellers can add a **Tracking link** when they ship, and buyers see **Track on** followed by the link's site name
+
+The history comes from records the server already kept, so older orders show it too. The server accepts only plain `https://` links with an ordinary site name, so a link can't pose as ABA or a courier. One new database column, `OrderItem.trackingUrl`, was added to `shopwithme` and `shopwithme_test`.
+
+Tests: backend **212**, mobile **74**, web **10**, all passing. The web build and the iOS and Android bundles succeed. Checked in a browser on the test database in English and Khmer, light and dark, at desktop and phone width. The final review found lookalike-letter links getting through and an owner's cancellation shown as the seller's; both were fixed. The phone check in Expo Go is still open.
+
 ## Plans
 
 [v1.4](docs/plan/planSWMv1.4.md) · [v1.4.1](docs/plan/planSWMv1.4.1.md) · [v1.4.5](docs/plan/planSWMv1.4.5.md) · [v1.6](docs/plan/planSWMv1.6.md)

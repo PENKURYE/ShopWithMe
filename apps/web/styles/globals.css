@@ -3297,6 +3297,39 @@ textarea:focus-visible {
   user-select: all;
 }
 
+.order-tracking-link {
+  margin-left: 8px;
+  font-weight: 600;
+  user-select: auto;
+  overflow-wrap: anywhere;
+}
+
+.order-history {
+  margin-top: 12px;
+  color: var(--text-77809a);
+  font-size: 13px;
+}
+
+.order-history summary {
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--text-1b2c5d);
+}
+
+.order-history ol {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+}
+
+.order-history li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}
+
 .order-number {
   color: var(--text-1b2c5d);
   font-size: 13px;

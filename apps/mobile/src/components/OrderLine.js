@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { hasRefundRequest, itemRefund } from '@shopwithme/shared';
+import * as WebBrowser from 'expo-web-browser';
+import { hasRefundRequest, itemRefund, trackingHost } from '@shopwithme/shared';
 import Button from './Button';
 import StatusPill from './StatusPill';
 import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
@@ -13,6 +14,7 @@ export default function OrderLine({ item, onCancel, disabled, unpaid }) {
   const title = item.product?.title || t('orders.product');
   const refund = itemRefund(item);
   const tracking = [item.courier, item.trackingNumber].filter(Boolean).join(' · ');
+  const host = trackingHost(item.trackingUrl);
   return (
     <View style={styles.line}>
       <View style={styles.row}>
@@ -20,6 +22,11 @@ export default function OrderLine({ item, onCancel, disabled, unpaid }) {
         <Text style={styles.price}>${(Number(item.unitPrice) * item.quantity).toFixed(2)}</Text>
       </View>
       {!!tracking && <Text style={type.small} selectable>{tracking}</Text>}
+      {!!host && (
+        <Text style={styles.link} accessibilityRole="link" onPress={() => WebBrowser.openBrowserAsync(item.trackingUrl).catch(() => {})}>
+          {t('delivery.trackOn', { host })}
+        </Text>
+      )}
       {refund && <Text style={type.small}>{t(refund.done ? 'pay.refunded' : 'pay.refundOnWay', { amount: refund.amount })}</Text>}
       {!refund && hasRefundRequest(item) && <Text style={type.small}>{t('delivery.refundRequested')}</Text>}
       {!unpaid && (
@@ -40,4 +47,5 @@ const createStyles = (colors, type) => StyleSheet.create({
   title: { flex: 1 },
   price: { ...type.body, fontWeight: '700', color: colors.ink },
   cancel: { minHeight: 36 },
+  link: { ...type.small, color: colors.blue, fontWeight: '700', paddingVertical: 4 },
 });
