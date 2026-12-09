@@ -2,7 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const morgan = require('morgan');
-const { uploadDirectory } = require('./middleware/upload');
+const storage = require('./storage');
 
 const authRoutes = require('./routes/authRoutes');
 const sellerRoutes = require('./routes/sellerRoutes');
@@ -24,10 +24,12 @@ app.use(cors({ origin: process.env.CLIENT_URL || '*' }));
 morgan.token('url', (req) => req.originalUrl.replace(/[0-9a-f]{64}/gi, '[code]'));
 app.use(morgan('dev'));
 app.use(express.json());
-app.use('/uploads', (req, res, next) => {
-  res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
-  next();
-}, express.static(uploadDirectory, { maxAge: '1d' }));
+// Product pictures. Private files are only sent by their own routes, after checking who asks.
+app.get('/uploads/:file', (req, res, next) => storage.send(res, 'public', req.params.file, {
+  headers: { 'Cross-Origin-Resource-Policy': 'cross-origin' },
+  sendOptions: { maxAge: '1d' },
+  notFound: next,
+}).catch(next));
 
 app.get('/health', (req, res) => res.json({ status: 'ok' }));
 

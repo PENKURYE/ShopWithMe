@@ -1,9 +1,7 @@
 const prisma = require('../config/prisma');
 const { signToken } = require('../utils/auth');
-const fs = require('fs');
-const path = require('path');
 const crypto = require('crypto');
-const { uploadDirectory } = require('../middleware/upload');
+const storage = require('../storage');
 const { validateStoreProfile } = require('../utils/storeValidation');
 const { otherLast } = require('../utils/catalogQuery');
 const { visibleToSeller } = require('../utils/orderStatus');
@@ -163,8 +161,7 @@ async function uploadImages(req, res) {
     return res.status(400).json({ error: `${invalidFile.originalname} does not match an allowed image type` });
   }
 
-  await fs.promises.mkdir(uploadDirectory, { recursive: true });
-  const savedPaths = [];
+  const saved = [];
   const extensionByMime = {
     'image/jpeg': 'jpg',
     'image/png': 'png',
@@ -175,15 +172,12 @@ async function uploadImages(req, res) {
   try {
     for (const file of req.files) {
       const filename = `${crypto.randomUUID()}.${extensionByMime[file.mimetype]}`;
-      const filePath = path.join(uploadDirectory, filename);
-      await fs.promises.writeFile(filePath, file.buffer, { flag: 'wx' });
+      await storage.save('public', filename, file.buffer, file.mimetype);
       filenames.push(filename);
-      savedPaths.push(filePath);
+      saved.push(filename);
     }
   } catch (error) {
-    await Promise.all(savedPaths.map((filePath) => fs.promises.unlink(filePath).catch((unlinkError) => {
-      if (unlinkError.code !== 'ENOENT') throw unlinkError;
-    })));
+    await Promise.all(saved.map((filename) => storage.remove('public', filename)));
     throw error;
   }
 
