@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/router';
 import { activeTotal, awaitingPayment, canCancel, formatAddress, hasRefundRequest, itemRefund, minutesLeft } from '@shopwithme/shared';
 import OrderTracking from '../components/OrderTracking';
+import OrderHistory from '../components/OrderHistory';
 import { api } from '../lib/api';
 import { useRequireAuth } from '../lib/useRequireAuth';
 import { usePreferences } from '../lib/PreferencesContext';
@@ -168,6 +169,7 @@ export default function OrdersPage() {
                   <span>{t('orders.items', { count: order.items.reduce((quantity, item) => (item.status === 'CANCELLED' ? quantity : quantity + item.quantity), 0) })}</span>
                   <strong>${activeTotal(order.items).toFixed(2)}</strong>
                 </div>
+                <OrderHistory order={order} />
               </article>
             ))}
           </div>

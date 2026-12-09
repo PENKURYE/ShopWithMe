@@ -38,8 +38,8 @@ function OrderCard({ sale, reload }) {
   function openForm(isCorrection) {
     setCorrecting(isCorrection);
     setShipment(isCorrection
-      ? { courier: shipped.courier || '', trackingNumber: shipped.trackingNumber || '' }
-      : { courier: '', trackingNumber: '' });
+      ? { courier: shipped.courier || '', trackingNumber: shipped.trackingNumber || '', trackingUrl: shipped.trackingUrl || '' }
+      : { courier: '', trackingNumber: '', trackingUrl: '' });
   }
 
   function submitShipment(event) {
@@ -94,6 +94,10 @@ function OrderCard({ sale, reload }) {
           <label className="seller-field">
             <span className="seller-field-label">{t('delivery.tracking')}</span>
             <input value={shipment.trackingNumber} maxLength="120" onChange={(event) => setShipment({ ...shipment, trackingNumber: event.target.value })} />
+          </label>
+          <label className="seller-field">
+            <span className="seller-field-label">{t('delivery.trackingLink')}</span>
+            <input type="url" inputMode="url" placeholder="https://" value={shipment.trackingUrl} maxLength="500" onChange={(event) => setShipment({ ...shipment, trackingUrl: event.target.value })} />
           </label>
           <div className="order-actions">
             <button type="button" className="seller-button seller-button--quiet" disabled={busy} onClick={() => setShipment(null)}>{t('delivery.back')}</button>
