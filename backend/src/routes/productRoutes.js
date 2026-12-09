@@ -7,6 +7,7 @@ const {
   deleteProduct,
   listCategories,
 } = require('../controllers/productController');
+const { myReview, saveReview, deleteReview } = require('../controllers/reviewController');
 const { requireAuth, requireSeller } = require('../middleware/auth');
 const asyncHandler = require('../middleware/asyncHandler');
 
@@ -14,6 +15,11 @@ const asyncHandler = require('../middleware/asyncHandler');
 router.get('/categories', asyncHandler(listCategories));
 router.get('/', asyncHandler(listProducts));
 router.get('/:id', asyncHandler(getProduct));
+
+// The signed-in user's own review of a product
+router.get('/:id/reviews/mine', requireAuth, asyncHandler(myReview));
+router.put('/:id/reviews/mine', requireAuth, asyncHandler(saveReview));
+router.delete('/:id/reviews/mine', requireAuth, asyncHandler(deleteReview));
 
 // Seller-only management of their own listings
 router.post('/', requireAuth, requireSeller, asyncHandler(createProduct));

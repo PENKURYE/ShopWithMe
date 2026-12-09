@@ -49,6 +49,7 @@ const RELATIONS = {
   payment: { order: ['order', 'orderId'], refunds: ['refundTransaction', 'paymentId', 'many'] },
   refundTransaction: { payment: ['payment', 'paymentId'], orderItem: ['orderItem', 'orderItemId'], refundRequest: ['refundRequest', 'refundRequestId'] },
   refundRequest: { orderItem: ['orderItem', 'orderItemId'], transactions: ['refundTransaction', 'refundRequestId', 'many'] },
+  review: { author: ['user', 'authorId'], product: ['product', 'productId'] },
 };
 const DEFAULTS = {
   order: { status: 'PENDING', payBy: null, paidAt: null },
@@ -57,13 +58,14 @@ const DEFAULTS = {
   payment: { status: 'OPEN', currency: 'USD', openedAt: null, checkedAt: null, paidAt: null, approvalCode: null },
   refundTransaction: { status: 'PENDING', sentAt: null, confirmedAt: null, failureReason: null, refundRequestId: null, orderItemId: null },
 };
-const UNIQUE = { payment: ['code', 'tranId'], refundTransaction: ['idempotencyKey'] };
+// 'a+b' is one key over both columns.
+const UNIQUE = { payment: ['code', 'tranId'], refundTransaction: ['idempotencyKey'], review: ['productId+authorId'] };
 
 // In-memory stand-in for the Prisma calls the order and payment code makes. Related rows are attached only when asked
 // for, as in Prisma. Transactions run one after another, and a failed one is rolled back.
 function fakeDb(seed = {}) {
   const store = {
-    user: [], address: [], order: [], orderItem: [], product: [], cartItem: [], notification: [], auditEvent: [],
+    user: [], address: [], order: [], orderItem: [], product: [], cartItem: [], notification: [], auditEvent: [], review: [],
     payment: [], refundTransaction: [], refundRequest: [], warrantyEntitlement: [], sellerProfile: [], payoutDetails: [], payout: [], payoutItem: [], ...seed,
   };
   for (const [name, rows] of Object.entries(store)) store[name] = rows.map((row) => ({ ...DEFAULTS[name], ...row }));
@@ -90,6 +92,8 @@ function fakeDb(seed = {}) {
   const matches = (name, row, where = {}) => Object.entries(where).every(([key, value]) => {
     if (value === undefined) return true;
     if (key === 'OR') return value.some((part) => matches(name, row, part));
+    // A compound unique key, such as productId_authorId: { productId, authorId }.
+    if (key.includes('_') && value && typeof value === 'object' && Object.keys(value).every((part) => key.split('_').includes(part))) return matches(name, row, value);
     if (key === 'AND') return [value].flat().every((part) => matches(name, row, part));
     if (RELATIONS[name]?.[key]) {
       const [other, , many] = RELATIONS[name][key];
@@ -130,7 +134,7 @@ function fakeDb(seed = {}) {
   });
   const insert = (name, data) => {
     for (const key of UNIQUE[name] || []) {
-      if (store[name].some((row) => row[key] === data[key])) throw Object.assign(new Error(`Unique: ${key}`), { code: 'P2002' });
+      if (store[name].some((row) => key.split('+').every((part) => row[part] === data[part]))) throw Object.assign(new Error(`Unique: ${key}`), { code: 'P2002' });
     }
     const row = { id: `${name}-${++seq}`, createdAt: new Date(), ...DEFAULTS[name], ...data };
     store[name].push(row);
