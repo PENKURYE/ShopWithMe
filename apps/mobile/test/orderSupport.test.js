@@ -38,7 +38,12 @@ test('notificationTarget opens only screens that exist in the current mode', () 
   assert.deepEqual(notificationTarget({ resourceType: 'order' }), { screen: 'Orders' });
   assert.deepEqual(notificationTarget({ resourceType: 'sale' }, 'seller'), { screen: 'Sales' });
   assert.equal(notificationTarget({ resourceType: 'sale' }, 'buyer'), null);
-  for (const resourceType of ['order', 'refundRequest', 'warrantyClaim', 'supportTicket']) {
-    assert.equal(notificationTarget({ resourceType, resourceId: 'x' }, 'seller'), null);
-  }
+});
+
+test('notificationTarget opens the seller screens in seller mode', () => {
+  const inProfile = (screen, params) => ({ screen: 'Profile', params: { screen, ...(params && { params }), initial: false } });
+  assert.deepEqual(notificationTarget({ resourceType: 'supportTicket', resourceId: 't1' }, 'seller'), inProfile('SellerSupportTicket', { ticketId: 't1' }));
+  assert.deepEqual(notificationTarget({ resourceType: 'refundRequest', resourceId: 'r1' }, 'seller'), inProfile('SellerRefunds'));
+  assert.deepEqual(notificationTarget({ resourceType: 'warrantyClaim', resourceId: 'w1' }, 'seller'), inProfile('SellerWarranties'));
+  assert.equal(notificationTarget({ resourceType: 'order' }, 'seller'), null);
 });

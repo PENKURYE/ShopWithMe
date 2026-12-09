@@ -4,7 +4,7 @@ import SellerDashboardScreen from '../screens/SellerDashboardScreen';
 import AddProductScreen from '../screens/AddProductScreen';
 import SalesScreen from '../screens/SalesScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
-import ProfileScreen from '../screens/ProfileScreen';
+import ProfileStack from './ProfileStack';
 import { useTabOptions } from './navStyles';
 import { useUnreadCount } from './useUnreadCount';
 import { usePreferences } from '../context/PreferencesContext';
@@ -30,7 +30,7 @@ export default function SellerTabs() {
           tabBarAccessibilityLabel: t('nav.notificationsUnread', { count: unreadCount }),
         }}
       />
-      <Tab.Screen name="Profile" component={ProfileScreen} options={{ title: t('nav.profile') }} />
+      <Tab.Screen name="Profile" component={ProfileStack} options={{ headerShown: false, title: t('nav.profile') }} />
     </Tab.Navigator>
   );
 }

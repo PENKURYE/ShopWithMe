@@ -240,13 +240,17 @@ const supportPages = [
   { screen: 'Support', titleKey: 'nav.support', hintKey: 'profile.supportHint' },
 ];
 
-function OrderSupport({ navigation }) {
+const sellerCarePages = [
+  { screen: 'SellerSupport', titleKey: 'seller.nav.support', hintKey: 'profile.sellerSupportHint' },
+];
+
+function OrderSupport({ navigation, pages = supportPages, titleKey = 'profile.orderSupport' }) {
   const { type, t } = usePreferences();
   const styles = useThemedStyles(createStyles);
   return (
     <GlassCard style={styles.section} padding={16}>
-      <Text style={styles.sectionTitle}>{t('profile.orderSupport')}</Text>
-      {supportPages.map((page, index) => (
+      <Text style={styles.sectionTitle}>{t(titleKey)}</Text>
+      {pages.map((page, index) => (
         <Pressable
           key={page.screen}
           onPress={() => navigation.navigate(page.screen)}
@@ -314,8 +318,10 @@ export default function ProfileScreen({ navigation }) {
       {!user?.isSeller && showStoreSetup && (
         <StoreSetupForm user={user} onCreated={refreshAfterBecomingSeller} onCancel={() => setShowStoreSetup(false)} />
       )}
-      {/* Support screens live in the buyer Profile stack only; mirrors RootNavigator's SellerTabs check. */}
-      {!(mode === 'seller' && user?.isSeller) && <OrderSupport navigation={navigation} />}
+      {/* Both modes use ProfileStack; seller mode shows the seller screens instead. Mirrors RootNavigator's SellerTabs check. */}
+      {mode === 'seller' && user?.isSeller
+        ? <OrderSupport navigation={navigation} pages={sellerCarePages} titleKey="profile.customerCare" />
+        : <OrderSupport navigation={navigation} />}
       <AddressBook />
       <Preferences />
 

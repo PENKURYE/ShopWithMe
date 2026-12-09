@@ -22,11 +22,17 @@ function refundableItems(orders, refunds) {
 }
 
 // Buyer and seller mode have different tabs, so an alert only opens a screen that exists in the current mode (else null).
-// Refund, warranty and support targets live in the buyer Profile tab's stack; initial: false keeps Profile underneath for Back.
+// Refund, warranty and support targets live in the Profile tab's stack (buyer or seller screens by mode); initial: false keeps Profile underneath for Back.
 function notificationTarget(notification, mode = 'buyer') {
-  if (mode === 'seller') return notification.resourceType === 'sale' ? { screen: 'Sales' } : null;
-  if (notification.resourceType === 'order') return { screen: 'Orders' };
   const inProfile = (screen, params) => ({ screen: 'Profile', params: { screen, ...(params && { params }), initial: false } });
+  if (mode === 'seller') {
+    if (notification.resourceType === 'sale') return { screen: 'Sales' };
+    if (notification.resourceType === 'supportTicket') return inProfile('SellerSupportTicket', { ticketId: notification.resourceId });
+    if (notification.resourceType === 'refundRequest') return inProfile('SellerRefunds');
+    if (notification.resourceType === 'warrantyClaim') return inProfile('SellerWarranties');
+    return null;
+  }
+  if (notification.resourceType === 'order') return { screen: 'Orders' };
   if (notification.resourceType === 'supportTicket') return inProfile('SupportTicket', { ticketId: notification.resourceId });
   if (notification.resourceType === 'refundRequest') return inProfile('Refunds');
   if (notification.resourceType === 'warrantyClaim') return inProfile('Warranties');

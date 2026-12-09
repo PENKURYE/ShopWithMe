@@ -853,6 +853,7 @@ module.exports = {
   'sellerSupport.assignedToMe': "ចាត់តាំងឱ្យខ្ញុំ",
   'sellerSupport.allAccessible': "សំបុត្រទាំងអស់ដែលអាចចូលមើលបាន",
   'sellerSupport.noTickets': "គ្មានសំបុត្រក្នុងទិដ្ឋភាពនេះទេ។",
+  'sellerSupport.closedNote': "សំបុត្រនេះត្រូវបានបិទ។ អ្នកទិញអាចបើកការសន្ទនាថ្មី ប្រសិនបើត្រូវការជំនួយបន្ថែម។",
   'sellerSupport.priorityLine': "អាទិភាព{priority} · {status}",
   'sellerSupport.replyLabel': "ឆ្លើយតបទៅអ្នកទិញ",
   'sellerSupport.replyPlaceholder': "ឆ្លើយតបទៅអ្នកទិញ…",
@@ -959,6 +960,10 @@ module.exports = {
   'profile.refundsHint': "ស្នើសុំសងប្រាក់វិញ ហើយតាមដានវឌ្ឍនភាព",
   'profile.warrantiesHint': "ការធានា និងការទាមទារការធានា",
   'profile.supportHint': "ការសន្ទនាជាមួយអ្នកលក់",
+  'profile.customerCare': "សេវាអតិថិជន",
+  'profile.sellerSupportHint': "ឆ្លើយតបទៅអតិថិជនរបស់អ្នក",
+  'profile.sellerRefundsHint': "ពិនិត្យសំណើសងប្រាក់ និងផ្ញើប្រាក់សង",
+  'profile.sellerWarrantiesHint': "សម្រេចលើការទាមទារធានា",
   // Mobile refunds
   'refund.reasonShort.DAMAGED_PRODUCT': "ខូចខាត",
   'refund.reasonShort.WRONG_PRODUCT': "ផលិតផលខុស",
