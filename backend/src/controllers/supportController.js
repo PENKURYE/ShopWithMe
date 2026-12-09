@@ -538,6 +538,7 @@ function sanitizeFilename(name) {
 }
 
 module.exports = {
+  ticketTransitions,
   requireTicketAccess,
   listMyTickets,
   listSellerTickets,

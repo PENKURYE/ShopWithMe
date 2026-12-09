@@ -3,13 +3,8 @@ import SellerShell from '../../components/SellerShell';
 import GlassSelect from '../../components/GlassSelect';
 import { api } from '../../lib/api';
 import { usePreferences } from '../../lib/PreferencesContext';
+import { REFUND_TRANSITIONS as reviewTransitions, approvalSendsMoney } from '@shopwithme/shared';
 
-const reviewTransitions = {
-  SUBMITTED: ['UNDER_REVIEW', 'APPROVED', 'REJECTED', 'AWAITING_RETURN'],
-  UNDER_REVIEW: ['APPROVED', 'REJECTED', 'AWAITING_RETURN'],
-  AWAITING_RETURN: ['RETURN_RECEIVED', 'REJECTED'],
-  RETURN_RECEIVED: ['APPROVED', 'REJECTED'],
-};
 
 function money(minor) {
   return `$${(minor / 100).toFixed(2)}`;
@@ -52,6 +47,8 @@ export default function SellerRefundsPage() {
   }
 
   async function updateRefund(id) {
+    const refund = refunds.find((item) => item.id === id);
+    if (approvalSendsMoney(refund, drafts[id]) && !window.confirm(t('sellerRefunds.sendConfirm', { amount: `$${drafts[id].approvedAmount}` }))) return;
     setSavingId(id);
     setError('');
     setSuccess('');

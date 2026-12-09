@@ -853,6 +853,7 @@ module.exports = {
   'sellerSupport.assignedToMe': "Assigned to me",
   'sellerSupport.allAccessible': "All accessible tickets",
   'sellerSupport.noTickets': "No tickets in this view.",
+  'sellerSupport.closedNote': "This ticket is closed. The buyer can open a new conversation if they need more help.",
   'sellerSupport.priorityLine': "{priority} priority · {status}",
   'sellerSupport.replyLabel': "Reply to buyer",
   'sellerSupport.replyPlaceholder': "Reply to the buyer…",
@@ -959,6 +960,10 @@ module.exports = {
   'profile.refundsHint': "Request a refund and follow its progress",
   'profile.warrantiesHint': "Coverage and warranty claims",
   'profile.supportHint': "Conversations with sellers",
+  'profile.customerCare': "Customer care",
+  'profile.sellerSupportHint': "Reply to your customers",
+  'profile.sellerRefundsHint': "Review refund requests and send refunds",
+  'profile.sellerWarrantiesHint': "Decide warranty claims",
   // Mobile refunds
   'refund.reasonShort.DAMAGED_PRODUCT': "Damaged",
   'refund.reasonShort.WRONG_PRODUCT': "Wrong product",

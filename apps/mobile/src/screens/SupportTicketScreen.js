@@ -11,15 +11,8 @@ import TextField from '../components/TextField';
 import StatusPill from '../components/StatusPill';
 import Notice from '../components/Notice';
 import PhotoPicker, { uploadPhotos } from '../components/PhotoPicker';
-import { radii } from '../theme';
+import SupportMessages from '../components/SupportMessages';
 import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
-
-// shortcut: attachments show their name only; opening them needs an authenticated download, add with a file viewer later.
-function AttachmentNames({ attachments }) {
-  const styles = useThemedStyles(createStyles);
-  if (!attachments?.length) return null;
-  return attachments.map((attachment) => <Text key={attachment.id} style={styles.attachment}>📎 {attachment.fileName}</Text>);
-}
 
 export default function SupportTicketScreen({ route, navigation }) {
   const { type, t, statusLabel } = usePreferences();
@@ -76,18 +69,7 @@ export default function SupportTicketScreen({ route, navigation }) {
         {ticket.refundRequest && <Text style={type.small}>{t('support.refundRequest', { status: statusLabel(ticket.refundRequest.status) })}</Text>}
       </GlassCard>
 
-      {ticket.messages.map((item) => {
-        const own = item.senderId === user?.id;
-        return (
-          <View key={item.id} style={[styles.bubble, own ? styles.own : styles.other]}>
-            <Text style={type.label}>{item.sender?.fullName}</Text>
-            <Text style={type.small}>{new Date(item.createdAt).toLocaleString()}</Text>
-            <Text style={[type.body, styles.body]}>{item.body}</Text>
-            <AttachmentNames attachments={item.attachments} />
-          </View>
-        );
-      })}
-      <AttachmentNames attachments={ticket.attachments} />
+      <SupportMessages ticket={ticket} userId={user?.id} />
 
       <Notice text={error} />
       {ticket.status === 'CLOSED' ? (
@@ -110,10 +92,5 @@ const createStyles = (colors, type) => StyleSheet.create({
   section: { marginTop: 4, marginBottom: 16, gap: 3 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   subject: { ...type.cardTitle, fontSize: 18, marginVertical: 4 },
-  bubble: { maxWidth: '86%', marginBottom: 10, padding: 12, gap: 2, borderRadius: radii.card, borderWidth: 1 },
-  own: { alignSelf: 'flex-end', backgroundColor: colors.blueSoft, borderColor: colors.blueSoft },
-  other: { alignSelf: 'flex-start', backgroundColor: colors.glassFill, borderColor: colors.glassBorder },
-  body: { marginTop: 4 },
-  attachment: { ...type.small, color: colors.quietText, marginTop: 4 },
   note: { ...type.small, fontSize: 13, marginBottom: 12 },
 });

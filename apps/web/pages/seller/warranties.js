@@ -3,20 +3,10 @@ import SellerShell from '../../components/SellerShell';
 import GlassSelect from '../../components/GlassSelect';
 import { api } from '../../lib/api';
 import { usePreferences } from '../../lib/PreferencesContext';
+import { CLAIM_RESOLUTIONS as claimResolutions, CLAIM_TRANSITIONS, canSaveClaim, claimPayload, nextStatuses } from '@shopwithme/shared';
 
-const claimStatuses = [
-  'SUBMITTED',
-  'UNDER_REVIEW',
-  'APPROVED',
-  'REJECTED',
-  'AWAITING_PRODUCT_RETURN',
-  'REPAIR_IN_PROGRESS',
-  'REPLACEMENT_PROCESSING',
-  'RESOLVED',
-];
 const warrantyTypes = ['manufacturer', 'seller', 'extended'];
 const durationUnits = ['days', 'months', 'years'];
-const claimResolutions = ['REPAIR', 'REPLACEMENT', 'REFUND'];
 
 function emptyPolicy() {
   return { enabled: false, type: 'seller', durationValue: 12, durationUnit: 'months', coverage: '', exclusions: '' };
@@ -95,7 +85,7 @@ export default function SellerWarrantiesPage() {
     setError('');
     setSuccess('');
     try {
-      const { data } = await api.updateWarrantyClaim(claimId, draft);
+      const { data } = await api.updateWarrantyClaim(claimId, claimPayload(draft));
       setClaims((current) => current.map((claim) => claim.id === claimId ? { ...claim, ...data.claim } : claim));
       setSuccess(t('sellerWarranties.claimUpdated'));
     } catch (requestError) {
@@ -175,7 +165,7 @@ export default function SellerWarrantiesPage() {
                             label={t('sellerWarranties.statusFor', { id: claim.id.slice(0, 8) })}
                             icon="status"
                             value={draft.status}
-                            options={claimStatuses.map((status) => ({ value: status, label: displayStatus(status) }))}
+                            options={[claim.status, ...nextStatuses(CLAIM_TRANSITIONS, claim.status)].map((status) => ({ value: status, label: displayStatus(status) }))}
                             onChange={(value) => updateClaimDraft(claim.id, 'status', value)}
                           />
                         </label>
@@ -193,7 +183,7 @@ export default function SellerWarrantiesPage() {
                         </label>
                       </div>
                       <div className="warranty-form-actions">
-                        <button className="seller-button seller-button--primary" type="button" disabled={savingId === claim.id} onClick={() => saveClaim(claim.id)}>{savingId === claim.id ? t('common.saving') : t('sellerWarranties.updateClaim')}</button>
+                        <button className="seller-button seller-button--primary" type="button" disabled={savingId === claim.id || !canSaveClaim(draft)} onClick={() => saveClaim(claim.id)}>{savingId === claim.id ? t('common.saving') : t('sellerWarranties.updateClaim')}</button>
                         <a className="seller-button seller-button--quiet" href={`/support?ticket=${claim.supportTicketId}`}>{t('support.openConversation')}</a>
                       </div>
                     </article>

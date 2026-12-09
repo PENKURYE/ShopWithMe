@@ -4,16 +4,8 @@ import GlassSelect from '../../components/GlassSelect';
 import { api } from '../../lib/api';
 import { usePreferences } from '../../lib/PreferencesContext';
 import { useAuth } from '../../lib/AuthContext';
+import { TICKET_STATUSES as ticketStatuses, TICKET_PRIORITIES as priorities, TICKET_TRANSITIONS as ticketTransitions } from '@shopwithme/shared';
 
-const ticketStatuses = ['OPEN', 'IN_PROGRESS', 'WAITING_FOR_BUYER', 'RESOLVED', 'CLOSED'];
-const priorities = ['LOW', 'NORMAL', 'HIGH', 'URGENT'];
-const ticketTransitions = {
-  OPEN: ['IN_PROGRESS', 'WAITING_FOR_BUYER', 'RESOLVED', 'CLOSED'],
-  IN_PROGRESS: ['OPEN', 'WAITING_FOR_BUYER', 'RESOLVED', 'CLOSED'],
-  WAITING_FOR_BUYER: ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'],
-  RESOLVED: ['OPEN', 'CLOSED'],
-  CLOSED: [],
-};
 
 async function downloadAttachment(ticketId, attachment) {
   const response = await api.raw.get(`/support/tickets/${ticketId}/attachments/${attachment.id}`, { responseType: 'blob' });
