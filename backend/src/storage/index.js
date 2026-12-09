@@ -28,6 +28,9 @@ function checked(backend) {
 }
 
 function createStorage(env = process.env) {
+  const kind = env.STORAGE || 'folders';
+  if (kind === 's3') return checked(require('./s3').s3FromSettings(env));
+  if (kind !== 'folders') throw new Error('STORAGE must be "folders" or "s3"');
   const root = path.join(__dirname, '..', '..');
   return checked(createFolderStorage({
     publicDir: path.resolve(env.UPLOAD_DIR || path.join(root, 'uploads')),

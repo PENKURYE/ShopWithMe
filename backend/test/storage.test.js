@@ -75,3 +75,124 @@ test('/uploads serves public files with the same headers as before', async () =>
   assert.match(res.headers.get('cache-control'), /max-age=86400/);
   assert.equal(res.headers.get('content-type'), 'image/png');
 });
+
+// --- S3-compatible storage, with a stand-in for the service ---
+
+const { createS3Storage } = require('../src/storage/s3');
+const { checked } = require('../src/storage');
+const { Readable } = require('node:stream');
+
+function fakeBucket() {
+  const objects = new Map();
+  const sent = [];
+  const notFound = () => Object.assign(new Error('The specified key does not exist.'), { name: 'NoSuchKey', $metadata: { httpStatusCode: 404 } });
+  const client = {
+    async send(command) {
+      const name = command.constructor.name;
+      const input = command.input;
+      sent.push({ name, input });
+      if (client.fail) throw client.fail;
+      if (name === 'PutObjectCommand') { objects.set(input.Key, { body: Buffer.from(input.Body), type: input.ContentType }); return {}; }
+      if (name === 'GetObjectCommand') {
+        const object = objects.get(input.Key);
+        if (!object) throw notFound();
+        return { Body: Readable.from([object.body]), ContentType: object.type, ContentLength: object.body.length };
+      }
+      if (name === 'DeleteObjectCommand') { objects.delete(input.Key); return {}; }
+      throw new Error(`unexpected ${name}`);
+    },
+  };
+  return { client, objects, sent };
+}
+
+async function sendThrough(store, area, key, options = {}) {
+  const tiny = require('express')();
+  let found = 0;
+  tiny.get('/f', (req, res, next) => store.send(res, area, key, {
+    headers: options.headers || {},
+    notFound: () => { found += 1; res.status(404).json({ error: 'gone' }); },
+  }).catch(next));
+  tiny.use((error, req, res, next) => res.status(500).json({ error: 'Internal server error' }));
+  const listener = tiny.listen(0);
+  await new Promise((resolve) => { listener.once('listening', resolve); });
+  try {
+    const res = await fetch(`http://127.0.0.1:${listener.address().port}/f`);
+    return { status: res.status, headers: res.headers, body: Buffer.from(await res.arrayBuffer()), found };
+  } finally { listener.close(); }
+}
+
+test('s3: files go to public/ and private/ in one bucket', async () => {
+  const bucket = fakeBucket();
+  const store = checked(createS3Storage({ client: bucket.client, bucket: 'swm' }));
+  await store.save('public', 'a.png', Buffer.from('pic'), 'image/png');
+  await store.save('private', 'b.pdf', Buffer.from('doc'), 'application/pdf');
+  assert.deepEqual(bucket.sent.map(({ name, input }) => [name, input.Bucket, input.Key, input.ContentType]), [
+    ['PutObjectCommand', 'swm', 'public/a.png', 'image/png'],
+    ['PutObjectCommand', 'swm', 'private/b.pdf', 'application/pdf'],
+  ]);
+  const res = await sendThrough(store, 'private', 'b.pdf', { headers: { 'X-Content-Type-Options': 'nosniff' } });
+  assert.equal(res.status, 200);
+  assert.equal(res.body.toString(), 'doc');
+  assert.equal(res.headers.get('content-type'), 'application/pdf');
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.equal((await sendThrough(store, 'public', 'b.pdf')).status, 404, 'a private file is not in public/');
+  await assert.rejects(store.save('public', '../x.png', Buffer.from('x')), { status: 400 });
+});
+
+test('s3: a missing object is not found, and other errors are not hidden', async () => {
+  const bucket = fakeBucket();
+  const store = checked(createS3Storage({ client: bucket.client, bucket: 'swm' }));
+  const missing = await sendThrough(store, 'public', 'nothing.png');
+  assert.equal(missing.status, 404);
+  assert.equal(missing.found, 1);
+  bucket.client.fail = Object.assign(new Error('connect ECONNREFUSED secret-host'), { name: 'Error' });
+  const broken = await sendThrough(store, 'public', 'nothing.png');
+  assert.equal(broken.status, 500);
+  assert.equal(broken.found, 0);
+  await assert.rejects(store.save('public', 'c.png', Buffer.from('x'), 'image/png'), /ECONNREFUSED/);
+});
+
+test('s3: remove ignores a missing object', async () => {
+  const bucket = fakeBucket();
+  const store = checked(createS3Storage({ client: bucket.client, bucket: 'swm' }));
+  await store.save('public', 'a.png', Buffer.from('pic'), 'image/png');
+  await store.remove('public', 'a.png');
+  await store.remove('public', 'a.png');
+  assert.equal(bucket.objects.size, 0);
+  assert.deepEqual(bucket.sent.filter(({ name }) => name === 'DeleteObjectCommand').map(({ input }) => input.Key), ['public/a.png', 'public/a.png']);
+});
+
+test('STORAGE=s3 needs its settings, and an unknown STORAGE is refused', () => {
+  const { createStorage } = require('../src/storage');
+  assert.throws(() => createStorage({ STORAGE: 's3', S3_BUCKET: 'swm' }), /S3_ENDPOINT/);
+  assert.throws(() => createStorage({ STORAGE: 'cloud' }), /STORAGE/);
+  const store = createStorage({ STORAGE: 's3', S3_BUCKET: 'swm', S3_ENDPOINT: 'https://example.r2.cloudflarestorage.com', S3_ACCESS_KEY_ID: 'id', S3_SECRET_ACCESS_KEY: 'key' });
+  assert.equal(typeof store.save, 'function');
+});
+
+test('copy-files copies each folder to its area once, and skips what is there', async () => {
+  const { copyFolder } = require('../scripts/copy-files-to-storage');
+  const from = fs.mkdtempSync(path.join(os.tmpdir(), 'swm-copy-'));
+  fs.writeFileSync(path.join(from, 'a.png'), 'pic');
+  fs.writeFileSync(path.join(from, 'b.pdf'), 'doc');
+  const objects = new Map();
+  const client = {
+    async send(command) {
+      const { Key, Body, ContentType } = command.input;
+      if (command.constructor.name === 'HeadObjectCommand') {
+        if (!objects.has(Key)) throw Object.assign(new Error('NotFound'), { $metadata: { httpStatusCode: 404 } });
+        return {};
+      }
+      objects.set(Key, { body: String(Body), type: ContentType });
+      return {};
+    },
+  };
+  const first = { copied: 0, skipped: 0 };
+  await copyFolder(client, 'swm', 'private', from, first);
+  const again = { copied: 0, skipped: 0 };
+  await copyFolder(client, 'swm', 'private', from, again);
+  assert.deepEqual([first, again], [{ copied: 2, skipped: 0 }, { copied: 0, skipped: 2 }]);
+  assert.deepEqual(objects.get('private/a.png'), { body: 'pic', type: 'image/png' });
+  assert.equal(objects.get('private/b.pdf').type, 'application/pdf');
+  fs.rmSync(from, { recursive: true, force: true });
+});
