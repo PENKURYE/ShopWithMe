@@ -243,6 +243,7 @@ const supportPages = [
 const sellerCarePages = [
   { screen: 'SellerSupport', titleKey: 'seller.nav.support', hintKey: 'profile.sellerSupportHint' },
   { screen: 'SellerRefunds', titleKey: 'seller.nav.refunds', hintKey: 'profile.sellerRefundsHint' },
+  { screen: 'SellerWarranties', titleKey: 'seller.nav.warranties', hintKey: 'profile.sellerWarrantiesHint' },
 ];
 
 function OrderSupport({ navigation, pages = supportPages, titleKey = 'profile.orderSupport' }) {
