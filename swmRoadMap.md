@@ -1,11 +1,11 @@
 # ShopWithMe Roadmap
 
-**Status date:** 2026-12-09, after v1.6  
+**Status date:** 2026-12-09, after v1.6.1  
 **Purpose:** Compare what is already in the codebase with the recommended work to prepare ShopWithMe for a real multi-seller launch. This is a product and delivery roadmap, not a claim that every existing flow has passed production acceptance testing.
 
 ## Executive summary
 
-ShopWithMe has a substantial marketplace foundation: buyers can browse, search, pay for and follow orders, users can become sellers, and the web and mobile apps share many core rules. The latest version, v1.6, added KHQR and card payments, refunds and seller payouts.
+ShopWithMe has a substantial marketplace foundation: buyers can browse, search, pay for and follow orders, users can become sellers, and the web and mobile apps share many core rules. v1.6 added KHQR and card payments, refunds and seller payouts. v1.6.1 let sellers handle support, refunds and warranty claims from the mobile app.
 
 Real payments are not switched on yet. The code for ABA PayWay is written, but only the pretend payment company has been tested. The largest launch gaps are now **testing PayWay in its sandbox** and **hosting the app** with lasting file storage and backups.
 
@@ -19,7 +19,7 @@ Real payments are not switched on yet. The code for ABA PayWay is written, but o
 | Seller catalog | Product management, categories, inventory, product images, store profile, sales/orders | Implemented; uploads use local storage today |
 | Cart and checkout | Cart, address book, inventory checks, KHQR or card payment, and order history. Unpaid orders are cancelled after 30 minutes | Implemented with the pretend payment company. ABA PayWay has not been tried, and the mobile payment flow still needs a check on a phone |
 | Order delivery | Delivery address for sellers, checked status changes, courier and tracking number, cancellation, and in-app alerts | Implemented on web and mobile |
-| Customer care | Warranty claims, refund requests/review, seller conversations, support tickets, attachments, and in-app notifications | Web workflows exist; mobile support/refund/warranty/notification screens are present in navigation and source. Device acceptance still needs confirmation |
+| Customer care | Warranty claims, refund requests/review, seller conversations, support tickets, attachments, and in-app notifications | Implemented on web and mobile, for buyers and sellers. The seller screens on mobile were checked on a phone (v1.6.1). Mobile shows attachment names but can't open them |
 | Refund execution | Cancelling a paid item, or approving a request for money, sends the money back. Refused refunds go to the shop owner | Implemented with the pretend payment company |
 | Seller payouts | Sellers add a KHQR or bank account and see their earnings. The shop owner sends the money by hand and records it | Implemented on web. Automatic payouts are not planned for the first release |
 | Reviews | A legacy `Review` model remains | No reviews API/UI; product pages state reviews are unavailable |
@@ -80,7 +80,7 @@ Priorities assume the goal is to launch a marketplace that accepts real customer
 **Size:** Medium
 
 - [x] Add shipment carrier and tracking reference to the seller fulfilment workflow.
-- [ ] Show buyers a history of status changes and a tracking link. They now see the current status, courier and tracking number.
+- [ ] Show buyers a history of status changes and a tracking link. They now see the current status, courier and tracking number. Planned in v1.7: `docs/plan/planSWMv1.7.md`.
 - [x] Add buyer cancellation only at policy-approved points in the order lifecycle.
 - [x] Notify the buyer in the app about shipping, delivery, cancellation by the seller, and refunds. Payment is confirmed on the payment page.
 - [x] Test mixed-seller orders so each seller can update only their own items.
@@ -119,10 +119,11 @@ Priorities assume the goal is to launch a marketplace that accepts real customer
 Phase 1 to 3 are built, except for the open boxes above.
 
 1. Check the mobile payment flow on a phone.
-2. Test PayWay in its sandbox.
-3. Make the open Phase 0 decisions.
-4. Finish Phase 4 (hosting, storage, backups and monitoring), then switch on real payments.
-5. Add reviews (Phase 5).
+2. Build v1.7: order history and a tracking link for buyers. It needs nothing from outside.
+3. Test PayWay in its sandbox.
+4. Make the open Phase 0 decisions.
+5. Finish Phase 4 (hosting, storage, backups and monitoring), then switch on real payments.
+6. Add reviews (Phase 5).
 
 ## Existing project references
 
@@ -131,6 +132,7 @@ Phase 1 to 3 are built, except for the open boxes above.
 - [PHASE3_COMPLETION_SUMMARY.md](./PHASE3_COMPLETION_SUMMARY.md) — buyer addresses and seller setup; includes historical mobile verification limitations.
 - [planSWMv1.3.6.md](./docs/plan/planSWMv1.3.6.md) — marketplace views, theme, and language implementation plan.
 - [planSWMv1.6.md](./docs/plan/planSWMv1.6.md) — payments, refunds and payouts, with the open PayWay questions.
+- [planSWMv1.6.1.md](./docs/plan/planSWMv1.6.1.md) — seller support, refunds and warranty claims on mobile.
 - [orderController.js](./backend/src/controllers/orderController.js) — checkout and order status behavior.
 - [authRoutes.js](./backend/src/routes/authRoutes.js) — current authentication route setup.
 - [schema.prisma](./backend/prisma/schema.prisma) — current order, refund, review, and notification data model.
