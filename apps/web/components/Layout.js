@@ -127,6 +127,7 @@ export default function Layout({ children }) {
     { href: '/refunds', label: t('nav.refunds'), icon: 'refund' },
     { href: '/warranties', label: t('nav.warranties'), icon: 'warranty' },
     { href: '/support', label: t('nav.support'), icon: 'support' },
+    ...(user.isAdmin ? [{ href: '/admin/payments', label: t('nav.ownerPayments'), icon: 'sales' }] : []),
   ] : [];
   const moreIsActive = moreLinks.some(({ href }) => router.pathname === href);
   const [unreadCount, setUnreadCount] = useState(0);

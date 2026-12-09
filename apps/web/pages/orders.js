@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
-import { activeTotal, canCancel, formatAddress, hasRefundRequest } from '@shopwithme/shared';
+import { activeTotal, awaitingPayment, canCancel, formatAddress, hasRefundRequest, itemRefund, minutesLeft } from '@shopwithme/shared';
 import OrderTracking from '../components/OrderTracking';
 import { api } from '../lib/api';
 import { useRequireAuth } from '../lib/useRequireAuth';
@@ -23,6 +23,9 @@ const statusClass = {
   DELIVERED: 'is-delivered',
   CANCELLED: 'is-cancelled',
 };
+
+// Sellers never saw these orders, so there is nothing to ask them.
+const neverPaid = (order) => Boolean(order.payBy) && !order.paidAt;
 
 export default function OrdersPage() {
   const router = useRouter();
@@ -53,12 +56,20 @@ export default function OrdersPage() {
       .finally(() => setLoading(false));
   }, [user?.id]);
 
-  async function cancelItem(order, item) {
+  function cancelItem(order, item) {
     if (!window.confirm(t('delivery.cancelBuyerConfirm', { title: item.product?.title || t('orders.product') }))) return;
-    setCancellingId(item.id);
+    cancel(order, item.id, () => api.cancelOrderItem(item.id));
+  }
+
+  function cancelOrder(order) {
+    if (window.confirm(t('pay.cancelConfirm'))) cancel(order, order.id, () => api.cancelOrder(order.id));
+  }
+
+  async function cancel(order, id, request) {
+    setCancellingId(id);
     setCancelError({});
     try {
-      await api.cancelOrderItem(item.id);
+      await request();
     } catch (err) {
       setCancelError({ orderId: order.id, message: err?.response?.data?.error || t('delivery.updateError') });
     }
@@ -113,30 +124,38 @@ export default function OrdersPage() {
                     </time>
                   </div>
                   <span className={`order-status ${statusClass[order.status] || 'is-pending'}`}>
-                    {statusLabel(order.status)}
+                    {statusLabel(awaitingPayment(order) ? 'AWAITING_PAYMENT' : order.status)}
                   </span>
                 </div>
                 <div className="order-item-list">
-                  {order.items.map((item) => (
+                  {order.items.map((item) => ({ item, refund: itemRefund(item) })).map(({ item, refund }) => (
                     <div className="order-line" key={item.id}>
                       <div className="order-line-copy">
                         <span>{item.product?.title || t('orders.product')} × {item.quantity}</span>
                         <OrderTracking item={item} />
-                        {hasRefundRequest(item) && <Link className="order-line-action" href="/refunds">{t('delivery.refundRequested')}</Link>}
+                        {refund && <span>{t(refund.done ? 'pay.refunded' : 'pay.refundOnWay', { amount: refund.amount })}</span>}
+                        {!refund && hasRefundRequest(item) && <Link className="order-line-action" href="/refunds">{t('delivery.refundRequested')}</Link>}
                         <span className="order-line-links">
-                          {item.sellerId && <Link className="order-refund-link" href={{ pathname: '/support', query: { compose: '1', sellerId: item.sellerId, orderId: order.id, productId: item.productId, subject: t('product.questionAbout', { title: item.product?.title || t('orders.yourOrder') }) } }}>{t('product.contactSeller')}</Link>}
-                          {item.status !== 'CANCELLED' && <Link className="order-refund-link" href={`/refunds?orderItem=${item.id}`}>{t('orders.requestRefund')}</Link>}
-                          {canCancel(item, 'buyer') && (
+                          {item.sellerId && !neverPaid(order) && <Link className="order-refund-link" href={{ pathname: '/support', query: { compose: '1', sellerId: item.sellerId, orderId: order.id, productId: item.productId, subject: t('product.questionAbout', { title: item.product?.title || t('orders.yourOrder') }) } }}>{t('product.contactSeller')}</Link>}
+                          {item.status !== 'CANCELLED' && !neverPaid(order) && <Link className="order-refund-link" href={`/refunds?orderItem=${item.id}`}>{t('orders.requestRefund')}</Link>}
+                          {canCancel(item, 'buyer', order) && (
                             <button type="button" className="order-line-action is-danger" disabled={Boolean(cancellingId)} onClick={() => cancelItem(order, item)}
                               aria-label={`${t('delivery.cancelItem')}: ${item.product?.title || t('orders.product')}`}>{t('delivery.cancelItem')}</button>
                           )}
                         </span>
                       </div>
-                      <span className={`order-status ${statusClass[item.status] || 'is-pending'}`}>{statusLabel(item.status)}</span>
+                      {!awaitingPayment(order) && <span className={`order-status ${statusClass[item.status] || 'is-pending'}`}>{statusLabel(item.status)}</span>}
                       <strong>${(Number(item.unitPrice) * item.quantity).toFixed(2)}</strong>
                     </div>
                   ))}
                 </div>
+                {awaitingPayment(order) && (
+                  <div className="order-payment">
+                    <span>{minutesLeft(order) ? t('pay.timeLeft', { count: minutesLeft(order) }) : t('pay.timeUp')}</span>
+                    <button type="button" className="order-line-action is-danger" disabled={Boolean(cancellingId)} onClick={() => cancelOrder(order)}>{t('pay.cancelOrder')}</button>
+                    <Link className="commerce-primary-button" href={`/payment?order=${order.id}`}>{t('pay.payNow')}</Link>
+                  </div>
+                )}
                 {cancelError.orderId === order.id && <p className="commerce-error" role="alert">{cancelError.message}</p>}
                 {order.address && (
                   <p className="order-delivery-address">

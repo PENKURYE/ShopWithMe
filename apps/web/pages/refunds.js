@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/router';
 import Link from 'next/link';
+import { awaitingPayment } from '@shopwithme/shared';
 import GlassSelect from '../components/GlassSelect';
 import { api } from '../lib/api';
 import { useAuth } from '../lib/AuthContext';
@@ -105,6 +106,7 @@ export default function RefundsPage() {
   const eligibleItems = allItems.filter((item) => (
     item.status !== 'CANCELLED'
     && item.order.status !== 'CANCELLED'
+    && !awaitingPayment(item.order)
     && item.quantity - refunds
       .filter((refund) => refund.orderItemId === item.id && activeStatuses.includes(refund.status))
       .reduce((sum, refund) => sum + refund.quantity, 0) > 0

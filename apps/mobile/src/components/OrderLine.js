@@ -1,15 +1,17 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import { hasRefundRequest } from '@shopwithme/shared';
+import { hasRefundRequest, itemRefund } from '@shopwithme/shared';
 import Button from './Button';
 import StatusPill from './StatusPill';
 import { usePreferences, useThemedStyles } from '../context/PreferencesContext';
 
-// One item of an order, for buyers and sellers. Pass onCancel only when the item can be cancelled.
-export default function OrderLine({ item, onCancel, disabled }) {
+// One item of an order, for buyers and sellers. Pass onCancel only when the item can be cancelled,
+// and unpaid while the order waits for payment: its own status says so already.
+export default function OrderLine({ item, onCancel, disabled, unpaid }) {
   const { type, t } = usePreferences();
   const styles = useThemedStyles(createStyles);
   const title = item.product?.title || t('orders.product');
+  const refund = itemRefund(item);
   const tracking = [item.courier, item.trackingNumber].filter(Boolean).join(' · ');
   return (
     <View style={styles.line}>
@@ -18,13 +20,16 @@ export default function OrderLine({ item, onCancel, disabled }) {
         <Text style={styles.price}>${(Number(item.unitPrice) * item.quantity).toFixed(2)}</Text>
       </View>
       {!!tracking && <Text style={type.small} selectable>{tracking}</Text>}
-      {hasRefundRequest(item) && <Text style={type.small}>{t('delivery.refundRequested')}</Text>}
-      <View style={styles.row}>
-        <StatusPill status={item.status} />
-        {onCancel && (
-          <Button title={t('delivery.cancelItem')} accessibilityLabel={`${t('delivery.cancelItem')}: ${title}`} variant="danger" onPress={onCancel} disabled={disabled} style={styles.cancel} />
-        )}
-      </View>
+      {refund && <Text style={type.small}>{t(refund.done ? 'pay.refunded' : 'pay.refundOnWay', { amount: refund.amount })}</Text>}
+      {!refund && hasRefundRequest(item) && <Text style={type.small}>{t('delivery.refundRequested')}</Text>}
+      {!unpaid && (
+        <View style={styles.row}>
+          <StatusPill status={item.status} />
+          {onCancel && (
+            <Button title={t('delivery.cancelItem')} accessibilityLabel={`${t('delivery.cancelItem')}: ${title}`} variant="danger" onPress={onCancel} disabled={disabled} style={styles.cancel} />
+          )}
+        </View>
+      )}
     </View>
   );
 }

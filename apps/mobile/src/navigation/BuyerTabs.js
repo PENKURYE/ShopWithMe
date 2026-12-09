@@ -1,9 +1,9 @@
 import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import MarketplaceStack from './MarketplaceStack';
+import OrdersStack from './OrdersStack';
 import ProfileStack from './ProfileStack';
 import CartScreen from '../screens/CartScreen';
-import OrdersScreen from '../screens/OrdersScreen';
 import NotificationsScreen from '../screens/NotificationsScreen';
 import { useUnreadCount } from './useUnreadCount';
 import { useTabOptions } from './navStyles';
@@ -21,7 +21,7 @@ export default function BuyerTabs() {
     <Tab.Navigator screenOptions={tabScreenOptions} screenListeners={{ state: refreshUnread }}>
       <Tab.Screen name="Marketplace" component={MarketplaceStack} options={{ headerShown: false, title: t('nav.marketplace') }} />
       <Tab.Screen name="Cart" component={CartScreen} options={{ title: t('nav.cart') }} />
-      <Tab.Screen name="Orders" component={OrdersScreen} options={{ title: t('nav.orders') }} />
+      <Tab.Screen name="Orders" component={OrdersStack} options={{ headerShown: false, popToTopOnBlur: true, title: t('nav.orders') }} />
       <Tab.Screen
         name="Notifications"
         component={NotificationsScreen}

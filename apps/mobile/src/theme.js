@@ -109,6 +109,7 @@ const typeSets = { light: type, dark: makeType(darkColors) };
 
 const STATUS_TONES = {
   PENDING: { color: '#986a1e', backgroundColor: 'rgba(222,164,71,0.14)' },
+  AWAITING_PAYMENT: { color: '#986a1e', backgroundColor: 'rgba(222,164,71,0.14)' },
   PAID: { color: '#3c62bd', backgroundColor: 'rgba(73,117,231,0.12)' },
   SHIPPED: { color: '#3c62bd', backgroundColor: 'rgba(73,117,231,0.12)' },
   DELIVERED: { color: '#287c5b', backgroundColor: 'rgba(52,151,110,0.13)' },

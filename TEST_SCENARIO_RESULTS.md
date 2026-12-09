@@ -1,6 +1,39 @@
 # ShopWithMe: Test Scenario Results
 
-First run on 2026-11-30 against `ShopWithMe_test_scenarios.md`. API scenarios were rerun for v1.4 (2026-12-08), v1.4.1 (2026-12-09) and v1.4.5 (2026-12-09), newest first below. Everything after those three sections is the original run.
+First run on 2026-11-30 against `ShopWithMe_test_scenarios.md`. API scenarios were rerun for v1.4 (2026-12-08), v1.4.1 (2026-12-09), v1.4.5 (2026-12-09) and v1.6 (2026-12-09), newest first below. Everything after those four sections is the original run.
+
+## v1.6 rerun (2026-12-09, API scenarios only)
+
+| Result | Count |
+|---|---|
+| PASS | 127 |
+| FAIL | 2 (SUP-02, SEC-04: unchanged, see v1.4 below) |
+| DECISION | 4 (unchanged) |
+| N/A | 2 (IMG-06, SEC-02) |
+
+These ran with the pretend payment company, and again after the fixes from the final review, with the same counts. Nothing was tried against ABA PayWay. Each race ran 10 times, and 10 of 10 were right. That doesn't prove that a race can't go wrong.
+
+**New scenarios**
+- **PAY-01:** the seller sees an order only after it is paid.
+- **PAY-02, PAY-03:** a payment at the same moment as the time limit, or as Cancel order. Either the order is paid and the stock taken, or it is cancelled with the stock returned and no money kept. Both results occurred over several runs.
+- **PAY-04:** two buyers and one last item: one gets a payment page, the other 409.
+- **PAY-05:** 20 confirmations at once, from two processes: one seller alert.
+- **PAY-06:** both tries for one order are paid: the first is refunded.
+- **PAY-07:** when the company can't be reached as time runs out, the stock stays reserved. The next round solves it.
+- **PAY-08:** five checkouts at once make one order. The fourth unpaid order gets 409.
+- **REF-14:** a paid item cancelled twice at once: one refund.
+- **REF-15a, REF-15b:** the answer to a refund is lost, before or after the money was sent: it is sent once.
+- **REF-16:** two refunds for one payment at once: both arrive.
+- **OUT-01:** one payout recorded 5 times at once: saved once.
+- **OUT-02:** a refund request at the same moment as a payout: the next payout is right.
+- **OUT-03:** nobody else can open the owner's routes or a seller's KHQR picture.
+- **ORD-17, ORD-18:** orders from before v1.6 keep the old rules. A seller can't act on an unpaid new order.
+
+The plan calls the three new refund scenarios REF-12 to REF-14. Those numbers were partly taken, so they are REF-14 to REF-16.
+
+**Changed:** REF-09 and REF-11 could not send money before. They now check that approval and processing send it once.
+
+**Security check by hand:** another buyer gets 404 for an order's payment. The payment page allows only its own script and form. Payment codes don't appear in the server log, or in lists of orders, sales, earnings or refunds. The server refuses to start with `PAYMENTS="test"` in production, and the test routes return 404 there.
 
 ## v1.4.5 rerun (2026-12-09, API scenarios only)
 

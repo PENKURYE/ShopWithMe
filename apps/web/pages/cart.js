@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/router';
+import PaymentMethod from '../components/PaymentMethod';
 import { api } from '../lib/api';
 import { useRequireAuth } from '../lib/useRequireAuth';
 import { usePreferences } from '../lib/PreferencesContext';
@@ -38,6 +39,7 @@ export default function CartPage() {
   const [shippingAddress, setShippingAddress] = useState(emptyAddress);
   const [selectedAddressId, setSelectedAddressId] = useState('');
   const [missingPhone, setMissingPhone] = useState(''); // for saved addresses from before phones were required
+  const [method, setMethod] = useState('KHQR');
   const [checkoutError, setCheckoutError] = useState('');
   const [cartError, setCartError] = useState('');
   const [addressError, setAddressError] = useState('');
@@ -164,9 +166,11 @@ export default function CartPage() {
       const checkoutData = selectedAddressId
         ? { addressId: selectedAddressId, ...(needsPhone && { phone: missingPhone }) }
         : { shippingAddress };
-      const { data } = await api.checkout(checkoutData);
-      if (!data.order?.id) throw new Error('Checkout completed without an order confirmation.');
-      await router.push(`/orders?placed=${encodeURIComponent(data.order.id)}`);
+      const { data } = await api.checkout({ ...checkoutData, method, client: 'web' });
+      if (!data.order?.id || !data.payUrl) throw new Error('Checkout completed without an order confirmation.');
+      // Replaces the cart, which is empty now, so Back from the payment company shows this order's payment.
+      await router.replace(`/payment?order=${encodeURIComponent(data.order.id)}`);
+      window.location.assign(data.payUrl);
     } catch (err) {
       setCheckoutError(err?.response?.data?.error || t('cart.checkoutError'));
     } finally {
@@ -347,9 +351,10 @@ export default function CartPage() {
                     </label>
                   </>
                 )}
+                <PaymentMethod value={method} onChange={setMethod} />
                 {checkoutError && <p className="commerce-error" role="alert">{checkoutError}</p>}
                 <button className="commerce-primary-button checkout-button" type="submit" disabled={checkingOut || isUpdatingCart}>
-                  {checkingOut ? t('cart.placingOrder') : isUpdatingCart ? t('cart.updating') : t('cart.placeOrder')}
+                  {checkingOut ? t('pay.opening') : isUpdatingCart ? t('cart.updating') : t('pay.payAmount', { amount: total.toFixed(2) })}
                 </button>
                 <p className="checkout-note">{t('cart.checkoutNote')}</p>
               </form>

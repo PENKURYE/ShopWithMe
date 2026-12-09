@@ -64,6 +64,10 @@ function createApiClient({ baseURL, getToken }) {
     becomeSeller: (data) => instance.post('/sellers/become', data),
     getMyStore: () => instance.get('/sellers/me'),
     updateStore: (data) => instance.put('/sellers/me', data),
+    sellerEarnings: () => instance.get('/sellers/earnings'),
+    payoutDetails: () => instance.get('/sellers/payout-details'),
+    savePayoutDetails: (formData) => instance.put('/sellers/payout-details', formData),
+    payoutKhqr: () => instance.get('/sellers/payout-details/khqr', { responseType: 'blob' }),
     getSellerDashboard: () => instance.get('/sellers/dashboard'),
     listSellerProducts: (params) => instance.get('/sellers/products', { params }),
     getSellerProduct: (id) => instance.get(`/sellers/products/${id}`),
@@ -86,6 +90,9 @@ function createApiClient({ baseURL, getToken }) {
 
     // Orders
     checkout: (data) => instance.post('/orders/checkout', data),
+    payOrder: (id, data) => instance.post(`/orders/${id}/pay`, data),
+    paymentStatus: (id) => instance.get(`/orders/${id}/payment`),
+    cancelOrder: (id) => instance.post(`/orders/${id}/cancel`),
     myAddresses: () => instance.get('/orders/addresses'),
 
     // Buyer address book
@@ -117,6 +124,14 @@ function createApiClient({ baseURL, getToken }) {
     sellerRefunds: () => instance.get('/refunds/seller'),
     updateSellerRefund: (id, data) => instance.patch(`/refunds/seller/${id}`, data),
     processSellerRefund: (id) => instance.post(`/refunds/seller/${id}/process`),
+
+    // The shop owner
+    adminPayments: () => instance.get('/admin/payments'),
+    adminKhqr: (sellerId) => instance.get(`/admin/sellers/${sellerId}/khqr`, { responseType: 'blob' }),
+    recordPayout: (data) => instance.post('/admin/payouts', data),
+    retryRefund: (id) => instance.post(`/admin/refunds/${id}/retry`),
+    finishRefund: (id, reference) => instance.post(`/admin/refunds/${id}/done`, { reference }),
+    solvePayment: (id) => instance.post(`/admin/payments/${id}/done`),
 
     // Support and notifications
     mySupportTickets: () => instance.get('/support/mine'),

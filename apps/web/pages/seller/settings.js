@@ -13,7 +13,11 @@ export default function SellerSettingsPage() {
           <span><strong>{t('seller.nav.storeProfile')}</strong><small>{t('settings.storeProfileHint')}</small></span>
           <b aria-hidden="true">→</b>
         </Link>
-        <p className="seller-settings-note">{t('settings.paymentsNote')}</p>
+        <Link className="seller-settings-link" href="/seller/earnings">
+          <span className="seller-category-glyph">$</span>
+          <span><strong>{t('payout.title')}</strong><small>{t('payout.hint')}</small></span>
+          <b aria-hidden="true">→</b>
+        </Link>
       </section>
     </SellerShell>
   );

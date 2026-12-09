@@ -1,5 +1,7 @@
 const prisma = require('../config/prisma');
 const { audit, notify } = require('../utils/moduleEvents');
+const { parseAmountMinor } = require('../utils/money');
+const { refundItem, sendSoon } = require('../payments/refunds');
 
 const refundStatuses = [
   'SUBMITTED',
@@ -19,6 +21,7 @@ const allowedTransitions = {
   RETURN_RECEIVED: ['APPROVED', 'REJECTED'],
 };
 const reasons = ['DAMAGED_PRODUCT', 'WRONG_PRODUCT', 'NOT_AS_DESCRIBED', 'MISSING_ITEMS', 'DEFECTIVE_PRODUCT', 'OTHER'];
+const withOrder = { orderItem: { include: { order: true } } };
 
 async function listMyRefunds(req, res) {
   const refunds = await prisma.refundRequest.findMany({
@@ -55,12 +58,13 @@ async function requestRefund(req, res) {
     where: { id: orderItemId, order: { buyerId: req.user.id } },
     include: {
       product: { select: { title: true } },
-      order: { select: { id: true, status: true } },
+      order: { select: { id: true, status: true, payBy: true, paidAt: true } },
     },
   });
   if (!item || item.status === 'CANCELLED' || item.order.status === 'CANCELLED') {
     return res.status(404).json({ error: 'Eligible order item not found' });
   }
+  if (item.order.payBy && !item.order.paidAt) return res.status(409).json({ error: 'This order is not paid yet' });
   if (parsedQuantity > item.quantity) return res.status(400).json({ error: 'Refund quantity exceeds the purchased quantity' });
   const lineAmountMinor = parseAmountMinor(item.unitPrice, true);
   if (lineAmountMinor === null) return res.status(409).json({ error: 'The original order amount cannot be safely converted to currency minor units' });
@@ -155,9 +159,9 @@ async function listSellerRefunds(req, res) {
     where: { sellerId: req.user.id },
     include: {
       buyer: { select: { id: true, fullName: true, email: true } },
-      orderItem: { include: { product: { select: { id: true, title: true, images: true } }, order: { select: { id: true, createdAt: true } } } },
+      orderItem: { include: { product: { select: { id: true, title: true, images: true } }, order: { select: { id: true, createdAt: true, payBy: true } } } },
       supportTicket: { select: { id: true, status: true } },
-      transactions: { orderBy: { createdAt: 'desc' } },
+      transactions: { select: { id: true, amountMinor: true, currency: true, status: true, confirmedAt: true } },
     },
     orderBy: { createdAt: 'desc' },
   });
@@ -184,6 +188,7 @@ async function updateRefund(req, res) {
   }
   const refund = await prisma.refundRequest.findFirst({
     where: { id: req.params.id, sellerId: req.user.id },
+    include: withOrder,
   });
   if (!refund) return res.status(404).json({ error: 'Refund request not found' });
   if (!allowedTransitions[refund.status]?.includes(status)) {
@@ -203,7 +208,7 @@ async function updateRefund(req, res) {
     return res.status(400).json({ error: 'Return tracking number must be 120 characters or fewer' });
   }
 
-  const updated = await prisma.$transaction(async (tx) => {
+  const { updated, sending } = await prisma.$transaction(async (tx) => {
     const data = {
       status,
       approvedAmountMinor: status === 'APPROVED'
@@ -229,11 +234,15 @@ async function updateRefund(req, res) {
       const approvedMinor = approvedAmount === undefined ? refund.requestedAmountMinor : parseAmountMinor(approvedAmount);
       await releaseRefundReservation(tx, refund, status, approvedMinor);
     }
-    const next = await tx.refundRequest.findUnique({ where: { id: refund.id } });
     await audit(tx, req.user.id, 'REFUND_REQUEST', refund.id, 'STATUS_CHANGED', refund.status, status);
     await notify(tx, refund.buyerId, status === 'APPROVED' ? 'REFUND_REQUEST_APPROVED' : status === 'REJECTED' ? 'REFUND_REQUEST_REJECTED' : 'REFUND_REQUEST_UPDATED', 'Refund request updated', `Your refund request is now ${status.toLowerCase().replace(/_/g, ' ')}.`, 'refundRequest', refund.id);
-    return next;
+    const sendsMoney = status === 'APPROVED' && refund.requestedResolution === 'REFUND' && refund.orderItem.order.payBy;
+    return {
+      sending: sendsMoney ? [await startMoneyRefund(tx, refund, data.approvedAmountMinor, req.user.id)] : [],
+      updated: await tx.refundRequest.findUnique({ where: { id: refund.id } }),
+    };
   });
+  sendSoon(sending);
   res.json({ refund: updated });
 }
 
@@ -262,28 +271,28 @@ async function cancelRefund(req, res) {
   res.json({ refund: updated });
 }
 
-async function processRefund(req, res) {
-  const refund = await prisma.refundRequest.findFirst({ where: { id: req.params.id, sellerId: req.user.id } });
-  if (!refund) return res.status(404).json({ error: 'Refund request not found' });
-  if (refund.status !== 'APPROVED') return res.status(409).json({ error: 'Only approved refunds can be processed' });
-  return res.status(503).json({ error: 'Payment refunds are unavailable because no payment provider is configured. The request remains approved and has not been marked refunded.' });
+// APPROVED -> REFUND_PROCESSING, with the refund that sends the money.
+async function startMoneyRefund(tx, refund, amountMinor, sellerId) {
+  const changed = await tx.refundRequest.updateMany({ where: { id: refund.id, status: 'APPROVED' }, data: { status: 'REFUND_PROCESSING' } });
+  if (!changed.count) throw Object.assign(new Error('This refund request changed. Reload it and try again.'), { status: 409 });
+  await audit(tx, sellerId, 'REFUND_REQUEST', refund.id, 'STATUS_CHANGED', 'APPROVED', 'REFUND_PROCESSING');
+  return refundItem(tx, refund.orderItem, { key: `request:${refund.id}`, refundRequestId: refund.id, amountMinor, initiatedById: sellerId });
 }
 
-function parseAmountMinor(value, roundExtraPrecision = false) {
-  if (typeof value !== 'string' && typeof value !== 'number') return null;
-  const text = String(value).trim();
-  const match = /^(\d+)(?:\.(\d+))?$/.exec(text);
-  if (!match) return null;
-  let minor;
-  try {
-    const fraction = match[2] || '';
-    if (!roundExtraPrecision && fraction.length > 2) return null;
-    minor = BigInt(match[1]) * 100n + BigInt((fraction + '00').slice(0, 2));
-    if (fraction.length > 2 && Number(fraction[2]) >= 5) minor += 1n;
-  } catch {
-    return null;
+// Seller: send money after all for an approved replacement or repair.
+async function processRefund(req, res) {
+  const refund = await prisma.refundRequest.findFirst({ where: { id: req.params.id, sellerId: req.user.id }, include: withOrder });
+  if (!refund) return res.status(404).json({ error: 'Refund request not found' });
+  if (refund.status !== 'APPROVED') return res.status(409).json({ error: 'Only approved refunds can be processed' });
+  if (!refund.orderItem.order.payBy) {
+    return res.status(409).json({ error: 'This order was not paid in the app, so no money can be sent back from here.' });
   }
-  return minor <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(minor) : null;
+  const { updated, sending } = await prisma.$transaction(async (tx) => ({
+    sending: [await startMoneyRefund(tx, refund, refund.approvedAmountMinor, req.user.id)],
+    updated: await tx.refundRequest.findUnique({ where: { id: refund.id } }),
+  }));
+  sendSoon(sending);
+  return res.json({ refund: updated });
 }
 
 async function releaseRefundReservation(tx, refund, nextStatus, approvedAmountMinor) {

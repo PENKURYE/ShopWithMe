@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const { uploadDirectory } = require('../middleware/upload');
 const { validateStoreProfile } = require('../utils/storeValidation');
 const { otherLast } = require('../utils/catalogQuery');
+const { visibleToSeller } = require('../utils/orderStatus');
 
 const storeSetupFields = [
   'storeName', 'description', 'logoUrl', 'contactEmail', 'contactPhone',
@@ -64,7 +65,7 @@ async function getDashboard(req, res) {
   const [products, items] = await Promise.all([
     prisma.product.findMany({ where: { sellerId: req.user.id }, include: { category: true } }),
     prisma.orderItem.findMany({
-      where: { sellerId: req.user.id },
+      where: { sellerId: req.user.id, order: visibleToSeller },
       include: {
         product: { select: { id: true, title: true, images: true, stock: true } },
         order: { include: { buyer: { select: { id: true, fullName: true } } } },

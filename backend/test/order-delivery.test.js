@@ -1,95 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const path = require('node:path');
 const { validateShippingAddress } = require('../src/utils/addressValidation');
+const { load, call, fakeDb, product } = require('./helpers');
 
-// Load a src module with Prisma replaced (same approach as current-findings.test.js).
-function load(t, targetFile, db) {
-  const prismaPath = require.resolve(path.resolve(__dirname, '../src/config/prisma.js'));
-  const target = require.resolve(path.resolve(__dirname, '../src', targetFile));
-  const saved = [prismaPath, target].map((file) => [file, require.cache[file]]);
-  require.cache[prismaPath] = { id: prismaPath, filename: prismaPath, loaded: true, exports: db };
-  delete require.cache[target];
-  t.after(() => saved.forEach(([file, original]) => {
-    delete require.cache[file];
-    if (original) require.cache[file] = original;
-  }));
-  return require(target);
-}
-
-// Runs a handler; thrown { status } errors become responses, as in app.js.
-async function call(handler, req) {
-  const res = {
-    statusCode: 200,
-    status(code) { this.statusCode = code; return this; },
-    json(body) { this.body = body; return this; },
-    send(body) { this.body = body; return this; },
-  };
-  try {
-    await handler({ params: {}, body: {}, ...req }, res);
-  } catch (error) {
-    if (!error.status) throw error;
-    res.status(error.status).json({ error: error.message });
-  }
-  return res;
-}
-
-// In-memory stand-in for the Prisma calls the order code makes. A failed transaction is rolled back.
-function fakeDb(seed = {}) {
-  const store = { address: [], order: [], orderItem: [], product: [], cartItem: [], notification: [], auditEvent: [], ...seed };
-  const queries = [];
-  let seq = 0;
-  const matches = (row, where = {}) => Object.entries(where).every(([key, value]) => {
-    if (key === 'order') return matches(store.order.find((order) => order.id === row.orderId), value);
-    if (value === null || typeof value !== 'object') return row[key] === value;
-    if ('in' in value) return value.in.includes(row[key]);
-    if ('not' in value) return row[key] !== value.not;
-    if ('gte' in value) return row[key] >= value.gte;
-    throw new Error(`fakeDb: unsupported filter on ${key}`);
-  });
-  const join = (name, row, include) => {
-    if (name === 'orderItem') return { ...row, refundRequests: (row.refundRequests || []).filter((refund) => matches(refund, include?.refundRequests?.where)), product: store.product.find((p) => p.id === row.productId), order: store.order.find((o) => o.id === row.orderId) };
-    if (name === 'cartItem') return { ...row, product: store.product.find((p) => p.id === row.productId) };
-    return { ...row };
-  };
-  const write = (row, data) => Object.entries(data).forEach(([key, value]) => {
-    row[key] = value && typeof value === 'object' && 'increment' in value ? row[key] + value.increment
-      : value && typeof value === 'object' && 'decrement' in value ? row[key] - value.decrement : value;
-  });
-  const table = (name) => ({
-    findMany: async (args = {}) => { queries.push({ name, args }); return store[name].filter((row) => matches(row, args.where)).map((row) => join(name, row, args.include)); },
-    findFirst: async ({ where }) => { const row = store[name].find((r) => matches(r, where)); return row ? join(name, row) : null; },
-    create: async ({ data }) => { const row = { id: `${name}-${++seq}`, ...data }; store[name].push(row); return { ...row }; },
-    update: async ({ where, data }) => { const row = store[name].find((r) => matches(r, where)); write(row, data); return { ...row }; },
-    updateMany: async ({ where, data }) => { const rows = store[name].filter((r) => matches(r, where)); rows.forEach((row) => write(row, data)); return { count: rows.length }; },
-    deleteMany: async ({ where }) => { store[name] = store[name].filter((row) => !matches(row, where)); },
-  });
-  const db = { store, queries, transactions: 0 };
-  for (const name of Object.keys(store)) db[name] = table(name);
-  db.order.create = async ({ data: { items, ...data } }) => {
-    const order = { id: `order-${++seq}`, createdAt: new Date(), ...data };
-    store.order.push(order);
-    const created = items.create.map((item) => ({ id: `item-${++seq}`, orderId: order.id, ...item }));
-    store.orderItem.push(...created);
-    return { ...order, items: created };
-  };
-  db.$queryRaw = async () => [];
-  db.$transaction = async (callback) => {
-    db.transactions += 1;
-    const before = structuredClone(store);
-    try {
-      return await callback(db);
-    } catch (error) {
-      Object.assign(store, before);
-      throw error;
-    }
-  };
-  return db;
-}
-
-const product = (id, sellerId, extra = {}) => ({
-  id, sellerId, title: id, price: '10.00', status: 'PUBLISHED', isActive: true, trackInventory: true, stock: 10, warrantyPolicy: null, ...extra,
-});
 const buyer = { user: { id: 'buyer-1' } };
 
 // --- Delivery details ---
@@ -102,6 +15,7 @@ test('address validation requires a valid phone', () => {
 });
 
 function checkoutDb(phone) {
+  process.env.PAYMENTS = 'test'; // each test file is its own process
   return fakeDb({
     address: [{ id: 'address-1', userId: 'buyer-1', archivedAt: null, phone }],
     product: [product('Shirt', 'seller-a'), product('Hat', 'seller-a'), product('Mug', 'seller-b')],
@@ -113,7 +27,7 @@ test('checkout asks for a phone when the saved address has none', async (t) => {
   const db = checkoutDb(null);
   const { checkout } = load(t, 'controllers/orderController.js', db);
   for (const phone of [undefined, '', 'abc']) {
-    const res = await call(checkout, { ...buyer, body: { addressId: 'address-1', phone } });
+    const res = await call(checkout, { ...buyer, body: { method: 'KHQR', addressId: 'address-1', phone } });
     assert.equal(res.statusCode, 400);
     assert.equal(res.body.field, 'phone');
   }
@@ -124,22 +38,10 @@ test('checkout fills in only a missing phone', async (t) => {
   for (const [saved, expected] of [[null, '099 888 777'], ['012 345 678', '012 345 678']]) {
     const db = checkoutDb(saved);
     const { checkout } = load(t, 'controllers/orderController.js', db);
-    const res = await call(checkout, { ...buyer, body: { addressId: 'address-1', phone: ' 099 888 777 ' } });
+    const res = await call(checkout, { ...buyer, body: { method: 'KHQR', addressId: 'address-1', phone: ' 099 888 777 ' } });
     assert.equal(res.statusCode, 201);
     assert.equal(db.store.address[0].phone, expected);
   }
-});
-
-test('checkout alerts each seller once', async (t) => {
-  const db = checkoutDb('012 345 678');
-  const { checkout } = load(t, 'controllers/orderController.js', db);
-  const res = await call(checkout, { ...buyer, body: { addressId: 'address-1' } });
-  assert.deepEqual(
-    db.store.notification.map(({ recipientId, type, resourceType, resourceId, body }) => ({ recipientId, type, resourceType, resourceId, body })),
-    [['seller-a', 'Shirt × 1, Hat × 2'], ['seller-b', 'Mug × 1']].map(([recipientId, body]) => ({
-      recipientId, type: 'NEW_ORDER', resourceType: 'sale', resourceId: res.body.order.id, body,
-    })),
-  );
 });
 
 test('sales include the delivery address without its label', async (t) => {
@@ -147,7 +49,7 @@ test('sales include the delivery address without its label', async (t) => {
   const { mySales } = load(t, 'controllers/orderController.js', db);
   await call(mySales, { user: { id: 'seller-a' } });
   const [{ args }] = db.queries;
-  assert.deepEqual(args.where, { sellerId: 'seller-a' });
+  assert.equal(args.where.sellerId, 'seller-a');
   assert.deepEqual(args.include.order.include.address, {
     select: { line1: true, line2: true, city: true, state: true, country: true, zip: true, phone: true },
   });
@@ -158,8 +60,15 @@ test('sales include the delivery address without its label', async (t) => {
 const STATUSES = ['PENDING', 'PAID', 'SHIPPED', 'DELIVERED', 'CANCELLED'];
 // Written out here on purpose: this is the approved rule table, not a copy of whatever the code says.
 const APPROVED = {
-  seller: ['PENDING>PAID', 'PENDING>SHIPPED', 'PENDING>CANCELLED', 'PAID>SHIPPED', 'PAID>CANCELLED', 'SHIPPED>DELIVERED', 'SHIPPED>CANCELLED'],
-  buyer: ['PENDING>CANCELLED'],
+  // Orders from before v1.6 were never charged and keep their rules.
+  old: {
+    seller: ['PENDING>PAID', 'PENDING>SHIPPED', 'PENDING>CANCELLED', 'PAID>SHIPPED', 'PAID>CANCELLED', 'SHIPPED>DELIVERED', 'SHIPPED>CANCELLED'],
+    buyer: ['PENDING>CANCELLED'],
+  },
+  new: {
+    seller: ['PAID>SHIPPED', 'PAID>CANCELLED', 'SHIPPED>DELIVERED', 'SHIPPED>CANCELLED'],
+    buyer: ['PAID>CANCELLED'],
+  },
 };
 const sellerA = { user: { id: 'seller-a' } };
 
@@ -169,7 +78,7 @@ function orderDb(...items) {
     order: [{ id: 'order-1', buyerId: 'buyer-1', status: 'PENDING' }],
     product: items.map(([id, sellerId, , extra]) => product(`p-${id}`, sellerId, { title: id, trackInventory: extra?.trackInventory ?? true })),
     orderItem: items.map(([id, sellerId, status, extra]) => ({
-      id, sellerId, status, orderId: 'order-1', productId: `p-${id}`, quantity: 2, refundReservedQuantity: extra?.reserved ?? 0, courier: null, trackingNumber: null,
+      id, sellerId, status, orderId: 'order-1', productId: `p-${id}`, quantity: 2, unitPrice: '10.00', refundReservedQuantity: extra?.reserved ?? 0, refundReservedAmountMinor: extra?.amount ?? 0, courier: null, trackingNumber: null,
       refundRequests: (extra?.refunds || []).map((refundStatus) => ({ status: refundStatus })),
     })),
   });
@@ -180,24 +89,91 @@ const controller = (t, db) => load(t, 'controllers/orderController.js', db);
 
 test('only the approved status changes are allowed', async (t) => {
   const { changeItemStatus } = require('../src/utils/orderStatus');
-  for (const actor of ['seller', 'buyer']) {
-    for (const from of STATUSES) {
-      for (const to of STATUSES) {
-        const db = orderDb(['Shirt', 'seller-a', from]);
-        const before = structuredClone(db.store);
-        const change = db.$transaction((tx) => changeItemStatus(tx, { orderId: 'order-1', where: {}, actor, actorId: 'someone', status: to }));
-        if (APPROVED[actor].includes(`${from}>${to}`)) {
-          await change;
-          assert.equal(statuses(db).Shirt, to);
-          assert.equal(db.store.order[0].status, to);
-          assert.equal(db.store.auditEvent.length, 1);
-        } else {
-          await assert.rejects(change, { status: 409 }, `${actor} ${from}>${to}`);
-          assert.deepEqual(db.store, before);
+  for (const age of ['old', 'new']) {
+    for (const actor of ['seller', 'buyer']) {
+      for (const from of STATUSES) {
+        for (const to of STATUSES) {
+          const db = orderDb(['Shirt', 'seller-a', from]);
+          if (age === 'new') {
+            Object.assign(db.store.order[0], { payBy: new Date(), paidAt: from === 'PENDING' ? null : new Date() });
+            await db.payment.create({ data: { orderId: 'order-1', status: from === 'PENDING' ? 'OPEN' : 'PAID', provider: 'test' } });
+          }
+          const before = structuredClone(db.store);
+          const change = db.$transaction((tx) => changeItemStatus(tx, { orderId: 'order-1', where: {}, actor, actorId: 'someone', status: to }));
+          if (APPROVED[age][actor].includes(`${from}>${to}`)) {
+            await change;
+            assert.equal(statuses(db).Shirt, to);
+            assert.equal(db.store.order[0].status, to);
+            assert.equal(db.store.auditEvent.length, 1);
+            assert.equal(Boolean(db.store.orderItem[0].deliveredAt), to === 'DELIVERED');
+            assert.equal(db.store.refundTransaction.length, age === 'new' && to === 'CANCELLED' ? 1 : 0);
+          } else {
+            await assert.rejects(change, { status: 409 }, `${age} ${actor} ${from}>${to}`);
+            assert.deepEqual(db.store, before);
+          }
         }
       }
     }
   }
+});
+
+// --- Orders waiting for payment ---
+
+// One order of each kind for the same buyer and seller. Expired orders were never paid either.
+function mixedDb() {
+  const orders = [
+    ['old', { status: 'PENDING' }], ['paid', { status: 'PAID', payBy: new Date(), paidAt: new Date() }],
+    ['unpaid', { status: 'PENDING', payBy: new Date() }], ['expired', { status: 'CANCELLED', payBy: new Date() }],
+  ];
+  return fakeDb({
+    user: [{ id: 'buyer-1', fullName: 'Dara' }],
+    address: [{ id: 'address-1' }],
+    sellerProfile: [{ id: 'profile', userId: 'seller-a' }],
+    product: [product('Shirt', 'seller-a', { images: '[]', lowStockThreshold: 1 })],
+    order: orders.map(([id, data]) => ({ id, buyerId: 'buyer-1', addressId: 'address-1', createdAt: new Date(), ...data })),
+    orderItem: orders.map(([id, data]) => ({ id: `item-${id}`, orderId: id, sellerId: 'seller-a', productId: 'Shirt', quantity: 1, unitPrice: '10.00', status: data.status, refundRequests: [] })),
+    warrantyEntitlement: orders.map(([id]) => ({ id: `warranty-${id}`, orderItemId: `item-${id}`, productId: 'Shirt', buyerId: 'buyer-1', sellerId: 'seller-a', expiresAt: new Date(Date.now() + 1e9) })),
+  });
+}
+
+test('a seller cannot see or change an order before it is paid', async (t) => {
+  const db = mixedDb();
+  const orders = controller(t, db);
+  assert.deepEqual((await call(orders.mySales, sellerA)).body.items.map((item) => item.orderId), ['old', 'paid']);
+  const before = structuredClone(db.store);
+  for (const status of ['PAID', 'SHIPPED', 'CANCELLED']) {
+    if (status !== 'CANCELLED') assert.equal((await call(orders.updateOrderStatus, { ...sellerA, params: { id: 'unpaid' }, body: { status } })).statusCode, 404);
+    assert.equal((await call(orders.updateSaleStatus, { ...sellerA, params: { id: 'item-unpaid' }, body: { status } })).statusCode, 404);
+  }
+  assert.deepEqual(db.store, before);
+  // A seller still finishes an order from before v1.6, "Mark as paid" included.
+  assert.equal((await call(orders.updateOrderStatus, { ...sellerA, params: { id: 'old' }, body: { status: 'PAID' } })).statusCode, 200);
+});
+
+test('the dashboard leaves out unpaid and expired orders', async (t) => {
+  const { getDashboard } = load(t, 'controllers/sellerController.js', mixedDb());
+  const { body } = await call(getDashboard, sellerA);
+  assert.deepEqual([body.stats.totalOrders, body.stats.totalSales, body.bestSelling[0].unitsSold], [2, 20, 2]);
+  assert.deepEqual(body.recentOrders.map((order) => order.id), ['old', 'paid']);
+});
+
+test('an unpaid order has no support ticket, refund request or warranty', async (t) => {
+  const db = mixedDb();
+  const before = structuredClone(db.store);
+  const { createTicket } = load(t, 'controllers/supportController.js', db);
+  const { requestRefund } = load(t, 'controllers/refundController.js', db);
+  const warranties = load(t, 'controllers/warrantyController.js', db);
+  for (const id of ['unpaid', 'expired']) {
+    const ticket = await call(createTicket, { ...buyer, body: { sellerId: 'seller-a', orderId: id, subject: 'x', body: 'y' } });
+    assert.equal(ticket.statusCode, 400);
+    const refund = await call(requestRefund, {
+      ...buyer, body: { orderItemId: `item-${id}`, quantity: 1, reason: 'OTHER', description: 'x', requestedResolution: 'REFUND', requestedAmount: '10.00' },
+    });
+    assert.ok([404, 409].includes(refund.statusCode));
+    assert.equal((await call(warranties.submitClaim, { ...buyer, params: { entitlementId: `warranty-${id}` }, body: { problem: 'x' } })).statusCode, 409);
+  }
+  assert.deepEqual((await call(warranties.listMyWarranties, buyer)).body.warranties.map((w) => w.id), ['warranty-old', 'warranty-paid']);
+  assert.deepEqual(db.store, before);
 });
 
 test('shipping changes only the caller\'s ready items', async (t) => {
@@ -283,6 +259,20 @@ test('shipping skips items whose refund is undecided or covers all of them', asy
     Asked: 'PENDING', Reviewing: 'PAID', FullyRefunded: 'PENDING', PartlyRefunded: 'SHIPPED', Rejected: 'SHIPPED', Plain: 'SHIPPED',
   });
   assert.equal(db.store.notification[0].body, 'PartlyRefunded, Rejected, Plain. Courier: J&T.');
+});
+
+test('in a paid order, a refund of part of the price does not stop the shipment', async (t) => {
+  // Each item is 2 × 10.00, and both pieces are in the request.
+  const db = orderDb(
+    ['Part', 'seller-a', 'PAID', { reserved: 2, amount: 500, refunds: ['APPROVED'] }],
+    ['Whole', 'seller-a', 'PAID', { reserved: 2, amount: 2000, refunds: ['APPROVED'] }],
+    ['Undecided', 'seller-a', 'PAID', { reserved: 2, amount: 500, refunds: ['SUBMITTED'] }],
+  );
+  Object.assign(db.store.order[0], { payBy: new Date(), paidAt: new Date(), status: 'PAID' });
+  const orders = controller(t, db);
+  assert.deepEqual((await call(orders.mySales, sellerA)).body.items.map((item) => item.shippingHeld), [false, true, true]);
+  assert.equal((await call(orders.updateOrderStatus, { ...sellerA, params: { id: 'order-1' }, body: { status: 'SHIPPED' } })).statusCode, 200);
+  assert.deepEqual(statuses(db), { Part: 'SHIPPED', Whole: 'PAID', Undecided: 'PAID' });
 });
 
 test('shipping only held items is refused with the reason, but they can still be marked paid', async (t) => {
@@ -378,5 +368,6 @@ test('cancelled items cannot be refunded or claimed under warranty', async (t) =
   });
   assert.equal((await call(warranties.submitClaim, { ...buyer, params: { entitlementId: 'w1' }, body: { problem: 'x' } })).statusCode, 409);
   await call(warranties.listMyWarranties, buyer);
-  assert.deepEqual(listWhere, { buyerId: 'buyer-1', orderItem: { status: { not: 'CANCELLED' } } });
+  assert.equal(listWhere.buyerId, 'buyer-1');
+  assert.deepEqual(listWhere.orderItem.status, { not: 'CANCELLED' });
 });

@@ -273,7 +273,7 @@ export default function ProfilePage() {
 
   async function handleStoreCreated(token) {
     await refreshAfterBecomingSeller(token);
-    router.push('/seller/dashboard');
+    router.push('/seller/earnings?setup=1');
   }
 
   async function handleLogout() {

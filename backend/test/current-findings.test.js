@@ -205,6 +205,8 @@ test('checkout saves inline addresses for the authenticated buyer and scopes sav
   let createdOrder;
   let clearedCart;
   let addressCreateCount = 0;
+  process.env.PAYMENTS = 'test'; // checkout needs a payment company
+  const host = { protocol: 'http', get: () => 'api.test' };
   const ownedAddress = {
     id: 'address-1',
     userId: 'buyer-1',
@@ -216,13 +218,6 @@ test('checkout saves inline addresses for the authenticated buyer and scopes sav
     phone: '012 345 678',
   };
   const prisma = {
-    cartItem: {
-      findMany: async () => [{
-        productId: 'product-1',
-        quantity: 1,
-        product: { id: 'product-1', sellerId: 'seller-1', title: 'Item', price: '12.00', status: 'PUBLISHED', isActive: true, trackInventory: false, warrantyPolicy: null },
-      }],
-    },
     address: {
       findFirst: async ({ where }) => {
         assert.equal(where.userId, 'buyer-1');
@@ -240,20 +235,27 @@ test('checkout saves inline addresses for the authenticated buyer and scopes sav
       order: {
         create: async ({ data }) => {
           createdOrder = data;
-          return { id: 'order-1', items: [] };
+          return { id: 'order-1', ...data, items: [] };
         },
+        count: async () => 0,
       },
+      payment: { create: async () => ({}) },
+      $queryRaw: async () => [],
       cartItem: {
+        findMany: async () => [{
+          productId: 'product-1',
+          quantity: 1,
+          product: { id: 'product-1', sellerId: 'seller-1', title: 'Item', price: '12.00', status: 'PUBLISHED', isActive: true, trackInventory: false, warrantyPolicy: null },
+        }],
         deleteMany: async (args) => { clearedCart = args.where; },
       },
-      notification: { create: async () => ({}) },
     }),
   };
   const loaded = loadWithMocks('controllers/orderController.js', { 'config/prisma.js': prisma });
   t.after(loaded.restore);
   const address = { line1: '1 Main Street', city: 'Test City', country: 'Test Country', zip: '12345', phone: '012 345 678' };
   const res = response();
-  await loaded.module.checkout({ user: { id: 'buyer-1' }, body: { shippingAddress: address } }, res);
+  await loaded.module.checkout({ user: { id: 'buyer-1' }, body: { method: 'KHQR', shippingAddress: address }, ...host }, res);
   assert.equal(res.statusCode, 201);
   assert.equal(savedAddress.userId, 'buyer-1');
   assert.equal(createdOrder.buyerId, 'buyer-1');
@@ -263,7 +265,8 @@ test('checkout saves inline addresses for the authenticated buyer and scopes sav
   const savedAddressResponse = response();
   await loaded.module.checkout({
     user: { id: 'buyer-1' },
-    body: { addressId: ownedAddress.id },
+    body: { method: 'KHQR', addressId: ownedAddress.id },
+    ...host,
   }, savedAddressResponse);
   assert.equal(savedAddressResponse.statusCode, 201);
   assert.equal(createdOrder.addressId, ownedAddress.id);
@@ -272,7 +275,8 @@ test('checkout saves inline addresses for the authenticated buyer and scopes sav
   const foreignAddressResponse = response();
   await loaded.module.checkout({
     user: { id: 'buyer-1' },
-    body: { addressId: 'someone-elses-address' },
+    body: { method: 'KHQR', addressId: 'someone-elses-address' },
+    ...host,
   }, foreignAddressResponse);
   assert.equal(foreignAddressResponse.statusCode, 404);
 });
@@ -340,19 +344,19 @@ test('refund approval, rejection, and cancellation release only the correct rese
   assert.equal(writes.length, 0);
 });
 
-test('refund processing cannot mark requests refunded without provider confirmation', async (t) => {
+test('a seller cannot mark a request refunded, or send money for an order that was not paid in the app', async (t) => {
   let transactionStarted = false;
   const loaded = loadWithMocks('controllers/refundController.js', {
     'config/prisma.js': {
-      refundRequest: { findFirst: async () => ({ id: 'refund-1', status: 'APPROVED' }) },
+      refundRequest: { findFirst: async () => ({ id: 'refund-1', status: 'APPROVED', orderItem: { order: { payBy: null } } }) },
       $transaction: async () => { transactionStarted = true; },
     },
   });
   t.after(loaded.restore);
   const res = response();
   await loaded.module.processRefund({ params: { id: 'refund-1' }, user: { id: 'seller-1' } }, res);
-  assert.equal(res.statusCode, 503);
-  assert.equal(res.body.error.includes('Payment refunds are unavailable'), true);
+  assert.equal(res.statusCode, 409);
+  assert.match(res.body.error, /not paid in the app/);
   assert.equal(transactionStarted, false);
   const manualRefundResponse = response();
   await loaded.module.updateRefund({

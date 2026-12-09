@@ -1,10 +1,25 @@
 const prisma = require('../config/prisma');
 const { validateShippingAddress, validatePhone } = require('../utils/addressValidation');
-const { notify } = require('../utils/moduleEvents');
-const { undecidedRefunds, isShippingHeld, parseShipment, deriveOrderStatus, changeItemStatus } = require('../utils/orderStatus');
+const { toMinor } = require('../utils/money');
+const { getProvider } = require('../payments/provider');
+const { PAY_MINUTES, MINUTE, createPayment, inStockOrder } = require('../payments/payments');
+const { sendSoon } = require('../payments/refunds');
+const { apiOrigin, parsePaymentChoice } = require('./paymentController');
+const {
+  visibleToSeller, undecidedRefunds, isShippingHeld, parseShipment, deriveOrderStatus, changeItemStatus,
+} = require('../utils/orderStatus');
 
-// Buyer checkout: turns current cart into an order, snapshots prices, clears cart.
+const MAX_UNPAID_ORDERS = 3; // so nobody can lock up a shop's stock
+const MAX_TOTAL_MINOR = 2_147_483_647; // the largest whole number a payment can hold
+
+const refuse = (status, message) => { throw Object.assign(new Error(message), { status }); };
+
+// Buyer checkout: turns the cart into an unpaid order, reserves its stock and starts a payment.
+// Sellers see the order, and are alerted, only once it is paid (payments/payments.js).
 async function checkout(req, res) {
+  if (!getProvider()) return res.status(503).json({ error: 'Payments are not available right now.' });
+  const choice = parsePaymentChoice(req.body);
+  if (choice.error) return res.status(400).json(choice);
   const { addressId, shippingAddress: addressInput, phone: phoneInput } = req.body;
   if (addressId && addressInput) {
     return res.status(400).json({ error: 'Provide either an addressId or a shippingAddress, not both' });
@@ -30,31 +45,29 @@ async function checkout(req, res) {
     shippingAddress = validation.address;
   }
 
-  const cartItems = await prisma.cartItem.findMany({
-    where: { userId: req.user.id },
-    include: { product: { include: { warrantyPolicy: true } } },
-  });
-  if (cartItems.length === 0) return res.status(400).json({ error: 'Cart is empty' });
-  const unavailable = cartItems.find(({ product, quantity }) => (
-    product.status !== 'PUBLISHED'
-    || !product.isActive
-    || (product.trackInventory && product.stock < quantity)
-  ));
-  if (unavailable) {
-    return res.status(409).json({
-      error: unavailable.product.status !== 'PUBLISHED' || !unavailable.product.isActive
-        ? `${unavailable.product.title} is no longer available`
-        : `Not enough stock for ${unavailable.product.title}`,
+  const { order, payUrl } = await prisma.$transaction(async (tx) => {
+    // One checkout per buyer at a time, so the same cart can't be ordered twice.
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${req.user.id} FOR NO KEY UPDATE`;
+    const unpaid = await tx.order.count({ where: { buyerId: req.user.id, status: 'PENDING', payBy: { not: null } } });
+    if (unpaid >= MAX_UNPAID_ORDERS) refuse(409, `You have ${unpaid} unpaid orders. Pay or cancel one first.`);
+
+    const cartItems = await tx.cartItem.findMany({
+      where: { userId: req.user.id },
+      include: { product: { include: { warrantyPolicy: true } } },
     });
-  }
+    if (cartItems.length === 0) refuse(400, 'Cart is empty');
+    let totalMinor = 0;
+    for (const { product, quantity } of cartItems) {
+      if (product.status !== 'PUBLISHED' || !product.isActive) refuse(409, `${product.title} is no longer available`);
+      if (product.trackInventory && product.stock < quantity) refuse(409, `Not enough stock for ${product.title}`);
+      const priceMinor = toMinor(product.price);
+      // Only a price saved before v1.6 can have more than two decimals.
+      if (priceMinor === null) refuse(409, `${product.title} can't be bought until its seller corrects the price`);
+      totalMinor += priceMinor * quantity;
+    }
+    if (totalMinor > MAX_TOTAL_MINOR) refuse(409, 'This order is too large to pay at once. Remove something from your cart.');
 
-  const totalAmount = cartItems.reduce(
-    (sum, item) => sum + Number(item.product.price) * item.quantity,
-    0
-  );
-
-  const order = await prisma.$transaction(async (tx) => {
-    for (const item of cartItems) {
+    for (const item of inStockOrder(cartItems)) {
       if (!item.product.trackInventory) continue;
       const updatedStock = await tx.product.updateMany({
         where: {
@@ -65,15 +78,11 @@ async function checkout(req, res) {
         },
         data: { stock: { decrement: item.quantity } },
       });
-      if (!updatedStock.count) {
-        const error = new Error(`Not enough stock for ${item.product.title}`);
-        error.status = 409;
-        throw error;
-      }
+      if (!updatedStock.count) refuse(409, `Not enough stock for ${item.product.title}`);
     }
 
     const address = savedAddress || await tx.address.create({
-    data: { ...shippingAddress, userId: req.user.id },
+      data: { ...shippingAddress, userId: req.user.id },
     });
     if (missingPhone) {
       await tx.address.updateMany({ where: { id: address.id, phone: null }, data: { phone: missingPhone } });
@@ -82,8 +91,9 @@ async function checkout(req, res) {
     const created = await tx.order.create({
       data: {
         buyerId: req.user.id,
-      addressId: address.id,
-        totalAmount: String(totalAmount),
+        addressId: address.id,
+        totalAmount: (totalMinor / 100).toFixed(2),
+        payBy: new Date(Date.now() + PAY_MINUTES * MINUTE),
         items: {
           create: cartItems.map((item) => ({
             productId: item.productId,
@@ -120,19 +130,11 @@ async function checkout(req, res) {
       });
     }
 
-    for (const sellerId of new Set(cartItems.map((item) => item.product.sellerId))) {
-      const summary = cartItems
-        .filter((item) => item.product.sellerId === sellerId)
-        .map((item) => `${item.product.title} × ${item.quantity}`)
-        .join(', ');
-      await notify(tx, sellerId, 'NEW_ORDER', 'New order', summary, 'sale', created.id);
-    }
-
     await tx.cartItem.deleteMany({ where: { userId: req.user.id } });
-    return created;
+    return { order: created, ...await createPayment(tx, created, choice) };
   });
 
-  res.status(201).json({ order });
+  res.status(201).json({ order, payUrl: apiOrigin(req) + payUrl });
 }
 
 async function myAddresses(req, res) {
@@ -195,6 +197,7 @@ async function myOrders(req, res) {
               },
             },
           },
+          refundTransactions: { select: { amountMinor: true, status: true } },
         },
       },
       address: true,
@@ -207,7 +210,7 @@ async function myOrders(req, res) {
 // Seller: view incoming order items for products they sell.
 async function mySales(req, res) {
   const items = await prisma.orderItem.findMany({
-    where: { sellerId: req.user.id },
+    where: { sellerId: req.user.id, order: visibleToSeller },
     include: {
       product: true,
       refundRequests: undecidedRefunds,
@@ -232,10 +235,10 @@ async function updateOrderStatus(req, res) {
   }
   const { data: shipment, error, field } = parseShipment(req.body);
   if (error) return res.status(400).json({ error, field });
-  const result = await prisma.$transaction((tx) => changeItemStatus(tx, {
-    orderId: req.params.id, where: { sellerId: req.user.id }, actor: 'seller', actorId: req.user.id, status, shipment,
+  const { items, order } = await prisma.$transaction((tx) => changeItemStatus(tx, {
+    orderId: req.params.id, where: { sellerId: req.user.id, order: visibleToSeller }, actor: 'seller', actorId: req.user.id, status, shipment,
   }));
-  res.json(result);
+  res.json({ items, order });
 }
 
 // Seller: change one of their items (the apps use this to cancel).
@@ -246,12 +249,13 @@ async function updateSaleStatus(req, res) {
   }
   const { data: shipment, error, field } = parseShipment(req.body);
   if (error) return res.status(400).json({ error, field });
-  const where = { id: req.params.id, sellerId: req.user.id };
+  const where = { id: req.params.id, sellerId: req.user.id, order: visibleToSeller };
   const item = await prisma.orderItem.findFirst({ where });
   if (!item) return res.status(404).json({ error: 'Sale not found' });
-  const { items } = await prisma.$transaction((tx) => changeItemStatus(tx, {
+  const { items, refunds } = await prisma.$transaction((tx) => changeItemStatus(tx, {
     orderId: item.orderId, where, actor: 'seller', actorId: req.user.id, status, shipment,
   }));
+  sendSoon(refunds);
   res.json({ item: items[0] });
 }
 
@@ -269,14 +273,15 @@ async function updateTracking(req, res) {
   res.json(data);
 }
 
-// Buyer: cancel one of their own items while it is still pending.
+// Buyer: cancel one of their own items before it ships.
 async function cancelOrderItem(req, res) {
   const where = { id: req.params.id, order: { buyerId: req.user.id } };
   const item = await prisma.orderItem.findFirst({ where });
   if (!item) return res.status(404).json({ error: 'Order item not found' });
-  const { items } = await prisma.$transaction((tx) => changeItemStatus(tx, {
+  const { items, refunds } = await prisma.$transaction((tx) => changeItemStatus(tx, {
     orderId: item.orderId, where, actor: 'buyer', actorId: req.user.id, status: 'CANCELLED',
   }));
+  sendSoon(refunds);
   res.json({ item: items[0] });
 }
 

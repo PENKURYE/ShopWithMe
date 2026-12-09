@@ -65,7 +65,7 @@ function SaleCard({ sale, reload }) {
       </View>
       <Text style={type.small}>{new Date(sale.createdAt).toLocaleDateString()}</Text>
       {items.map((item) => (
-        <OrderLine key={item.id} item={item} disabled={busy} onCancel={canCancel(item, 'seller') ? () => confirmCancel(item) : undefined} />
+        <OrderLine key={item.id} item={item} disabled={busy} onCancel={canCancel(item, 'seller', item.order) ? () => confirmCancel(item) : undefined} />
       ))}
       <View style={styles.deliverTo}>
         <Text style={type.label}>{t('delivery.deliverTo')}</Text>
