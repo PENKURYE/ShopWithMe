@@ -7,14 +7,17 @@ const {
   deleteProduct,
   listCategories,
 } = require('../controllers/productController');
-const { myReview, saveReview, deleteReview } = require('../controllers/reviewController');
-const { requireAuth, requireSeller } = require('../middleware/auth');
+const { myReview, saveReview, deleteReview, listReviews } = require('../controllers/reviewController');
+const { requireAuth, optionalAuth, requireSeller } = require('../middleware/auth');
 const asyncHandler = require('../middleware/asyncHandler');
 
 // Public marketplace browsing
 router.get('/categories', asyncHandler(listCategories));
 router.get('/', asyncHandler(listProducts));
 router.get('/:id', asyncHandler(getProduct));
+
+// Reviews: anyone may read; the shop owner also sees hidden ones
+router.get('/:id/reviews', optionalAuth, asyncHandler(listReviews));
 
 // The signed-in user's own review of a product
 router.get('/:id/reviews/mine', requireAuth, asyncHandler(myReview));

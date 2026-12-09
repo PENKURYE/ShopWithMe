@@ -85,3 +85,87 @@ test('reviews of a product that is missing or not published are 404', async (t) 
     }
   }
 });
+
+// --- Listing, summary and hiding ---
+
+test('the summary counts each star and rounds the average to one decimal', () => {
+  const { reviewSummary } = require('../src/controllers/reviewController');
+  assert.deepEqual(reviewSummary([{ rating: 5, _count: 2 }, { rating: 4, _count: 1 }]), { average: 4.7, count: 3, stars: { 1: 0, 2: 0, 3: 0, 4: 1, 5: 2 } });
+  assert.deepEqual(reviewSummary([]), { average: null, count: 0, stars: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } });
+});
+
+const minutesAgo = (minutes) => new Date(Date.now() - minutes * 60_000);
+function listedDb() {
+  return reviewDb({
+    review: [
+      { id: 'r-mey', productId: 'lamp', authorId: 'buyer-2', rating: 3, comment: 'OK', createdAt: minutesAgo(30), updatedAt: minutesAgo(30), hiddenAt: null },
+      { id: 'r-sok', productId: 'lamp', authorId: 'buyer-1', rating: 5, comment: '<script>alert(1)</script>', createdAt: minutesAgo(10), updatedAt: minutesAgo(10), hiddenAt: null },
+      { id: 'r-chan', productId: 'lamp', authorId: 'buyer-3', rating: 1, comment: 'Spam', createdAt: minutesAgo(5), updatedAt: minutesAgo(5), hiddenAt: minutesAgo(1) },
+    ],
+  });
+}
+
+test('the list shows first names, newest first, and leaves out hidden reviews', async (t) => {
+  const db = listedDb();
+  Object.assign(db.store.user.find((u) => u.id === 'buyer-1'), { fullName: 'Sok Dara', email: 'sok@x.test' });
+  Object.assign(db.store.user.find((u) => u.id === 'buyer-2'), { fullName: '  Mey  ' });
+  db.store.user.find((u) => u.id === 'buyer-3').fullName = 'Chan Vanna';
+  const { listReviews } = controller(t, db);
+  const res = await call(listReviews, { params: { id: 'lamp' }, query: {} });
+  assert.deepEqual(res.body.reviews.map((r) => r.name), ['Sok', 'Mey']);
+  assert.equal(res.body.total, 2);
+  assert.deepEqual(res.body.summary, { average: 4, count: 2, stars: { 1: 0, 2: 0, 3: 1, 4: 0, 5: 1 } });
+  assert.equal(res.body.reviews[0].comment, '<script>alert(1)</script>');
+  for (const review of res.body.reviews) {
+    assert.deepEqual(Object.keys(review).sort(), ['comment', 'createdAt', 'edited', 'id', 'name', 'rating']);
+  }
+  assert.equal((await call(listReviews, { params: { id: 'draft' }, query: {} })).statusCode, 404);
+});
+
+test('reviews come 10 to a page', async (t) => {
+  const db = reviewDb({
+    review: Array.from({ length: 12 }, (_, i) => ({ id: `r${i}`, productId: 'lamp', authorId: `u${i}`, rating: 4, createdAt: minutesAgo(i), updatedAt: minutesAgo(i), hiddenAt: null })),
+    user: Array.from({ length: 12 }, (_, i) => ({ id: `u${i}`, fullName: `User ${i}` })),
+  });
+  const { listReviews } = controller(t, db);
+  const first = await call(listReviews, { params: { id: 'lamp' }, query: {} });
+  const second = await call(listReviews, { params: { id: 'lamp' }, query: { page: '2' } });
+  assert.deepEqual([first.body.reviews.length, second.body.reviews.length, first.body.total], [10, 2, 12]);
+  assert.equal(first.body.reviews[0].id, 'r0');
+  assert.equal(second.body.reviews[1].id, 'r11');
+});
+
+test('the owner sees hidden reviews, and can hide and show one', async (t) => {
+  const db = listedDb();
+  const { listReviews, hideReview, myReview } = controller(t, db);
+  const owner = await call(listReviews, { user: { id: 'owner' }, params: { id: 'lamp' }, query: {} });
+  assert.deepEqual(owner.body.reviews.map((r) => [r.id, r.hidden]), [['r-chan', true], ['r-sok', false], ['r-mey', false]]);
+  assert.equal(owner.body.summary.count, 2, 'hidden reviews never count');
+  const notOwner = await call(listReviews, { user: { id: 'buyer-2' }, params: { id: 'lamp' }, query: {} });
+  assert.equal(notOwner.body.reviews.length, 2);
+
+  const before = db.store.review.find((r) => r.id === 'r-sok').updatedAt;
+  assert.equal((await call(hideReview, { user: { id: 'owner' }, params: { id: 'r-sok' }, body: { hidden: true } })).statusCode, 200);
+  const sok = db.store.review.find((r) => r.id === 'r-sok');
+  assert.ok(sok.hiddenAt);
+  assert.equal(+sok.updatedAt, +before, 'hiding is not an edit');
+  assert.equal((await call(myReview, as('buyer-1'))).body.review.hidden, true);
+  assert.equal((await call(listReviews, { params: { id: 'lamp' }, query: {} })).body.total, 1);
+
+  await call(hideReview, { user: { id: 'owner' }, params: { id: 'r-sok' }, body: { hidden: false } });
+  assert.equal(sok.hiddenAt, null);
+  assert.equal((await call(hideReview, { user: { id: 'owner' }, params: { id: 'r-sok' }, body: { hidden: 'yes' } })).statusCode, 400);
+  assert.equal((await call(hideReview, { user: { id: 'owner' }, params: { id: 'nope' }, body: { hidden: true } })).statusCode, 404);
+});
+
+test('optional sign-in lets a missing or bad token through as anyone', async (t) => {
+  const db = reviewDb();
+  const { optionalAuth } = load(t, 'middleware/auth.js', db);
+  for (const authorization of [undefined, 'Bearer nonsense', 'Basic abc']) {
+    const req = { headers: authorization ? { authorization } : {} };
+    let passed = false;
+    await new Promise((resolve) => { optionalAuth(req, {}, (error) => { passed = !error; resolve(); }); });
+    assert.equal(passed, true, String(authorization));
+    assert.equal(req.user, undefined);
+  }
+});

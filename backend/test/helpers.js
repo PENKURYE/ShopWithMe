@@ -147,7 +147,19 @@ function fakeDb(seed = {}) {
   const table = (name) => ({
     findMany: async (args = {}) => {
       queries.push({ name, args });
-      return store[name].filter((row) => matches(name, row, args.where)).map((row) => attach(name, row, args));
+      let rows = store[name].filter((row) => matches(name, row, args.where));
+      // Only reviews sort and page here; other callers' tests rely on store order.
+      if (name === 'review' && args.orderBy) {
+        const [[column, direction]] = Object.entries(args.orderBy);
+        rows = [...rows].sort((a, b) => (a[column] - b[column]) * (direction === 'desc' ? -1 : 1));
+      }
+      if (name === 'review') rows = rows.slice(args.skip || 0, args.take === undefined ? undefined : (args.skip || 0) + args.take);
+      return rows.map((row) => attach(name, row, args));
+    },
+    groupBy: async ({ by: [column], where }) => {
+      const counts = new Map();
+      store[name].filter((row) => matches(name, row, where)).forEach((row) => counts.set(row[column], (counts.get(row[column]) || 0) + 1));
+      return [...counts].map(([value, count]) => ({ [column]: value, _count: count }));
     },
     findFirst: one(name),
     findUnique: one(name),

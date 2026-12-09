@@ -1,5 +1,7 @@
 // Product reviews. Only a buyer who received the product may write one, one per product, and may change or delete it.
 const prisma = require('../config/prisma');
+const { paging } = require('../utils/catalogQuery');
+const { audit } = require('../utils/moduleEvents');
 
 const REVIEW_MAX = 1000;
 
@@ -70,4 +72,54 @@ async function deleteReview(req, res) {
   res.status(204).send();
 }
 
-module.exports = { REVIEW_MAX, parseReview, canReview, myReview, saveReview, deleteReview };
+// groupBy({ by: ['rating'], _count: true }) rows -> { average (1 decimal, null when none), count, stars: { 1..5: count } }.
+function reviewSummary(groups) {
+  const stars = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  for (const { rating, _count } of groups) stars[rating] = _count;
+  const count = Object.values(stars).reduce((sum, n) => sum + n, 0);
+  const total = Object.entries(stars).reduce((sum, [rating, n]) => sum + rating * n, 0);
+  return { average: count ? Math.round((total / count) * 10) / 10 : null, count, stars };
+}
+
+// Public. The shop owner (optionalAuth sets req.user) also gets hidden reviews, marked hidden; the summary never counts them.
+async function listReviews(req, res) {
+  const product = await findProduct(req.params.id);
+  if (!product) return res.status(404).json({ error: 'Product not found' });
+  const isOwner = Boolean(req.user) && Boolean((await prisma.user.findUnique({ where: { id: req.user.id }, select: { isAdmin: true } }))?.isAdmin);
+  const { page, pageSize, skip } = paging(req.query || {}, 10);
+  const visible = { productId: product.id, hiddenAt: null };
+  const where = isOwner ? { productId: product.id } : visible;
+  const [rows, total, groups] = await Promise.all([
+    prisma.review.findMany({
+      where,
+      orderBy: { createdAt: 'desc' },
+      skip,
+      take: pageSize,
+      select: { id: true, rating: true, comment: true, createdAt: true, updatedAt: true, hiddenAt: true, author: { select: { fullName: true } } },
+    }),
+    prisma.review.count({ where }),
+    prisma.review.groupBy({ by: ['rating'], where: visible, _count: true }),
+  ]);
+  const reviews = rows.map(({ author, hiddenAt, ...review }) => ({
+    ...presentOwn({ ...review, hiddenAt }),
+    // First name only; null when there is none, and the apps say "Buyer".
+    name: (author?.fullName || '').trim().split(/\s+/)[0] || null,
+  })).map(({ hidden, ...review }) => (isOwner ? { ...review, hidden } : review));
+  res.json({ summary: reviewSummary(groups), reviews, page, pageSize, total });
+}
+
+// Shop owner only (adminRoutes). Hiding isn't an edit, so updatedAt is kept.
+async function hideReview(req, res) {
+  const { hidden } = req.body || {};
+  if (typeof hidden !== 'boolean') return res.status(400).json({ error: 'hidden must be true or false', field: 'hidden' });
+  const review = await prisma.review.findUnique({ where: { id: req.params.id } });
+  if (!review) return res.status(404).json({ error: 'Review not found' });
+  const updated = await prisma.review.update({
+    where: { id: review.id },
+    data: { hiddenAt: hidden ? review.hiddenAt || new Date() : null, updatedAt: review.updatedAt },
+  });
+  await audit(prisma, req.user.id, 'REVIEW', review.id, hidden ? 'HIDDEN' : 'SHOWN');
+  res.json({ review: presentOwn(updated) });
+}
+
+module.exports = { REVIEW_MAX, parseReview, canReview, reviewSummary, myReview, saveReview, deleteReview, listReviews, hideReview };
