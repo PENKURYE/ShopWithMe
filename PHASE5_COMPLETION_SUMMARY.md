@@ -117,6 +117,18 @@ Three migrations. They only add things, and no data is removed:
 
 38 commits from `f53236d` to `dfc3872`, and 105 files changed, not counting `package-lock.json`. The v1.6 plan is one more commit.
 
+## Added later: v1.6.1, seller care on mobile
+
+Built on 2026-12-09 on the branch `v1.6.1-seller-care` from [planSWMv1.6.1](docs/plan/planSWMv1.6.1.md). In seller mode, Profile has a **Customer care** card. From there, sellers can:
+
+- answer support tickets, with photos, status, priority and internal notes
+- review refund requests and send the money back
+- move warranty claims forward
+
+Support, refund and warranty notifications open these screens. Web and mobile now share one copy of the status rules, and a backend test checks it against the server.
+
+Tests on the branch: backend **206**, mobile **68**, web **10**, all passing. The web build succeeds. **Not yet checked on a phone.**
+
 ## Plans
 
 [v1.4](docs/plan/planSWMv1.4.md) · [v1.4.1](docs/plan/planSWMv1.4.1.md) · [v1.4.5](docs/plan/planSWMv1.4.5.md) · [v1.6](docs/plan/planSWMv1.6.md)
