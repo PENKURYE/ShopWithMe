@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Approved by the owner on 2026-12-10 with the recommended decisions D1 to D6, built natively. Branch `v1.8-reviews`.
+**Status:** Approved by the owner on 2026-12-10 with the recommended decisions D1 to D6. Built on 2026-12-10 on the branch `v1.8-reviews` in Tasks 1 to 6, reviewed, and fixed after review. Open: the phone check in Expo Go (Task 5 Step 4). Not merged yet.
 
 **Goal:** A buyer who received a product can rate it from 1 to 5 stars and write a short review. Everyone sees the product's average rating and its reviews, and the shop owner can hide a review that breaks the rules.
 
@@ -122,7 +122,7 @@ The shop owner, on web:
 - `canReview(db, userId, product) → Promise<boolean>`: the **Who may review** rule.
 - Handlers `myReview`, `saveReview`, `deleteReview`, on the routes in **Rules**. `myReview` answers `{ canReview, review }` with `edited: updatedAt - createdAt > 1000 ms` and `hidden: Boolean(hiddenAt)`.
 
-- [ ] **Step 1: Write the failing tests** in `backend/test/reviews.test.js`. Set up with `fakeDb` (add `review: []` to its store, `UNIQUE` on `productId+authorId` as a combined key, and relations `review.author → user`, `review.product → product`):
+- [x] **Step 1: Write the failing tests** in `backend/test/reviews.test.js`. Set up with `fakeDb` (add `review: []` to its store, `UNIQUE` on `productId+authorId` as a combined key, and relations `review.author → user`, `review.product → product`):
 
 ```js
 test('a review needs a whole rating from 1 to 5 and at most 1,000 characters', () => {
@@ -159,11 +159,11 @@ test('reviews of a product that is missing or not published are 404', async (t) 
 });
 ```
 
-- [ ] **Step 2:** Run `npm --prefix backend test`. Expect the new tests to fail.
-- [ ] **Step 3:** Change the schema and write the migration (`ALTER TABLE "Review" ADD COLUMN "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, ADD COLUMN "hiddenAt" TIMESTAMP(3);`, the unique index and the index). Write `parseReview`, `canReview` and the three handlers. `saveReview` uses `prisma.review.upsert` on the unique `productId_authorId`, and tells new from changed by whether a row existed just before; on a unique-key race (`P2002`) it retries once as an update. Add the routes to `productRoutes.js` with `requireAuth`, before `/:id` routes that could shadow them.
-- [ ] **Step 4:** Run `npm --prefix backend test` and `npx --prefix backend prisma validate`. Expect all to pass.
-- [ ] **Step 5: Apply the migration** as in v1.7 Task 1 Step 5: check nothing listens on port 4000 or uses `backend/generated/postgres-client`, then `npx prisma migrate deploy` on `shopwithme` and `shopwithme_test`, then `npx prisma generate`.
-- [ ] **Step 6: Commit** `feat(api): verified buyers can review a product`
+- [x] **Step 2:** Run `npm --prefix backend test`. Expect the new tests to fail.
+- [x] **Step 3:** Change the schema and write the migration (`ALTER TABLE "Review" ADD COLUMN "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, ADD COLUMN "hiddenAt" TIMESTAMP(3);`, the unique index and the index). Write `parseReview`, `canReview` and the three handlers. `saveReview` uses `prisma.review.upsert` on the unique `productId_authorId`, and tells new from changed by whether a row existed just before; on a unique-key race (`P2002`) it retries once as an update. Add the routes to `productRoutes.js` with `requireAuth`, before `/:id` routes that could shadow them.
+- [x] **Step 4:** Run `npm --prefix backend test` and `npx --prefix backend prisma validate`. Expect all to pass.
+- [x] **Step 5: Apply the migration** as in v1.7 Task 1 Step 5: check nothing listens on port 4000 or uses `backend/generated/postgres-client`, then `npx prisma migrate deploy` on `shopwithme` and `shopwithme_test`, then `npx prisma generate`.
+- [x] **Step 6: Commit** `feat(api): verified buyers can review a product`
 
 ## Task 2: Listing, summary and hiding on the server
 
@@ -175,7 +175,7 @@ test('reviews of a product that is missing or not published are 404', async (t) 
 - Consumes: Task 1's table and `myReview`.
 - Produces: `listReviews` and `hideReview` on the routes in **Rules**. `reviewSummary(groups) → { average, count, stars }`, exported, from `groupBy({ by: ['rating'] })` rows.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 test('the summary counts each star and rounds the average to one decimal', () => {
@@ -196,10 +196,10 @@ test('the owner sees hidden reviews, and only the owner can hide one', async (t)
 });
 ```
 
-- [ ] **Step 2:** Run `npm --prefix backend test`. Expect the new tests to fail.
-- [ ] **Step 3:** Implement. The list selects only `id`, `rating`, `comment`, `createdAt`, `updatedAt`, `hiddenAt` and `author.fullName`, and maps the name to its first word. Add `optionalAuth` next to `requireAuth` (same token checks; on any failure call `next()` without `req.user`) and use it on this route. When `req.user` is set, look up `isAdmin`; for the owner, include hidden reviews with `hidden: true`. The summary always leaves them out. Add a test that a bad or missing token gets the public list, not a 401.
-- [ ] **Step 4:** Run `npm --prefix backend test`. Expect all to pass.
-- [ ] **Step 5: Commit** `feat(api): product rating summary, review list, and hiding reviews`
+- [x] **Step 2:** Run `npm --prefix backend test`. Expect the new tests to fail.
+- [x] **Step 3:** Implement. The list selects only `id`, `rating`, `comment`, `createdAt`, `updatedAt`, `hiddenAt` and `author.fullName`, and maps the name to its first word. Add `optionalAuth` next to `requireAuth` (same token checks; on any failure call `next()` without `req.user`) and use it on this route. When `req.user` is set, look up `isAdmin`; for the owner, include hidden reviews with `hidden: true`. The summary always leaves them out. Add a test that a bad or missing token gets the public list, not a 401.
+- [x] **Step 4:** Run `npm --prefix backend test`. Expect all to pass.
+- [x] **Step 5: Commit** `feat(api): product rating summary, review list, and hiding reviews`
 
 ## Task 3: Shared calls, helpers and wording
 
@@ -241,11 +241,11 @@ New keys (English; Khmer in `km.js`):
 | `reviews.saveError` | Your review could not be saved. |
 | `reviews.buyer` | Buyer |
 
-- [ ] **Step 1: Write the failing tests** in `apps/mobile/test/reviews.test.js`: `starText(4) === '★★★★☆'`, `starText(0) === '☆☆☆☆☆'`, `starText(4.6) === '★★★★★'`; `reviewDraftError({ rating: 0, comment: '' }) === 'rating'`, `({ rating: 3, comment: 'x'.repeat(1001) }) === 'comment'`, `({ rating: 3, comment: '  ' }) === null`; and a test that runs the same drafts through the server's `parseReview` (`require('../../../backend/src/controllers/reviewController')`) and checks the two agree.
-- [ ] **Step 2:** Run `npm --prefix apps/mobile test`. Expect the new tests to fail.
-- [ ] **Step 3:** Implement, add the keys, and remove `product.reviewsUnavailable` and `product.reviewsLabel` if nothing else uses them.
-- [ ] **Step 4:** Run `npm --prefix apps/mobile test`. Expect all to pass.
-- [ ] **Step 5: Commit** `feat(shared): review calls, stars and wording`
+- [x] **Step 1: Write the failing tests** in `apps/mobile/test/reviews.test.js`: `starText(4) === '★★★★☆'`, `starText(0) === '☆☆☆☆☆'`, `starText(4.6) === '★★★★★'`; `reviewDraftError({ rating: 0, comment: '' }) === 'rating'`, `({ rating: 3, comment: 'x'.repeat(1001) }) === 'comment'`, `({ rating: 3, comment: '  ' }) === null`; and a test that runs the same drafts through the server's `parseReview` (`require('../../../backend/src/controllers/reviewController')`) and checks the two agree.
+- [x] **Step 2:** Run `npm --prefix apps/mobile test`. Expect the new tests to fail.
+- [x] **Step 3:** Implement, add the keys, and remove `product.reviewsUnavailable` and `product.reviewsLabel` if nothing else uses them.
+- [x] **Step 4:** Run `npm --prefix apps/mobile test`. Expect all to pass.
+- [x] **Step 5: Commit** `feat(shared): review calls, stars and wording`
 
 ## Task 4: Web
 
@@ -257,11 +257,11 @@ New keys (English; Khmer in `km.js`):
 - Consumes: Task 3.
 - Produces: `<ProductReviews product={product} />`, replacing the "not available" section. It loads the list, and `myReview` when signed in. Its form has `id="write-review"`.
 
-- [ ] **Step 1:** `ProductReviews` shows the summary (or `reviews.none`), the five star counts, the list with **Show more**, and, when `canReview` or there is a review, the buyer's form: the star picker, a `<textarea maxLength={REVIEW_MAX}>` with a character count, **Save review**, and **Delete review** (with `window.confirm`). When the user `isAdmin`, each review has **Hide** or **Show again**, and hidden ones have a **Hidden** tag. Saving reloads the list and the summary.
-- [ ] **Step 2:** `orders.js`: a delivered item gets a **Write a review** link to `/products/<productId>#write-review`.
-- [ ] **Step 3:** Run `npm --prefix apps/web test` and `npm --prefix apps/web run build`. Expect both to pass.
-- [ ] **Step 4: Check in a browser** on the test database, in English and Khmer, light and dark, and at phone width: a buyer with a delivered item writes, edits and deletes a review; a buyer with a shipped item sees no form; the owner hides and shows a review and the summary changes; `<script>alert(1)</script>` shows as text; a 1,000-character Khmer review wraps.
-- [ ] **Step 5: Commit** `feat(web): product reviews`
+- [x] **Step 1:** `ProductReviews` shows the summary (or `reviews.none`), the five star counts, the list with **Show more**, and, when `canReview` or there is a review, the buyer's form: the star picker, a `<textarea maxLength={REVIEW_MAX}>` with a character count, **Save review**, and **Delete review** (with `window.confirm`). When the user `isAdmin`, each review has **Hide** or **Show again**, and hidden ones have a **Hidden** tag. Saving reloads the list and the summary.
+- [x] **Step 2:** `orders.js`: a delivered item gets a **Write a review** link to `/products/<productId>#write-review`.
+- [x] **Step 3:** Run `npm --prefix apps/web test` and `npm --prefix apps/web run build`. Expect both to pass.
+- [x] **Step 4: Check in a browser** on the test database, in English and Khmer, light and dark, and at phone width: a buyer with a delivered item writes, edits and deletes a review; a buyer with a shipped item sees no form; the owner hides and shows a review and the summary changes; `<script>alert(1)</script>` shows as text; a 1,000-character Khmer review wraps.
+- [x] **Step 5: Commit** `feat(web): product reviews`
 
 ## Task 5: Mobile
 
@@ -273,14 +273,38 @@ New keys (English; Khmer in `km.js`):
 - Consumes: Task 3.
 - Produces: `<ProductReviews product={product} />` as on web, without the owner's buttons (the owner moderates on web). `OrderLine` takes an optional `onReview`, shown as **Write a review** for delivered items; only `OrdersScreen` passes it. `OrdersStack` gains `ProductDetail`, navigated to with `{ id, review: true }`, which scrolls to the form.
 
-- [ ] **Step 1:** Build `ProductReviews` with the house components (`GlassCard`, `Button`, `TextField` with `multiline`, `Notice`), and confirm deleting with `Alert.alert`, Cancel first. Replace the `reviewsUnavailable` line in `ProductDetailScreen`.
-- [ ] **Step 2:** Add `ProductDetail` to `OrdersStack`, and `onReview` in `OrdersScreen`.
-- [ ] **Step 3:** Run `npm --prefix apps/mobile test`, and check that fresh iOS and Android bundles compile in Metro. Expect both to pass.
+- [x] **Step 1:** Build `ProductReviews` with the house components (`GlassCard`, `Button`, `TextField` with `multiline`, `Notice`), and confirm deleting with `Alert.alert`, Cancel first. Replace the `reviewsUnavailable` line in `ProductDetailScreen`.
+- [x] **Step 2:** Add `ProductDetail` to `OrdersStack`, and `onReview` in `OrdersScreen`.
+- [x] **Step 3:** Run `npm --prefix apps/mobile test`, and check that fresh iOS and Android bundles compile in Metro. Expect both to pass.
 - [ ] **Step 4: The owner checks in Expo Go,** in Light, Dark and Khmer: write, edit and delete a review from **Write a review** in Orders; the keyboard doesn't cover the text box; a long Khmer review wraps; the star buttons are easy to tap.
-- [ ] **Step 5: Commit** `feat(mobile): product reviews`
+- [x] **Step 5: Commit** `feat(mobile): product reviews`
 
 ## Task 6: Results
 
-- [ ] **Step 1:** Run all suites: `npm --prefix backend test`, `npm --prefix apps/mobile test`, `npm --prefix apps/web test` and `npm --prefix apps/web run build`. Record the counts.
-- [ ] **Step 2:** Tick this plan's checkboxes, set **Status** to built, add a "v1.8" section to `PHASE5_COMPLETION_SUMMARY.md` with the test counts, and update `swmRoadMap.md`: Phase 5 boxes, the Reviews row of "What we have today", and the delivery order.
-- [ ] **Step 3: Commit** `docs: v1.8 reviews from verified buyers, with check results`. Ask the owner before merging into `master` as `Merge v1.8: reviews from verified buyers`.
+- [x] **Step 1:** Run all suites: `npm --prefix backend test`, `npm --prefix apps/mobile test`, `npm --prefix apps/web test` and `npm --prefix apps/web run build`. Record the counts.
+- [x] **Step 2:** Tick this plan's checkboxes, set **Status** to built, add a "v1.8" section to `PHASE5_COMPLETION_SUMMARY.md` with the test counts, and update `swmRoadMap.md`: Phase 5 boxes, the Reviews row of "What we have today", and the delivery order.
+- [x] **Step 3: Commit** `docs: v1.8 reviews from verified buyers, with check results`. Ask the owner before merging into `master` as `Merge v1.8: reviews from verified buyers`.
+
+## Build notes
+
+- **Migration:** `20261213090000_reviews`, generated with `prisma migrate diff` against `shopwithme_test`, applied to `shopwithme` and `shopwithme_test`, and the client regenerated. Both had 0 reviews.
+- **Tests:** backend 224, mobile 77, web 10, all passing. The web build and fresh iOS and Android bundles succeed.
+- **Browser check:** on `shopwithme_test` (API on port 4100 with `CLIENT_URL=http://localhost:3100` and `PAYMENTS=test`, website on 3100). A buyer went from Orders to the form and wrote, edited and deleted a review. A buyer whose item only shipped saw no form and got 403 from the API. The owner hid and showed a review, a visitor saw nothing while it was hidden, and its writer saw the note. `<script>alert(1)</script>` showed as text. A 995-character Khmer review wrapped in dark mode at 390 pixels.
+- **Changed from the plan:**
+  - Saving uses `create`, then `update` when the review already exists (`P2002`), instead of an upsert. This tells a new review (201) from a changed one (200), also when two taps race.
+  - The server sends `name: null` for an empty name, and the apps show "Buyer".
+  - Hiding and showing write an audit record.
+  - The reviews section sits after **Add to cart** on web, and in its own card under the product on mobile.
+  - `Screen` takes an optional `scrollRef`, so the product page can scroll to the reviews when opened from Orders.
+  - `reviews.summary` has a singular and a plural form in English.
+  - `product.reviews`, `product.reviewsLabel` and `product.reviewsUnavailable` were removed.
+- **Review fixes:**
+  - A hidden review can't be deleted: deleting it and writing it again had made it public. Its Delete button is gone too.
+  - On mobile, the screen scrolls to the reviews once, instead of jumping back while the buyer types.
+  - **Show more** can't load the same page twice.
+  - On web, the page no longer jumps back to the form after each save.
+- **Left as they are:**
+  - The name shown is the first word of the full name. Khmer names are usually written family name first, so "Sok Dara" shows "Sok".
+  - Saving, hiding or showing reloads the list from page 1.
+  - If loading your own review fails, the form just doesn't show.
+  - The two-tap race is only tested on the fake database.
