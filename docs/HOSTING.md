@@ -48,7 +48,7 @@ It warns, but starts, when files are in folders, there's no mail server, or `TRU
 
 ## Files
 
-**Folders** (`STORAGE=folders`) need a disk that survives a restart and a new deploy. On many hosts the normal disk is wiped on every deploy, and then pictures and attachments are lost. Use the host's "volume" or "persistent disk", and point both folder settings at it.
+**Folders** (`STORAGE=folders`) need a disk that survives a restart and a new deploy. Give `UPLOAD_DIR` and `PRIVATE_UPLOAD_DIR` as full paths, such as `/data/uploads` and `/data/private-uploads`. On many hosts the normal disk is wiped on every deploy, and then pictures and attachments are lost. Use the host's "volume" or "persistent disk", and point both folder settings at it.
 
 **A bucket** (`STORAGE=s3`) works on any host. Use one **private** bucket at an S3-compatible service, such as Cloudflare R2, DigitalOcean Spaces, Backblaze B2 or Amazon S3. Don't make it public: the API sends every file, and checks who may see private ones. Files go to `public/<name>` and `private/<name>` in the bucket. Give the API a key that can read, write, delete and list in this bucket only. Without list permission, Amazon S3 answers a missing file with "access denied" instead of "not found". The API would then report an error for every old picture address, and `npm run copy-files` would stop at the first file.
 

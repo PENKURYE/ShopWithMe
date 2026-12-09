@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Approved by the owner on 2026-12-10 with the recommended decisions D1 to D4. Building on the branch `v1.9-hosting-prep`.
+**Status:** Approved by the owner on 2026-12-10 with the recommended decisions D1 to D4. Built on 2026-12-10 on the branch `v1.9-hosting-prep` in Tasks 1 to 6, reviewed, and fixed after review. Not merged yet.
 
 **Goal:** Once the owner chooses a host, the server can go online by changing settings, with no code changes. Uploaded files survive a move to another machine, login limits survive a restart, the server refuses unsafe settings, and there are written backup and restore steps that have been tried once for real.
 
@@ -107,7 +107,7 @@ Nobody sees a difference in the apps. The owner gets:
   - `area` is `'public'` or `'private'`. A key that isn't a plain file name (contains `/`, `\` or `..`, or is empty) rejects with status 400 for `save` and calls `notFound()` for `send`.
 - `upload.js` no longer exports `uploadDirectory` or `privateUploadDirectory`.
 
-- [ ] **Step 1: Write the failing tests** in `backend/test/storage.test.js`, with `UPLOAD_DIR` and `PRIVATE_UPLOAD_DIR` set to fresh folders in `os.tmpdir()` before requiring `storage`:
+- [x] **Step 1: Write the failing tests** in `backend/test/storage.test.js`, with `UPLOAD_DIR` and `PRIVATE_UPLOAD_DIR` set to fresh folders in `os.tmpdir()` before requiring `storage`:
 
 ```js
 test('folders: save, send and remove a file', async () => {
@@ -136,11 +136,11 @@ test('/uploads serves public files with the same headers as before', async () =>
 });
 ```
 
-- [ ] **Step 2:** Run `npm --prefix backend test`. Expect the new tests to fail.
-- [ ] **Step 3:** Write `folders.js` (`fs.promises.writeFile` with `flag: 'wx'`, `res.sendFile` for `send`, `unlink` ignoring `ENOENT`) and `index.js` (picks the backend, checks keys). Replace `express.static` in `app.js` with a `GET /uploads/:file` route that calls `storage.send(res, 'public', …)` with the current headers. Switch the three controllers to `storage`, keeping their error texts, their clean-up on failure and their headers.
-- [ ] **Step 4:** Run `npm --prefix backend test`. Expect all to pass.
-- [ ] **Step 5: Check by hand** on `shopwithme_test`: upload a product picture, open it at `/uploads/<file>`, add a support attachment and download it, add a KHQR picture and open it from Earnings.
-- [ ] **Step 6: Commit** `refactor(api): one storage module for uploaded files`
+- [x] **Step 2:** Run `npm --prefix backend test`. Expect the new tests to fail.
+- [x] **Step 3:** Write `folders.js` (`fs.promises.writeFile` with `flag: 'wx'`, `res.sendFile` for `send`, `unlink` ignoring `ENOENT`) and `index.js` (picks the backend, checks keys). Replace `express.static` in `app.js` with a `GET /uploads/:file` route that calls `storage.send(res, 'public', …)` with the current headers. Switch the three controllers to `storage`, keeping their error texts, their clean-up on failure and their headers.
+- [x] **Step 4:** Run `npm --prefix backend test`. Expect all to pass.
+- [x] **Step 5: Check by hand** on `shopwithme_test`: upload a product picture, open it at `/uploads/<file>`, add a support attachment and download it, add a KHQR picture and open it from Earnings.
+- [x] **Step 6: Commit** `refactor(api): one storage module for uploaded files`
 
 ## Task 2: S3-compatible storage (only if D1 is approved as recommended)
 
@@ -153,7 +153,7 @@ test('/uploads serves public files with the same headers as before', async () =>
 - `s3.js` exports `createS3Storage({ client, bucket })` with the same three calls, so tests pass a fake `client` with a `send(command)` method.
 - `npm --prefix backend run copy-files` copies every file in the two folders to the bucket, skipping keys that already exist, and prints how many were copied and skipped.
 
-- [ ] **Step 1: Write the failing tests** with a fake client that keeps objects in a `Map`:
+- [x] **Step 1: Write the failing tests** with a fake client that keeps objects in a `Map`:
 
 ```js
 test('s3: files go to public/ and private/ in one bucket', async () => {
@@ -169,11 +169,11 @@ test('s3: a missing object is not found, and other errors are not hidden', async
 test('s3: remove ignores a missing object', async () => { /* DeleteObject succeeds either way */ });
 ```
 
-- [ ] **Step 2:** Run `npm --prefix backend test`. Expect the new tests to fail.
-- [ ] **Step 3:** `npm --prefix backend install @aws-sdk/client-s3`. Write `s3.js` with `PutObjectCommand`, `GetObjectCommand` (pipe `Body` to `res` after setting `Content-Type` from the object and the given headers) and `DeleteObjectCommand`. `index.js` builds the client from the settings with `forcePathStyle: true`. Write the copy script and add the `copy-files` script. Add the S3 settings to `.env.example`.
-- [ ] **Step 4:** Run `npm --prefix backend test`. Expect all to pass.
-- [ ] **Step 5:** There's no bucket to test against yet. Note in the build notes that S3 is checked only with the fake client, and list a check for the owner in `docs/HOSTING.md`: upload, view, download and copy once a bucket exists.
-- [ ] **Step 6: Commit** `feat(api): S3-compatible storage for uploaded files`
+- [x] **Step 2:** Run `npm --prefix backend test`. Expect the new tests to fail.
+- [x] **Step 3:** `npm --prefix backend install @aws-sdk/client-s3`. Write `s3.js` with `PutObjectCommand`, `GetObjectCommand` (pipe `Body` to `res` after setting `Content-Type` from the object and the given headers) and `DeleteObjectCommand`. `index.js` builds the client from the settings with `forcePathStyle: true`. Write the copy script and add the `copy-files` script. Add the S3 settings to `.env.example`.
+- [x] **Step 4:** Run `npm --prefix backend test`. Expect all to pass.
+- [x] **Step 5:** There's no bucket to test against yet. Note in the build notes that S3 is checked only with the fake client, and list a check for the owner in `docs/HOSTING.md`: upload, view, download and copy once a bucket exists.
+- [x] **Step 6: Commit** `feat(api): S3-compatible storage for uploaded files`
 
 ## Task 3: Limits counted in PostgreSQL
 
@@ -186,7 +186,7 @@ test('s3: remove ignores a missing object', async () => { /* DeleteObject succee
 - `createLimitStore(prisma, prefix) → Store` with `init({ windowMs })`, `get`, `increment`, `decrement`, `resetKey`, as `express-rate-limit` 8 expects: `increment` and `get` return `{ totalHits, resetTime }`.
 - `removeOldLimits(prisma) → Promise<number>`, called by the payment timer.
 
-- [ ] **Step 1: Write the failing tests** in `backend/test/limit-store.db.test.js`. It is skipped unless `TEST_DATABASE_URL` is set, and it refuses to run if that address doesn't name a database ending in `_test`:
+- [x] **Step 1: Write the failing tests** in `backend/test/limit-store.db.test.js`. It is skipped unless `TEST_DATABASE_URL` is set, and it refuses to run if that address doesn't name a database ending in `_test`:
 
 ```js
 test('20 increments at once count 20', async () => {
@@ -208,12 +208,12 @@ test('keys are stored hashed', async () => {
 });
 ```
 
-- [ ] **Step 2:** Run `TEST_DATABASE_URL=<shopwithme_test> node --test backend/test/limit-store.db.test.js`. Expect it to fail.
-- [ ] **Step 3:** Add the model and migration. Write the store: `increment` is one `INSERT … ON CONFLICT ("key") DO UPDATE` that starts a new window when `"resetAt" <= now()`, `RETURNING hits, "resetAt"`. `decrement` uses `GREATEST(hits - 1, 0)`. In `limits.js`, give each limiter its prefix and use the store when `NODE_ENV=production` or `RATE_LIMITS=database`. Call `removeOldLimits` from `runPaymentWork`.
-- [ ] **Step 4:** Run the database test again, then `npm --prefix backend test`. Expect all to pass. The usual suite still uses the memory store.
-- [ ] **Step 5: Apply the migration** as before: check nothing listens on port 4000 or uses `backend/generated/postgres-client`, then `npx prisma migrate deploy` on `shopwithme` and `shopwithme_test`, then `npx prisma generate`.
-- [ ] **Step 6: Check by hand:** start the API on `shopwithme_test` with `RATE_LIMITS=database`. Make 10 wrong logins for one email, restart the API, and check that the 11th is refused.
-- [ ] **Step 7: Commit** `feat(api): limits on tries survive a restart`
+- [x] **Step 2:** Run `TEST_DATABASE_URL=<shopwithme_test> node --test backend/test/limit-store.db.test.js`. Expect it to fail.
+- [x] **Step 3:** Add the model and migration. Write the store: `increment` is one `INSERT … ON CONFLICT ("key") DO UPDATE` that starts a new window when `"resetAt" <= now()`, `RETURNING hits, "resetAt"`. `decrement` uses `GREATEST(hits - 1, 0)`. In `limits.js`, give each limiter its prefix and use the store when `NODE_ENV=production` or `RATE_LIMITS=database`. Call `removeOldLimits` from `runPaymentWork`.
+- [x] **Step 4:** Run the database test again, then `npm --prefix backend test`. Expect all to pass. The usual suite still uses the memory store.
+- [x] **Step 5: Apply the migration** as before: check nothing listens on port 4000 or uses `backend/generated/postgres-client`, then `npx prisma migrate deploy` on `shopwithme` and `shopwithme_test`, then `npx prisma generate`.
+- [x] **Step 6: Check by hand:** start the API on `shopwithme_test` with `RATE_LIMITS=database`. Make 10 wrong logins for one email, restart the API, and check that the 11th is refused.
+- [x] **Step 7: Commit** `feat(api): limits on tries survive a restart`
 
 ## Task 4: Settings check, proxy and health
 
@@ -226,7 +226,7 @@ test('keys are stored hashed', async () => {
 - `server.js` prints the warnings, and if there are errors prints them and exits with code 1, before `getProvider()`.
 - `app.js` sets `trust proxy` from `TRUST_PROXY`, and `/health` runs `prisma.$queryRaw\`SELECT 1\``.
 
-- [ ] **Step 1: Write the failing tests:**
+- [x] **Step 1: Write the failing tests:**
 
 ```js
 test('production refuses unsafe settings', () => {
@@ -254,18 +254,18 @@ test('TRUST_PROXY makes req.ip the visitor, not the proxy', async () => {
 });
 ```
 
-- [ ] **Step 2:** Run `npm --prefix backend test`. Expect the new tests to fail.
-- [ ] **Step 3:** Write `settings.js`, call it from `server.js`, add `trust proxy` and the database check to `app.js`, and add `TRUST_PROXY`, `STORAGE`, the folder settings and `RATE_LIMITS` to `.env.example`.
-- [ ] **Step 4:** Run `npm --prefix backend test`. Expect all to pass.
-- [ ] **Step 5: Check by hand:** `NODE_ENV=production JWT_SECRET=short node backend/src/server.js` stops with the message and exit code 1. With the database stopped or `DATABASE_URL` pointing at a wrong port, `/health` answers 503.
-- [ ] **Step 6: Commit** `feat(api): refuse unsafe settings, trust the host's proxy, check the database in /health`
+- [x] **Step 2:** Run `npm --prefix backend test`. Expect the new tests to fail.
+- [x] **Step 3:** Write `settings.js`, call it from `server.js`, add `trust proxy` and the database check to `app.js`, and add `TRUST_PROXY`, `STORAGE`, the folder settings and `RATE_LIMITS` to `.env.example`.
+- [x] **Step 4:** Run `npm --prefix backend test`. Expect all to pass.
+- [x] **Step 5: Check by hand:** `NODE_ENV=production JWT_SECRET=short node backend/src/server.js` stops with the message and exit code 1. With the database stopped or `DATABASE_URL` pointing at a wrong port, `/health` answers 503.
+- [x] **Step 6: Commit** `feat(api): refuse unsafe settings, trust the host's proxy, check the database in /health`
 
 ## Task 5: Hosting guide, with a real restore
 
 **Files:**
 - Create: `docs/HOSTING.md`
 
-- [ ] **Step 1: Write `docs/HOSTING.md`,** for the owner and whoever sets up the host:
+- [x] **Step 1: Write `docs/HOSTING.md`,** for the owner and whoever sets up the host:
   1. What runs where: the API (`npm --prefix backend start`), the website (`npm --prefix apps/web run build` and `start`, with `NEXT_PUBLIC_API_URL`), PostgreSQL, the file storage, and the mobile app built with `EXPO_PUBLIC_API_URL`.
   2. Every API setting, from `.env.example`, marked required or optional for production.
   3. First start: `npx prisma migrate deploy`, `npm run make-admin`, and `npm run copy-files` when moving to S3.
@@ -273,15 +273,41 @@ test('TRUST_PROXY makes req.ip the visitor, not the proxy', async () => {
   5. Restore, step by step, and how to check it.
   6. Watching: an uptime check on `/health` every minute, and the owner's Payments page for failed refunds.
   7. Checks once a host and bucket exist: upload, view and download files; 11th wrong login refused after a restart; `/health`; PayWay's messages reach `API_PUBLIC_URL`.
-- [ ] **Step 2: Restore drill:** with `D:\Program File\PostgreSQL\17\bin`, `pg_dump -Fc` `shopwithme_test` to a file in the scratch folder, create `shopwithme_restore`, `pg_restore` into it, compare the row count of every table, and drop `shopwithme_restore`. Record the result and how long it took in the guide.
-- [ ] **Step 3: Commit** `docs: hosting guide with backup and restore steps`
+- [x] **Step 2: Restore drill:** with the PostgreSQL tools of the server's version (`D:\Program File\PostgreSQL\19\bin`), `pg_dump -Fc` `shopwithme_test` to a file in the scratch folder, create `shopwithme_restore`, `pg_restore` into it, compare the row count of every table, and drop `shopwithme_restore`. Record the result and how long it took in the guide.
+- [x] **Step 3: Commit** `docs: hosting guide with backup and restore steps`
 
 ## Task 6: Results
 
-- [ ] **Step 1:** Run `npm --prefix backend test`, the database test from Task 3, `npm --prefix apps/mobile test`, `npm --prefix apps/web test` and `npm --prefix apps/web run build`. Record the counts.
-- [ ] **Step 2:** Tick this plan's checkboxes, set **Status** to built, add a v1.9 section to `PHASE6_COMPLETION_SUMMARY.md`, and update `swmRoadMap.md` Phase 4 and the delivery order.
-- [ ] **Step 3: Commit** `docs: v1.9 ready for hosting, with check results`. Ask the owner before merging into `master` as `Merge v1.9: ready for hosting`.
+- [x] **Step 1:** Run `npm --prefix backend test`, the database test from Task 3, `npm --prefix apps/mobile test`, `npm --prefix apps/web test` and `npm --prefix apps/web run build`. Record the counts.
+- [x] **Step 2:** Tick this plan's checkboxes, set **Status** to built, add a v1.9 section to `PHASE6_COMPLETION_SUMMARY.md`, and update `swmRoadMap.md` Phase 4 and the delivery order.
+- [x] **Step 3: Commit** `docs: v1.9 ready for hosting, with check results`. Ask the owner before merging into `master` as `Merge v1.9: ready for hosting`.
 
 ## Build notes
 
-To be filled in while building.
+- **Migrations:** `20261214090000_rate_limits` and `20261214091000_rate_limit_time_zone`, generated with `prisma migrate diff` against `shopwithme_test`, applied to `shopwithme` and `shopwithme_test`, and the client regenerated.
+- **Package:** `@aws-sdk/client-s3`, installed with `npm install --workspace=backend`, so only the root `package-lock.json` changed. `npm audit` reports 3 moderate problems in `minimatch`, which comes with `nodemon` and Expo, not with the new package.
+- **Tests:** backend 241 (and the database test, 5, against `shopwithme_test`), mobile 77, web 10, all passing. The web build succeeds.
+- **Hand checks** on `shopwithme_test` (API on port 4100):
+  - with temporary upload folders: a product picture, a KHQR picture and a support attachment saved, shown and downloaded with the same headers as before. A stranger got 404 for the attachment, and private files got 404 at `/uploads`.
+  - with `RATE_LIMITS=database`: 10 wrong logins, a restart, and the 11th was refused. 20 wrong logins at the same moment: exactly 10 checked and 10 refused.
+  - `NODE_ENV=production` with a short `JWT_SECRET` and no `CLIENT_URL` stopped with both messages and exit code 1. With the database unreachable, `/health` answered 503, and no secret was in the log.
+- **Restore drill:** `shopwithme_test`, 30 tables and 21,080 rows, a 1.4 MB backup, 3 seconds to back up and restore, the same count in every table. Recorded in `docs/HOSTING.md`.
+- **S3** is checked only with a stand-in for the service. There's no bucket yet; the checks for one are in `docs/HOSTING.md`.
+- **Changed from the plan:**
+  - `storage.send` also takes `sendOptions`, to keep the 1-day cache on pictures and `no-store` on KHQR pictures exactly as before.
+  - The storage settings went into `.env.example` in Task 2, with the code.
+  - Old limit counts are removed by the payment timer's minute tick, apart from the payment round, so neither job can stop the other.
+  - `TRUST_PROXY` must be a whole number; anything else is refused on a live server.
+  - `SMTP_URL="print"` also gets the "no email" warning on a live server.
+  - The restore drill used the PostgreSQL 19 tools: the local server is version 19, and `pg_dump` 17 refuses it.
+- **Review fixes:**
+  - A storage service that drops the connection now gives 500 "Internal server error", not 400 with the raw message.
+  - Limit end times are stored with their time zone (a second migration). They were 7 hours off on this database.
+  - An upload folder the server can't read is now an error in the log, not "not found".
+  - A wrong bucket name is an error, not "file missing". The guide says the bucket key needs list permission.
+- **Left as they are:**
+  - With S3, a visitor who stops loading a picture is logged as an error.
+  - A missing private file in folders is answered with the file's type headers, as before v1.9.
+  - Old limit counts are cleaned up every minute even when limits are counted in memory.
+  - The settings check loads the S3 package even when files are in folders.
+  - `TRUST_PROXY=0` is refused on a live server; empty means the same.
