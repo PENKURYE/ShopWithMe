@@ -7,6 +7,7 @@ import SupportScreen from '../screens/SupportScreen';
 import SupportTicketScreen from '../screens/SupportTicketScreen';
 import SellerSupportScreen from '../screens/SellerSupportScreen';
 import SellerSupportTicketScreen from '../screens/SellerSupportTicketScreen';
+import SellerRefundsScreen from '../screens/SellerRefundsScreen';
 import { useHeaderOptions } from './navStyles';
 import { usePreferences } from '../context/PreferencesContext';
 
@@ -24,6 +25,7 @@ export default function ProfileStack() {
       <Stack.Screen name="SupportTicket" component={SupportTicketScreen} options={{ title: t('nav.conversation') }} />
       <Stack.Screen name="SellerSupport" component={SellerSupportScreen} options={{ title: t('seller.nav.support') }} />
       <Stack.Screen name="SellerSupportTicket" component={SellerSupportTicketScreen} options={{ title: t('nav.conversation') }} />
+      <Stack.Screen name="SellerRefunds" component={SellerRefundsScreen} options={{ title: t('sellerRefunds.title') }} />
     </Stack.Navigator>
   );
 }
