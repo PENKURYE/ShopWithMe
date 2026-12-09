@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Status:** Approved by the owner on 2026-12-09 with the recommended decisions D1 to D3, built natively in one session. Branch `v1.7-order-history`.
+**Status:** Approved by the owner on 2026-12-09 with the recommended decisions D1 to D3. Built on 2026-12-10 on the branch `v1.7-order-history` in Tasks 1 to 6, reviewed, and fixed after review. Open: the phone check in Expo Go (Task 5 Step 5). Not merged yet.
 
 **Goal:** A buyer can see when each part of their order was placed, paid, shipped, delivered or cancelled, and who did it, and can open the courier's tracking page from the order.
 
@@ -105,7 +105,7 @@ Sellers, on web and mobile:
 **Interfaces:**
 - Produces: `OrderItem.trackingUrl: string | null`. `parseShipment(body)` now returns `data` with `courier`, `trackingNumber` and `trackingUrl`, or `{ error, field: 'trackingUrl' }`. `changeItemStatus` and `updateTracking` already pass `data` through, so they need no change.
 
-- [ ] **Step 1: Write the failing test** next to `shipment text is trimmed and limited`
+- [x] **Step 1: Write the failing test** next to `shipment text is trimmed and limited`
 
 ```js
 test('a tracking link must be a plain https address', () => {
@@ -129,11 +129,11 @@ test('shipping and correcting tracking save the link', async (t) => {
 });
 ```
 
-- [ ] **Step 2:** Run `npm --prefix backend test`. Expect the two new tests to fail.
-- [ ] **Step 3:** Add the column and migration (`ALTER TABLE "OrderItem" ADD COLUMN "trackingUrl" TEXT;`). In `parseShipment`, keep the loop for the two text fields and check `trackingUrl` after it: text, trimmed, blank becomes `null`, at most 500 characters, then `new URL()` must succeed with `protocol === 'https:'`, empty `username` and `password`, and a `hostname` containing a dot. Errors: `Tracking link must be text`, `Tracking link must be 500 characters or fewer`, `Tracking link must be a web address starting with https://`.
-- [ ] **Step 4:** Run `npm --prefix backend test` and `npx --prefix backend prisma validate`. Expect all to pass.
-- [ ] **Step 5: Apply the migration,** as in v1.6 Task 4 Step 3. First check that nothing listens on port 4000 and no Node process uses `backend/generated/postgres-client`, because Windows locks that file. If something does, ask the owner to stop it. Run `npx prisma migrate deploy` on `shopwithme` and on `shopwithme_test`, then `npx prisma generate`. The migration only adds one empty column. Without this the tests still pass (they use `fakeDb`), but the real server refuses `trackingUrl`.
-- [ ] **Step 6: Commit** `feat(api): sellers can add a tracking link`
+- [x] **Step 2:** Run `npm --prefix backend test`. Expect the two new tests to fail.
+- [x] **Step 3:** Add the column and migration (`ALTER TABLE "OrderItem" ADD COLUMN "trackingUrl" TEXT;`). In `parseShipment`, keep the loop for the two text fields and check `trackingUrl` after it: text, trimmed, blank becomes `null`, at most 500 characters, then `new URL()` must succeed with `protocol === 'https:'`, empty `username` and `password`, and a `hostname` containing a dot. Errors: `Tracking link must be text`, `Tracking link must be 500 characters or fewer`, `Tracking link must be a web address starting with https://`.
+- [x] **Step 4:** Run `npm --prefix backend test` and `npx --prefix backend prisma validate`. Expect all to pass.
+- [x] **Step 5: Apply the migration,** as in v1.6 Task 4 Step 3. First check that nothing listens on port 4000 and no Node process uses `backend/generated/postgres-client`, because Windows locks that file. If something does, ask the owner to stop it. Run `npx prisma migrate deploy` on `shopwithme` and on `shopwithme_test`, then `npx prisma generate`. The migration only adds one empty column. Without this the tests still pass (they use `fakeDb`), but the real server refuses `trackingUrl`.
+- [x] **Step 6: Commit** `feat(api): sellers can add a tracking link`
 
 ## Task 2: Order history on the server
 
@@ -146,7 +146,7 @@ test('shipping and correcting tracking save the link', async (t) => {
 - Consumes: `AuditEvent` rows as written today (see **Rules**).
 - Produces: `orderHistory(order, events) → Array<{ at: Date, event: 'PLACED'|'PAID'|'SHIPPED'|'DELIVERED'|'CANCELLED'|'EXPIRED', by: 'you'|'seller'|'system', itemIds: string[] }>`. `order` needs `id`, `buyerId`, `createdAt` and `items[].id`. `events` may hold other orders' events, which it ignores. Each order in `GET /orders/mine` gets `history` from this.
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 test('order history lists events oldest first and groups one change to several items', () => {
@@ -207,10 +207,10 @@ test('my orders include their history and read only their own events', async (t)
 
 `a` and `b` are 2 seconds apart, so they merge. `c` is a minute later, so it stays its own row. `by` is `seller` for every seller: two sellers shipping within the same 5 seconds would share a row, which is fine.
 
-- [ ] **Step 2:** Run `npm --prefix backend test`. Expect the new tests to fail.
-- [ ] **Step 3:** Write `orderHistory`: map events to rows using the **Rules** table, drop events whose `entityId` is neither the order nor one of its items, sort by time, then merge a row into the previous one when `event` and `by` match and the gap is under 5,000 ms. In `myOrders`, after the existing query, run one `prisma.auditEvent.findMany` with `where: { OR: [{ entityType: 'ORDER', entityId: { in: orderIds } }, { entityType: 'ORDER_ITEM', entityId: { in: itemIds } }] }`, `orderBy: { createdAt: 'asc' }`, `select` only `entityType`, `entityId`, `action`, `toStatus`, `actorId`, `createdAt`. Skip the query when there are no orders.
-- [ ] **Step 4:** Run `npm --prefix backend test`. Expect all to pass.
-- [ ] **Step 5: Commit** `feat(api): buyers get each order's history`
+- [x] **Step 2:** Run `npm --prefix backend test`. Expect the new tests to fail.
+- [x] **Step 3:** Write `orderHistory`: map events to rows using the **Rules** table, drop events whose `entityId` is neither the order nor one of its items, sort by time, then merge a row into the previous one when `event` and `by` match and the gap is under 5,000 ms. In `myOrders`, after the existing query, run one `prisma.auditEvent.findMany` with `where: { OR: [{ entityType: 'ORDER', entityId: { in: orderIds } }, { entityType: 'ORDER_ITEM', entityId: { in: itemIds } }] }`, `orderBy: { createdAt: 'asc' }`, `select` only `entityType`, `entityId`, `action`, `toStatus`, `actorId`, `createdAt`. Skip the query when there are no orders.
+- [x] **Step 4:** Run `npm --prefix backend test`. Expect all to pass.
+- [x] **Step 5: Commit** `feat(api): buyers get each order's history`
 
 ## Task 3: Shared helpers and wording
 
@@ -240,7 +240,7 @@ New keys (English; Khmer in `km.js`):
 | `delivery.trackingLink` | Tracking link (optional) |
 | `delivery.trackOn` | Track on {host} |
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```js
 test('trackingHost only trusts plain https links', () => {
@@ -267,10 +267,10 @@ test('historyLines names the items and who cancelled', () => {
 
 The existing i18n test already fails if a key is missing from one language.
 
-- [ ] **Step 2:** Run `npm --prefix apps/mobile test`. Expect the new tests to fail.
-- [ ] **Step 3:** Implement both helpers and add the keys.
-- [ ] **Step 4:** Run `npm --prefix apps/mobile test`. Expect all to pass.
-- [ ] **Step 5: Commit** `feat(shared): order history lines and tracking link host`
+- [x] **Step 2:** Run `npm --prefix apps/mobile test`. Expect the new tests to fail.
+- [x] **Step 3:** Implement both helpers and add the keys.
+- [x] **Step 4:** Run `npm --prefix apps/mobile test`. Expect all to pass.
+- [x] **Step 5: Commit** `feat(shared): order history lines and tracking link host`
 
 ## Task 4: Web
 
@@ -282,12 +282,12 @@ The existing i18n test already fails if a key is missing from one language.
 - Consumes: `trackingHost`, `historyLines` and the keys from Task 3.
 - Produces: `<OrderHistory order={order} />`, a `<details className="order-history">` with `<summary>{t('history.title')}</summary>` and an ordered list of rows: the label, then `: Shirt, Hat` when there are titles, then the date and time in a `<time dateTime>`.
 
-- [ ] **Step 1:** `OrderTracking` adds, after the existing text, `<a href={item.trackingUrl} target="_blank" rel="noopener noreferrer nofollow">{t('delivery.trackOn', { host })}</a>` when `trackingHost(item.trackingUrl)` returns a host.
-- [ ] **Step 2:** `SellerOrderCards` adds a third field, `trackingLink`, with `type="url"`, `maxLength="500"`, prefilled from the shipped item like the other two, and sent as `trackingUrl`. Show the server's `error` under the form when `field === 'trackingUrl'`, as the form already does for the other fields.
-- [ ] **Step 3:** `orders.js` renders `<OrderHistory order={order} />` at the bottom of each order card.
-- [ ] **Step 4:** Run `npm --prefix apps/web test` and `npm --prefix apps/web run build`. Expect both to pass.
-- [ ] **Step 5: Check in a browser** on the test database, in English and Khmer, light and dark, and at phone width: a seller ships two items with a link, a second seller ships later, the buyer cancels one item, and the buyer's history shows four rows plus *Order placed* and *Paid*. A link typed as `http://…` is refused with the message under the field. The buyer's link opens in a new tab.
-- [ ] **Step 6: Commit** `feat(web): order history and tracking links`
+- [x] **Step 1:** `OrderTracking` adds, after the existing text, `<a href={item.trackingUrl} target="_blank" rel="noopener noreferrer nofollow">{t('delivery.trackOn', { host })}</a>` when `trackingHost(item.trackingUrl)` returns a host.
+- [x] **Step 2:** `SellerOrderCards` adds a third field, `trackingLink`, with `type="url"`, `maxLength="500"`, prefilled from the shipped item like the other two, and sent as `trackingUrl`. Show the server's `error` under the form when `field === 'trackingUrl'`, as the form already does for the other fields.
+- [x] **Step 3:** `orders.js` renders `<OrderHistory order={order} />` at the bottom of each order card.
+- [x] **Step 4:** Run `npm --prefix apps/web test` and `npm --prefix apps/web run build`. Expect both to pass.
+- [x] **Step 5: Check in a browser** on the test database, in English and Khmer, light and dark, and at phone width: a seller ships two items with a link, a second seller ships later, the buyer cancels one item, and the buyer's history shows four rows plus *Order placed* and *Paid*. A link typed as `http://…` is refused with the message under the field. The buyer's link opens in a new tab.
+- [x] **Step 6: Commit** `feat(web): order history and tracking links`
 
 ## Task 5: Mobile
 
@@ -299,15 +299,24 @@ The existing i18n test already fails if a key is missing from one language.
 - Consumes: as Task 4.
 - Produces: `<OrderHistory order={order} />`: a `Pressable` header with `t('history.title')`, `accessibilityRole="button"` and `accessibilityState={{ expanded }}`, closed by default, opening the same rows as web.
 
-- [ ] **Step 1:** `OrderLine` shows a text link `t('delivery.trackOn', { host })` under the tracking text when there's a host, opening `item.trackingUrl` with `WebBrowser.openBrowserAsync`. Use `accessibilityRole="link"`.
-- [ ] **Step 2:** `SalesScreen` adds the third `TextField` (`label={t('delivery.trackingLink')}`, `maxLength={500}`, `keyboardType="url"`, `autoCapitalize="none"`, `autoCorrect={false}`), prefilled and sent as on web.
-- [ ] **Step 3:** `OrdersScreen` renders `<OrderHistory order={order} />` at the bottom of each order card.
-- [ ] **Step 4:** Run `npm --prefix apps/mobile test`. Expect all to pass. Check that fresh iOS and Android bundles compile in Metro.
+- [x] **Step 1:** `OrderLine` shows a text link `t('delivery.trackOn', { host })` under the tracking text when there's a host, opening `item.trackingUrl` with `WebBrowser.openBrowserAsync`. Use `accessibilityRole="link"`.
+- [x] **Step 2:** `SalesScreen` adds the third `TextField` (`label={t('delivery.trackingLink')}`, `maxLength={500}`, `keyboardType="url"`, `autoCapitalize="none"`, `autoCorrect={false}`), prefilled and sent as on web.
+- [x] **Step 3:** `OrdersScreen` renders `<OrderHistory order={order} />` at the bottom of each order card.
+- [x] **Step 4:** Run `npm --prefix apps/mobile test`. Expect all to pass. Check that fresh iOS and Android bundles compile in Metro.
 - [ ] **Step 5: Check by hand in Expo Go,** in Light, Dark and Khmer: the same story as Task 4 Step 5, plus Review Focus 5 (a 300-character link on a phone-width card), and the keyboard not covering the link field on Sales.
-- [ ] **Step 6: Commit** `feat(mobile): order history and tracking links`
+- [x] **Step 6: Commit** `feat(mobile): order history and tracking links`
 
 ## Task 6: Results
 
-- [ ] **Step 1:** Run all suites: `npm --prefix backend test`, `npm --prefix apps/mobile test`, `npm --prefix apps/web test` and `npm --prefix apps/web run build`. Record the counts.
-- [ ] **Step 2:** Tick this plan's checkboxes, set **Status** to built, add a short "v1.7" section to `PHASE5_COMPLETION_SUMMARY.md` with the test counts, and tick the Phase 3 history item in `swmRoadMap.md`.
-- [ ] **Step 3: Commit** `docs: v1.7 order history and tracking links, with check results`. Ask the owner before merging into `master` as `Merge v1.7: order history and tracking links for buyers`.
+- [x] **Step 1:** Run all suites: `npm --prefix backend test`, `npm --prefix apps/mobile test`, `npm --prefix apps/web test` and `npm --prefix apps/web run build`. Record the counts.
+- [x] **Step 2:** Tick this plan's checkboxes, set **Status** to built, add a short "v1.7" section to `PHASE5_COMPLETION_SUMMARY.md` with the test counts, and tick the Phase 3 history item in `swmRoadMap.md`.
+- [x] **Step 3: Commit** `docs: v1.7 order history and tracking links, with check results`. Ask the owner before merging into `master` as `Merge v1.7: order history and tracking links for buyers`.
+
+## Build notes
+
+- **Migration:** `20261212090000_tracking_link` was applied to `shopwithme` and `shopwithme_test`, and the client regenerated.
+- **Tests:** backend 212, mobile 74, web 10, all passing. The web build and fresh iOS and Android bundles from Metro succeed. Metro serves the app at `/apps/mobile/index.bundle`, because it runs from the monorepo root.
+- **Browser check:** on `shopwithme_test`, with the API on port 4100 (`CLIENT_URL=http://localhost:3100`, `PAYMENTS=test`) and the website on port 3100. Two sellers, one buyer: the history showed Placed, Paid, Shipped (two items in one row), Cancelled by you, and Delivered, in English and Khmer, light and dark, at 1280 and 390 pixels. The link opens in a new tab with `noopener noreferrer nofollow`. Correcting tracking keeps the saved link and refuses `http://`.
+- **Changed from the plan:** the link check is now one rule used by both the server (`TRACKING_LINK` in `orderStatus.js`) and the apps (`trackingHost`). It allows only an ASCII host with a dot, an optional port, and no spaces or backslashes. A mobile test checks that the two copies agree.
+- **Review fixes:** links with lookalike letters (`https://аba.com.kh` with a Cyrillic а) or lookalike slashes were accepted and shown as ABA; they are now refused. Some malformed links were saved but never shown; the server now refuses them. When the shop owner closes an unpaid order, the history says *Cancelled*, not *Cancelled by the seller*.
+- **Left as they are:** IP addresses and ports are shown as typed. On web, a link with no courier or tracking number keeps its small left margin. The link error is in English only, like the courier and tracking number errors.
